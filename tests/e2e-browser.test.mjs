@@ -223,6 +223,6 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
   } finally {
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
-    await fs.rm(tempProject, { recursive: true, force: true });
+    await fs.rm(tempProject, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }).catch(() => {});
   }
 });
