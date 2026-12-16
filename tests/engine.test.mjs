@@ -860,3 +860,63 @@ test('scanWorkspace readOnly/cacheDir, patchDriftedDocs route-delta with USER_CO
     await fs.rm(genOut, { recursive: true, force: true });
   }
 });
+
+test('Generator uses projectName in 08-product-user-guide, unifies 01-overview counts/groups, and filters subprocessors + maps KYC in 06-privacy', async () => {
+  const outDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-gen-quality-'));
+  try {
+    const fakeScan = {
+      rootDir: outDir,
+      projectName: 'avana-nanban',
+      languages: ['TypeScript'],
+      summary: { totalSourceFiles: 4, routeCount: 99, tableCount: 99, driftedCount: 0, undocumentedCount: 4 },
+      sourceFiles: [
+        { path: 'app/(legal)/payment/layout.tsx', exports: ['Layout'], routes: [], status: 'undocumented' },
+        { path: 'app/workspace/writer/page.tsx', exports: ['WriterPage'], routes: [], status: 'undocumented' },
+        { path: 'app/api/deeds/route.ts', exports: ['POST'], routes: ['POST /api/deeds'], status: 'undocumented' },
+        { path: 'shared/billing.ts', exports: ['calcGst'], routes: [], status: 'undocumented' },
+      ],
+      docFiles: [],
+      specFiles: [],
+      routes: [
+        { method: 'GET', path: '/.well-known/openai-apps-challenge', source: 'app/.well-known/route.ts' },
+        { method: 'GET', path: '/api/admin/logs', source: 'app/api/admin/logs/route.ts' },
+        { method: 'POST', path: '/api/deeds', source: 'app/api/deeds/route.ts' },
+      ],
+      tables: ['deeds', 'users'],
+      envVars: [],
+      errorSignals: [],
+      piiFields: ['aadhaar', 'dob', 'address', 'email'],
+      outboundDomains: ['api.razorpay.com', 'www.reddit.com', 'wa.me', 'avanananban.com'],
+      hardwareSignals: { isHardwareRepo: false, firmwareFiles: [], pinouts: [], protocols: [], voltageSpecs: [] },
+      diagrams: [],
+      cadAssets: [],
+      iacConfigs: [],
+      schemaModels: [],
+      protocolOperations: [],
+    };
+    await generateDocumentation(fakeScan, { preset: 'saas-api' });
+
+    const overview = await fs.readFile(path.join(outDir, 'docs', '01-overview.mdx'), 'utf8');
+    assert.match(overview, /API Layer \(3 routes\)/);
+    assert.match(overview, /Discovered API Routes \| 3 \|/);
+    assert.match(overview, /Database Tables \/ Models \| 2 \|/);
+    assert.match(overview, /app\/workspace\//);
+
+    const privacy = await fs.readFile(path.join(outDir, 'docs', '06-privacy-data-policy.mdx'), 'utf8');
+    assert.match(privacy, /`aadhaar` \| KYC & Statutory Identity/);
+    assert.match(privacy, /`dob` \| KYC & Statutory Identity/);
+    assert.match(privacy, /api\.razorpay\.com/);
+    assert.equal(privacy.includes('www.reddit.com'), false);
+    assert.equal(privacy.includes('wa.me'), false);
+
+    const product = await fs.readFile(path.join(outDir, 'docs', '08-product-user-guide.mdx'), 'utf8');
+    assert.match(product, /avana-nanban/);
+    assert.equal(product.includes('npx dockernel studio'), false);
+    assert.equal(product.includes('layout.tsx'), false);
+    assert.match(product, /app\/workspace\/writer\/page\.tsx/);
+    assert.match(product, /POST `\/api\/deeds`/);
+    assert.equal(product.includes('openai-apps-challenge'), false);
+  } finally {
+    await fs.rm(outDir, { recursive: true, force: true });
+  }
+});

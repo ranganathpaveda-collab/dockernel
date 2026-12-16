@@ -199,10 +199,23 @@ function buildDeterministicOverviewMdx(scan, presetKey) {
   const preset = INDUSTRY_PRESETS[presetKey] || INDUSTRY_PRESETS['all-purpose'];
   const mermaid = buildArchitectureMermaid(scan);
   const langList = scan.languages.length ? scan.languages.join(', ') : 'General / Multi-format';
+  const routeCount = (scan.routes || []).length;
+  const tableCount = (scan.tables || []).length;
 
-  const topModules = scan.sourceFiles
-    .slice(0, 20)
-    .map((f) => `- \`${f.path}\` has ${f.exports.length} export(s) and ${f.routes.length} route(s) (**${f.status}**).`)
+  const domainGroups = new Map();
+  for (const f of scan.sourceFiles || []) {
+    const parts = String(f.path || '').split('/');
+    const groupKey = parts.length >= 2 && (parts[0] === 'app' || parts[0] === 'src') ? `${parts[0]}/${parts[1]}` : parts[0];
+    if (!domainGroups.has(groupKey)) domainGroups.set(groupKey, { files: 0, routes: 0, exports: 0, sample: f.path });
+    const g = domainGroups.get(groupKey);
+    g.files += 1;
+    g.routes += (f.routes || []).length;
+    g.exports += (f.exports || []).length;
+  }
+  const topModules = Array.from(domainGroups.entries())
+    .sort((a, b) => b[1].files - a[1].files)
+    .slice(0, 15)
+    .map(([grp, g]) => `- **\`${grp}/\`** — ${g.files} file(s), ${g.exports} export(s), ${g.routes} route(s) (e.g. \`${g.sample}\`).`)
     .join('\n');
 
   return `---
@@ -229,8 +242,8 @@ ${mermaid}
 | Metric | Count |
 | :--- | :--- |
 | Source Files Scanned | ${scan.summary.totalSourceFiles} |
-| Discovered API Routes | ${scan.summary.routeCount} |
-| Database Tables / Models | ${scan.summary.tableCount} |
+| Discovered API Routes | ${routeCount} |
+| Database Tables / Models | ${tableCount} |
 | Drifted Files | ${scan.summary.driftedCount} |
 | Undocumented Files | ${scan.summary.undocumentedCount} |
 
@@ -467,19 +480,29 @@ ${errRows || '| - | _No explicit HTTP 4xx/5xx or throw statements detected_ | - 
 function buildDeterministicPrivacyMdx(scan, presetKey = 'all-purpose') {
   const piiFields = scan.piiFields || [];
   const piiRows = piiFields.map((p) => `- \`${p}\``).join('\n');
-  const domainRows = (scan.outboundDomains || []).map((d) => `- \`${d}\``).join('\n');
+  const projectToken = String(scan.projectName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const NON_SUBPROCESSOR_HOSTS = /(?:^|\.)(?:quora\.com|reddit\.com|wa\.me|whatsapp\.com|twitter\.com|x\.com|linkedin\.com|facebook\.com|instagram\.com|youtube\.com|youtu\.be|github\.com|npmjs\.com|consciousdrops\.com|shraddhasaburipath\.com|avanananban\.com)$/i;
+  const subprocessorHosts = (scan.outboundDomains || []).filter((d) => {
+    const clean = String(d || '').toLowerCase().trim();
+    if (!clean || NON_SUBPROCESSOR_HOSTS.test(clean)) return false;
+    if (projectToken && projectToken.length >= 5 && clean.includes(projectToken)) return false;
+    return true;
+  });
+  const domainRows = subprocessorHosts.map((d) => `- \`${d}\``).join('\n');
   const hwMode = isHardwareContext(scan, presetKey);
   const inventoryRows = piiFields.length
     ? piiFields
         .map((field) => {
           const lower = field.toLowerCase();
-          const purpose = /email|phone/.test(lower)
-            ? 'Account identity & notifications'
-            : /card|pan|bank|billing/.test(lower)
-              ? 'Payment & statutory invoicing'
-              : /token|key|secret|password/.test(lower)
-                ? 'Authentication (never stored plaintext)'
-                : 'Application telemetry & operations';
+          const purpose = /aadhaar|dob|date_of_birth|address|ssn|passport|pan_number/.test(lower)
+            ? 'KYC & Statutory Identity'
+            : /email|phone/.test(lower)
+              ? 'Account identity & notifications'
+              : /card|bank|billing|gst|invoice/.test(lower)
+                ? 'Payment & statutory invoicing'
+                : /token|key|secret|password/.test(lower)
+                  ? 'Authentication (never stored plaintext)'
+                  : 'Application telemetry & operations';
           const retention = /token|key|secret/.test(lower) ? 'Session / Rotated 90d' : 'Active account + 365d';
           return `| \`${field}\` | ${purpose} | TLS 1.3 + AES-256-GCM | ${retention} |`;
         })
@@ -770,32 +793,52 @@ generatedBy: "DocKernel"
 }
 
 function buildDeterministicProductGuideMdx(scan) {
-  const uiFiles = (scan.sourceFiles || [])
-    .filter((f) => /\.(tsx|jsx|html|vue|svelte)$/i.test(f.path) || f.path.includes('public/') || f.path.includes('app/'))
+  const projectLabel = String(scan.projectName || 'Product Workspace').trim();
+  const isDocKernelSelf = /^(dockernel|technical-documentation-os)$/i.test(projectLabel);
+  const allUiCandidates = (scan.sourceFiles || []).filter(
+    (f) =>
+      (/\.(tsx|jsx|html|vue|svelte)$/i.test(f.path) || f.path.includes('public/') || f.path.includes('app/')) &&
+      !/layout\.(tsx|jsx|js)$|\.well-known\//i.test(f.path)
+  );
+  const prioritizedUi = [
+    ...allUiCandidates.filter((f) => /(?:workspace|page|studio|portal|wizard|dashboard|home)\./i.test(f.path) || f.path.includes('app/workspace/')),
+    ...allUiCandidates.filter((f) => !(/(?:workspace|page|studio|portal|wizard|dashboard|home)\./i.test(f.path) || f.path.includes('app/workspace/'))),
+  ];
+  const uiFiles = prioritizedUi
     .slice(0, 15)
-    .map((f) => `- \`${f.path}\` provides interactive client components and workspace controls.`)
+    .map((f) => `- \`${f.path}\` provides interactive user workflows and workspace views (${f.exports.length} export(s)).`)
     .join('\n');
 
-  const routeFlows = (scan.routes || [])
+  const publicRoutes = (scan.routes || []).filter(
+    (r) => !String(r.path || '').includes('.well-known') && !String(r.path || '').startsWith('/api/admin/')
+  );
+  const routeFlows = (publicRoutes.length ? publicRoutes : scan.routes || [])
     .slice(0, 15)
     .map((r) => `1. **${r.method} \`${r.path}\`** executes verified operations implemented in \`${r.source}\`.`)
     .join('\n');
 
+  const gettingStartedBlock = isDocKernelSelf
+    ? `1. Open DocKernel Studio (\`npx dockernel studio .\`) or sign in at \`https://studio.techwrittech.com\`.\n2. Select your starting mode (**Start from Scratch**, **Import Existing Docs**, or **Code-Grounded Sync**).`
+    : `1. Open the **${projectLabel}** web workspace and sign in with your assigned role.\n2. Select your active module or workflow from the workspace navigation to begin.`;
+
+  const rolesBlock = isDocKernelSelf
+    ? `1. **Workspace Owner / Lead:** Connects repository, locks industry preset, reviews **2/2** sign-offs, and publishes to the Branded Client Portal.\n2. **Developer / Technical Writer:** Syncs OpenAPI/Prisma changes, attaches \`[VERIFIED LIVE]\` API proofs, and resolves lint warnings.\n3. **Client Stakeholder:** Inspects published guides in the portal, tests endpoints in the Try-It console, and submits **Accept** or **Request Revision** feedback.`
+    : `1. **Workspace Admin / Lead:** Configures organization settings, role permissions, and compliance policies for **${projectLabel}**.\n2. **Operator / Practitioner:** Executes core domain workflows across ${(scan.tables || []).length} data model(s) and ${(scan.routes || []).length} API route(s).\n3. **Reviewer / Client:** Audits generated outputs, verifies statutory or operational records, and signs off.`;
+
   return `---
-title: "${scan.projectName} — Product & End-User Guide"
+title: "${projectLabel} — Product & End-User Guide"
 generatedBy: "DocKernel"
 ---
 
-# Product & End-User Guide
+# ${projectLabel} — Product & End-User Guide
 
 ## Getting Started
 
-1. Open DocKernel Studio (\`npx dockernel studio .\`) or sign in at \`https://studio.techwrittech.com\`.
-2. Select your starting mode (**Start from Scratch**, **Import Existing Docs**, or **Code-Grounded Sync**).
+${gettingStartedBlock}
 
 ## 1. Product Capabilities & Screens
 
-DocKernel Studio provides modular client interfaces for scanning repositories, authoring guides, rendering diagrams, and publishing portals.
+**${projectLabel}** organizes user-facing screens, client components, and backend APIs across ${(scan.sourceFiles || []).length} source file(s):
 
 ${uiFiles || '_No UI screen files detected; run Playwright UI Crawler to capture live app flows._'}
 
@@ -807,22 +850,19 @@ ${routeFlows || '_Run DocKernel Scan or Inspector SDK probe to map interactive w
 
 ## 3. Visual Walkthrough
 
-Use **UI Crawler** in DocKernel Studio to automatically capture red-box highlighted screenshots into \`docs/04-ui-walkthrough.mdx\`.
+Use **UI Crawler** in DocKernel Studio to capture annotated 4K screenshots into \`docs/assets/4k/\` and link them in your end-user guide.
 
 ## 4. Role-Based User Journeys
 
-1. **Workspace Owner / Lead:** Connects repository, locks industry preset, reviews **2/2** sign-offs, and publishes to the Branded Client Portal.
-2. **Developer / Technical Writer:** Syncs OpenAPI/Prisma changes, attaches \`[VERIFIED LIVE]\` API proofs, and resolves lint warnings.
-3. **Client Stakeholder:** Inspects published guides in the portal, tests endpoints in the Try-It console, and submits **Accept** or **Request Revision** feedback.
+${rolesBlock}
 
-## 5. Plan Quotas & Feature Limits
+## 5. Limits & Operational Quotas
 
-| Tier | Workspaces | AI Copilot / Crawls | Custom Domain SSL & CI Drift Bot |
-| :--- | :---: | :---: | :---: |
-| **15-Day Trial** | 1 | 25 Copilot / 5 Crawls | Watermarked Preview |
-| **Starter** | 1 | Standard Studio | Local CLI Sync |
-| **Pro** | 5 | Unlimited + Playwright | Branded PDF + Release Snapshots |
-| **Scale** | Unlimited | Unlimited + Cloud AI | Custom SSL + HIPAA/SOC2 + GitHub PR Bot |
+| Metric | Current Scope | Governance Control |
+| :--- | :---: | :--- |
+| **API Endpoints Mapped** | ${(scan.routes || []).length} | Verified route inventory & RBAC checks |
+| **Data Models / Tables** | ${(scan.tables || []).length} | Encrypted storage & PII audit rules |
+| **Source Languages** | ${(scan.languages || []).join(', ') || 'Multi-language'} | Automated editorial & compliance gates |
 `;
 }
 
