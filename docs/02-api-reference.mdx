@@ -1,20 +1,133 @@
 ---
+guideId: "api-reference"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "Backend & Integration Developers"
+presets: ["all"]
 title: "technical-documentation-os — API & Endpoint Reference"
 generatedBy: "DocKernel"
 ---
 
 # API & Endpoint Reference
 
-Discovered **5** endpoints across the local workspace.
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 2 of 12
+
+Discovered **11** endpoints across the local workspace.
+
+## Authentication & Request Headers
+
+All protected endpoints require a scoped Bearer token or API key:
+
+| Header | Required | Example | Purpose |
+| :--- | :--- | :--- | :--- |
+| `Authorization` | Yes | `Bearer <ACCESS_TOKEN>` | Tenant-scoped JWT or API token |
+| `Content-Type` | For POST/PUT | `application/json` | JSON request payload encoding |
+| `Idempotency-Key` | Recommended | `idem_2026_001` | Safe retry protection for mutations |
+
+## Endpoint Inventory
 
 | Method | Path | Source File |
 | :--- | :--- | :--- |
+| `GET` | `/path` | `src/engine/scanner.mjs` |
+| `POST` | `/path` | `src/engine/scanner.mjs` |
+| `GET` | `/prefix/sub` | `src/engine/scanner.mjs` |
 | `GET` | `/__docos/manifest` | `src/sdk/python/docos_inspector.py` |
 | `GET` | `/__docos/manifest` | `src/sdk/python/docos_inspector.py` |
 | `GET` | `/api/billing` | `tests/e2e-browser.test.mjs` |
 | `GET` | `/api/users` | `tests/engine.test.mjs` |
 | `POST` | `/api/pay` | `tests/engine.test.mjs` |
+| `GET` | `/v2/invoices/list` | `tests/engine.test.mjs` |
+| `POST` | `/v2/invoices/create` | `tests/engine.test.mjs` |
+| `GET` | `/go/health` | `tests/engine.test.mjs` |
+
+## Endpoint Request Examples (cURL)
+
+### `GET /path`
+
+```bash
+curl -X GET "https://api.example.com/path" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `POST /path`
+
+```bash
+curl -X POST "https://api.example.com/path" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"sample": true}'
+```
+
+### `GET /prefix/sub`
+
+```bash
+curl -X GET "https://api.example.com/prefix/sub" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /__docos/manifest`
+
+```bash
+curl -X GET "https://api.example.com/__docos/manifest" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /__docos/manifest`
+
+```bash
+curl -X GET "https://api.example.com/__docos/manifest" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+### `GET /api/billing`
+
+```bash
+curl -X GET "https://api.example.com/api/billing" \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
+```
+
+## Pagination, Filtering & Rate Limits
+
+- **Pagination:** List endpoints accept `?page=1&limit=25` (max `100` per page) and return `total`, `page`, and `hasMore`.
+- **Rate Limiting:** Default `120 requests/min` per workspace token; bursts return `HTTP 429` with a `Retry-After` header.
+
+## Standard HTTP Error Code Catalog
+
+| Status | Code | Meaning & Resolution |
+| :--- | :--- | :--- |
+| `400` | `BAD_REQUEST` | Validate JSON body fields and required query parameters. |
+| `401` | `UNAUTHORIZED` | Missing, expired, or invalid Bearer token. |
+| `403` | `FORBIDDEN` | Authenticated role lacks permission for this workspace resource. |
+| `404` | `NOT_FOUND` | Target resource ID or route does not exist. |
+| `429` | `RATE_LIMITED` | Back off exponentially using the `Retry-After` header. |
+| `500` | `INTERNAL_ERROR` | Inspect server logs and run `dockernel verify` on `/api/health`. |
 
 ## Live Verification
 
 Use the **Live Product Runner** in the right pane (or `tech-doc-os verify <url>`) to execute real HTTP checks and attach verified response payloads here.
+
+## Webhook Retry Payload Schema
+
+```json
+{
+  "eventId": "evt_01J9X8K2M",
+  "eventType": "invoice.paid",
+  "attempt": 1,
+  "signatureHeader": "X-Signature-256",
+  "backoffSchedule": ["1m", "5m", "30m", "2h"]
+}
+```
+
+## API Sequence Architecture
+
+```mermaid
+flowchart LR
+  Client["Client App"] --> Auth["Auth & Rate Guard"]
+  Auth --> Routes["11 API Endpoint(s)"]
+  Routes --> DB[("Data Store (2 tables)")]
+```
+<!-- diagram-hash: e8cabfa18639 -->
+
+---
+
+**Related Navigation:** Previous: `docs/01-overview.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/03-operations-guide.mdx`

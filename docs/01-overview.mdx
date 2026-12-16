@@ -1,14 +1,21 @@
 ---
-title: "technical-documentation-os — FinTech, Banking & Payments"
+guideId: "overview"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "Developers, Architects, Leads"
+presets: ["all"]
+title: "technical-documentation-os — All-Industry Product Docs"
 generatedBy: "DocKernel"
-preset: "fintech"
-generatedAt: "2026-12-15T06:41:29.864Z"
+preset: "all-purpose"
+generatedAt: "2026-12-16T18:23:11.476Z"
 ---
 
 # technical-documentation-os
 
-> **Preset:** FinTech, Banking & Payments  
-> **Target Audience:** Payment integrators, risk/compliance auditors, and platform engineers  
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 1 of 12
+
+> **Preset:** All-Industry Product Docs  
+> **Target Audience:** End users, administrators, and technical teams  
 > **Detected Stack:** JavaScript, Go, Python
 
 ## 1. Architecture Overview
@@ -16,7 +23,7 @@ generatedAt: "2026-12-15T06:41:29.864Z"
 ```mermaid
 flowchart LR
   User["User / Client"] --> App["technical-documentation-os"]
-  App --> API["API Layer (5 routes)"]
+  App --> API["API Layer (11 routes)"]
   App --> DB[("Database (2 tables)")]
 ```
 
@@ -24,31 +31,64 @@ flowchart LR
 
 | Metric | Count |
 | :--- | :--- |
-| Source Files Scanned | 28 |
-| Discovered API Routes | 5 |
+| Source Files Scanned | 61 |
+| Discovered API Routes | 11 |
 | Database Tables / Models | 2 |
-| Drifted Files | 8 |
-| Undocumented Files | 5 |
+| Drifted Files | 17 |
+| Undocumented Files | 33 |
 
 ## 3. Discovered Modules
 
-- `cloudflare/staging-worker.mjs` (0 exports, 0 routes) — **undocumented**
+- `cloudflare/routes/guide-catalog.mjs` (2 exports, 0 routes) — **undocumented**
+- `cloudflare/staging-worker.mjs` (1 exports, 0 routes) — **drifted**
 - `desktop/electron-main.cjs` (0 exports, 0 routes) — **verified**
-- `desktop/package.json` (0 exports, 0 routes) — **verified**
+- `desktop/package.json` (0 exports, 0 routes) — **drifted**
+- `extensions/vscode-dockernel/extension.js` (0 exports, 0 routes) — **undocumented**
+- `extensions/vscode-dockernel/package.json` (0 exports, 0 routes) — **undocumented**
 - `package.json` (0 exports, 0 routes) — **drifted**
 - `public/app.js` (0 exports, 0 routes) — **drifted**
+- `public/dashboard.js` (0 exports, 0 routes) — **undocumented**
+- `public/mercury-loader.js` (0 exports, 0 routes) — **undocumented**
 - `public/mermaid-lite.js` (0 exports, 0 routes) — **verified**
-- `src/cli.mjs` (0 exports, 0 routes) — **verified**
-- `src/engine/cli-runner.mjs` (1 exports, 0 routes) — **verified**
-- `src/engine/compliance-linter.mjs` (1 exports, 0 routes) — **verified**
-- `src/engine/exporter.mjs` (1 exports, 0 routes) — **drifted**
-- `src/engine/generator.mjs` (3 exports, 0 routes) — **drifted**
-- `src/engine/git-diff.mjs` (2 exports, 0 routes) — **verified**
-- `src/engine/guide-advisor.mjs` (1 exports, 0 routes) — **undocumented**
-- `src/engine/publisher.mjs` (3 exports, 0 routes) — **drifted**
-- `src/engine/release-manager.mjs` (1 exports, 0 routes) — **verified**
-- `src/engine/runner.mjs` (1 exports, 0 routes) — **verified**
-- `src/engine/scanner.mjs` (4 exports, 0 routes) — **verified**
-- `src/engine/search.mjs` (3 exports, 0 routes) — **verified**
-- `src/engine/snippet-verifier.mjs` (1 exports, 0 routes) — **verified**
-- `src/engine/sop-ingestor.mjs` (1 exports, 0 routes) — **verified**
+- `public/step-workspace.js` (0 exports, 0 routes) — **undocumented**
+- `public/studio-drawings.js` (0 exports, 0 routes) — **undocumented**
+- `public/studio-roadmap.js` (0 exports, 0 routes) — **undocumented**
+- `public/video-extractor.js` (0 exports, 0 routes) — **undocumented**
+- `public/widget.js` (0 exports, 0 routes) — **undocumented**
+- `scripts/post-docs-pr-comment.mjs` (0 exports, 0 routes) — **undocumented**
+- `scripts/pre-commit-docs.mjs` (0 exports, 0 routes) — **undocumented**
+- `scripts/release.mjs` (0 exports, 0 routes) — **undocumented**
+- `scripts/score-docs.mjs` (2 exports, 0 routes) — **undocumented**
+
+## 4. Glossary & Key Concepts
+
+| Term | Definition |
+| :--- | :--- |
+| **Tenant / Workspace** | Isolated logical boundary for an organization, its API credentials, and data records. |
+| **Idempotency Key** | Client-supplied unique header (`Idempotency-Key`) preventing duplicate mutations on retries. |
+| **Live Proof (`[VERIFIED LIVE]`)** | Cryptographically timestamped HTTP check verifying an endpoint against a running instance. |
+| **Webhook Signature** | HMAC-SHA256 digest (`X-Webhook-Signature`) used to authenticate inbound event payloads. |
+
+## 5. System Requirements & SLA Targets
+
+- **Availability Target:** 99.9% monthly uptime for production API endpoints.
+- **API Latency SLO:** P95 < 250ms for read endpoints; P95 < 600ms for checkout/mutation endpoints.
+- **Runtime & Storage:** JavaScript, Go, Python runtime with TLS 1.3 transport and encrypted persistent storage.
+
+## 6. Stakeholder RACI Matrix
+
+| Activity | Technical Writer | Engineering Lead | Compliance Reviewer | Client / Ops |
+| :--- | :---: | :---: | :---: | :---: |
+| **API & Architecture Sync** | **R** | **A** | **C** | **I** |
+| **Compliance & PII Sign-Off** | **C** | **C** | **A / R** | **I** |
+| **Production Portal Release** | **R** | **A** | **C** | **I** |
+
+## 7. Industry Domain Architecture (All-Industry Product Docs)
+
+- **Focus Pillars:** Product Overview · Core Workflows · Technical Reference · Troubleshooting
+- **Cross-Functional Alignment:** Connects product architecture, developer APIs, end-user workflows, and compliance governance in a single source of truth.
+- **Lifecycle Coverage:** Covers onboarding, daily operations, troubleshooting, and release attestation.
+
+---
+
+**Related Navigation:** Index: `docs/01-overview.mdx` · Next: `docs/02-api-reference.mdx`

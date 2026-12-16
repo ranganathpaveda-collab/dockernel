@@ -1,17 +1,37 @@
 ---
+guideId: "troubleshooting"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "Support, SRE, Developers"
+presets: ["all"]
 title: "technical-documentation-os — Troubleshooting Guide"
 generatedBy: "DocKernel"
 ---
 
 # Troubleshooting Guide
 
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 5 of 12
+
 ## 1. Required Environment Variables
 
+- `GITHUB_TOKEN`
+- `GITHUB_EVENT_PATH`
+- `GITHUB_REPOSITORY`
+- `DOCS_MIN_SCORE`
+- `VSCE_PAT`
+- `OVSX_PAT`
+- `OVSX_TOKEN`
+- `CLOUDFLARE_API_TOKEN`
+- `DOCKERNEL_TELEMETRY`
+- `NODE_ENV`
+- `DOCKERNEL_MARKETPLACE`
+- `DOCKERNEL_CLOUD_URL`
 - `PORT`
 - `DOCOS_PRESET`
 - `DOCOS_PROVIDER`
+- `DOCKERNEL_API_TOKEN`
+- `DOCKERNEL_TOKEN`
 - `OLLAMA_HOST`
-- `NODE_ENV`
 - `API_TOKEN`
 - `STRIPE_KEY`
 
@@ -19,18 +39,64 @@ generatedBy: "DocKernel"
 
 | Code | Message / Trigger | Source File |
 | :--- | :--- | :--- |
+| `ERR` | Invalid version or bump type:  | `scripts/release.mjs` |
+| `ERR` | Client invoice  | `src/engine/billing-ledger.mjs` |
+| `ERR` | Invalid invite role  | `src/engine/dashboard.mjs` |
+| `ERR` | Invalid version tag | `src/engine/dashboard.mjs` |
+| `ERR` | Release version  | `src/engine/dashboard.mjs` |
+| `ERR` | Invalid version for client delivery | `src/engine/delivery.mjs` |
+| `ERR` | Path traversal blocked | `src/engine/enterprise-suite.mjs` |
+| `ERR` | 2-Signer lock requires a distinct role from  | `src/engine/enterprise-suite.mjs` |
+| `ERR` | Invite not found | `src/engine/enterprise-suite.mjs` |
+| `ERR` | Retainer not found | `src/engine/enterprise-suite.mjs` |
+| `ERR` | Invalid image Data URL. Supported: PNG, JPEG, WEBP, SVG. | `src/engine/enterprise-suite.mjs` |
+| `ERR` | Unsafe SVG payload blocked (scripts and event handlers are not allowed). | `src/engine/enterprise-suite.mjs` |
 | `ERR` | Ollama error (${res.status}) | `src/engine/generator.mjs` |
 | `ERR` | OpenAI API error (${res.status}) | `src/engine/generator.mjs` |
 | `ERR` | Anthropic API error (${res.status}) | `src/engine/generator.mjs` |
 | `ERR` | Gemini API error (${res.status}) | `src/engine/generator.mjs` |
+| `ERR` | Path traversal blocked | `src/engine/governance.mjs` |
+| `ERR` | Path traversal blocked | `src/engine/mcp-server.mjs` |
+| `ERR` | Invalid version tag | `src/engine/release-manager.mjs` |
+| `ERR` | Release blocked by compliance linter (score ${lint.score}/100): ${summary} | `src/engine/release-manager.mjs` |
+| `ERR` | Invalid targetVersion for rollback | `src/engine/release-manager.mjs` |
+| `ERR` | Invalid video Data URL. Supported: MP4, WEBM, MOV, OGG. | `src/engine/video-guides.mjs` |
 | `ERR` | Inspector probe failed (${res.status}) at ${target} | `src/sdk/docos-inspector.mjs` |
+| `ERR` | Payload too large (max 15MB) | `src/server.mjs` |
 | `ERR` | Path traversal blocked | `src/server.mjs` |
-| `ERR` | Missing token | `tests/e2e-browser.test.mjs` |
-| `ERR` | Payment timeout | `tests/engine.test.mjs` |
-| `429` | HTTP 429 | `tests/engine.test.mjs` |
 
 ## 3. Diagnostic Commands
 
 1. Run `dockernel scan .` to verify source-to-doc drift.
 2. Run `dockernel verify <endpoint-url>` to test live API health and latency.
 3. Run `dockernel lint .` to catch broken file references or missing configuration.
+
+## 4. Frequently Asked Questions (FAQ)
+
+- **Why am I receiving `401 Unauthorized`?** Confirm the `Authorization: Bearer <token>` header is present and not expired.
+- **Why are `.env` secrets not shown in the generated docs?** DocKernel enforces strict secret exclusion for `.env`, `.pem`, and `.key` files.
+- **How do I refresh docs after changing an API route?** Run `dockernel scan .` followed by `dockernel generate .` or trigger the GitHub PR Drift check.
+
+## 5. Support & Escalation SLA Matrix
+
+| Severity | Impact | First Response SLA | Escalation Path |
+| :--- | :--- | :--- | :--- |
+| **P1 (Critical)** | Production outage / auth down | 15 minutes | On-Call Engineering Lead |
+| **P2 (High)** | Degraded API / webhook delay | 2 hours | Backend Team + Technical Lead |
+| **P3 (Normal)** | Non-blocking bug or doc drift | 1 business day | Support Queue |
+
+## Diagnostic Failure Tree & Live Screenshots
+
+```mermaid
+flowchart TD
+  Err["HTTP 4xx / 5xx Signal"] --> EnvChk{"Env & Secrets Valid?"}
+  EnvChk -- No --> FixEnv["Restore .env & Restart"]
+  EnvChk -- Yes --> Crawler["Run UI Crawler for Live Screenshot"]
+```
+
+> **Live Visual Troubleshooting:** Run **UI Crawler** in 3-Pane Studio to attach annotated screenshots into `docs/assets/`.
+<!-- diagram-hash: e8cabfa18639 -->
+
+---
+
+**Related Navigation:** Previous: `docs/04-installation-guide.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/06-privacy-data-policy.mdx`

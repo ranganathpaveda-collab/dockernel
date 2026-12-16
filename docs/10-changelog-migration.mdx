@@ -1,0 +1,41 @@
+---
+guideId: "changelog"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "All Consumers"
+presets: ["all"]
+title: "technical-documentation-os — Release Notes & Migration Guide"
+generatedBy: "DocKernel"
+---
+
+# Release Notes & Migration Guide
+
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 10 of 12
+
+## Current Release (2026-12-16)
+
+- **API Coverage:** Documented **11** active endpoint(s) and **2** data model(s).
+- **Verification & Compliance:** Enforced secret exclusion (`.env`, `.pem`, `.key`) and SHA-256 attestation ledger.
+
+## Deprecation & Breaking-Change Policy
+
+- **Notice Window:** Deprecated endpoints remain operational for a minimum of **90 days** with `Deprecation: true` response headers.
+- **Semantic Versioning:** Major version bumps (`v2` -> `v3`) are required for breaking schema changes.
+
+## Breaking Changes (Before vs. After)
+
+| Area | Previous Behavior | New Behavior (Current) | Migration Action |
+| :--- | :--- | :--- | :--- |
+| **Auth Header** | Static API key query param | `Authorization: Bearer <token>` | Move tokens to request headers |
+| **Webhook Signature** | Optional body hash | Required `X-Signature-256` HMAC | Verify HMAC before processing |
+
+## Upgrade & Rollback Checklist
+
+1. Run `dockernel scan .` to inspect any newly added or drifted routes.
+2. Execute `dockernel verify <url>` against staging before promoting to production.
+3. Export updated `DocKernel-Manual.pdf`, `llms.txt`, and `attestation.json`.
+4. **Rollback:** Keep the previous `docs/releases/<version>/` snapshot ready for 1-click restore.
+
+---
+
+**Related Navigation:** Previous: `docs/09-quickstart-sdk-examples.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/11-editorial-style-guide.mdx`

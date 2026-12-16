@@ -1,0 +1,46 @@
+---
+guideId: "security"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "Security Auditors, Architects"
+presets: ["all"]
+title: "technical-documentation-os — Security, Authentication & Compliance"
+generatedBy: "DocKernel"
+---
+
+# Security, Authentication & Compliance
+
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 7 of 12
+
+## 1. Authentication Architecture
+
+- **Token Standard:** Short-lived Bearer JWTs or scoped workspace API tokens (`Authorization: Bearer <token>`).
+- **Transport Security:** TLS 1.3 enforced for all external API and webhook traffic.
+
+## 2. Role-Based Access Control (RBAC) Matrix
+
+| Role | View Docs | Edit & Generate | Approve & Release | Manage Billing & Secrets |
+| :--- | :---: | :---: | :---: | :---: |
+| **Client** | Yes | No (Review/Request only) | Accept Deliverable | No |
+| **Technical Writer** | Yes | Yes | Submit for Review | No |
+| **Reviewer / QA** | Yes | Inline Comments | Verify Fixes | No |
+| **Technical Lead / Manager** | Yes | Yes | **2/2 Final Sign-Off** | Yes |
+
+## 3. Webhook Signature Verification (HMAC-SHA256)
+
+1. Read the raw request body bytes before JSON parsing.
+2. Compute `HMAC-SHA256(rawBody, WEBHOOK_SECRET)` and compare in constant time against `X-Webhook-Signature`.
+3. Reject timestamps older than 5 minutes to prevent replay attacks.
+
+## 4. Compliance Control Mapping
+
+- **SOC2 / ISO 27001:** Change-control audit trail (`.docos/audit-log.jsonl`) and SHA-256 release attestation (`docs/attestation.json`).
+- **Secret Exclusion:** Automated scanner ignores `.env`, `.pem`, and `.key` across **11** discovered routes.
+
+## 5. Industry Compliance & Governance (All-Industry Product Docs)
+
+- **Baseline Governance:** Enforce role-based access control, TLS 1.3 transport, and automated `.env`/`.pem`/`.key` secret exclusion.
+
+---
+
+**Related Navigation:** Previous: `docs/06-privacy-data-policy.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/08-product-user-guide.mdx`

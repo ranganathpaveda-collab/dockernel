@@ -1,23 +1,67 @@
 ---
+guideId: "product-guide"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "End Users, Clients, Product Managers"
+presets: ["all"]
 title: "technical-documentation-os — Product & End-User Guide"
 generatedBy: "DocKernel"
 ---
 
 # Product & End-User Guide
 
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 8 of 12
+
+## Getting Started
+
+1. Open DocKernel Studio (`npx dockernel studio .`) or sign in at `https://studio.techwrittech.com`.
+2. Select your starting mode (**Start from Scratch**, **Import Existing Docs**, or **Code-Grounded Sync**).
+
 ## 1. Product Capabilities & Screens
 
 - `public/app.js`
+- `public/dashboard.js`
+- `public/mercury-loader.js`
 - `public/mermaid-lite.js`
+- `public/step-workspace.js`
+- `public/studio-drawings.js`
+- `public/studio-roadmap.js`
+- `public/video-extractor.js`
+- `public/widget.js`
 
 ## 2. Core User & API Workflows
 
+1. **GET `/path`** — Backed by `src/engine/scanner.mjs`
+1. **POST `/path`** — Backed by `src/engine/scanner.mjs`
+1. **GET `/prefix/sub`** — Backed by `src/engine/scanner.mjs`
 1. **GET `/__docos/manifest`** — Backed by `src/sdk/python/docos_inspector.py`
 1. **GET `/__docos/manifest`** — Backed by `src/sdk/python/docos_inspector.py`
 1. **GET `/api/billing`** — Backed by `tests/e2e-browser.test.mjs`
 1. **GET `/api/users`** — Backed by `tests/engine.test.mjs`
 1. **POST `/api/pay`** — Backed by `tests/engine.test.mjs`
+1. **GET `/v2/invoices/list`** — Backed by `tests/engine.test.mjs`
+1. **POST `/v2/invoices/create`** — Backed by `tests/engine.test.mjs`
+1. **GET `/go/health`** — Backed by `tests/engine.test.mjs`
 
 ## 3. Visual Walkthrough
 
 Use **UI Crawler** in DocKernel Studio to automatically capture red-box highlighted screenshots into `docs/04-ui-walkthrough.mdx`.
+
+## 4. Role-Based User Journeys
+
+1. **Workspace Owner / Lead:** Connects repository, locks industry preset, reviews **2/2** sign-offs, and publishes to the Branded Client Portal.
+2. **Developer / Technical Writer:** Syncs OpenAPI/Prisma changes, attaches `[VERIFIED LIVE]` API proofs, and resolves lint warnings.
+3. **Client Stakeholder:** Inspects published guides in the portal, tests endpoints in the Try-It console, and submits **Accept** or **Request Revision** feedback.
+
+## 5. Plan Quotas & Feature Limits
+
+| Tier | Workspaces | AI Copilot / Crawls | Custom Domain SSL & CI Drift Bot |
+| :--- | :---: | :---: | :---: |
+| **15-Day Trial** | 1 | 25 Copilot / 5 Crawls | Watermarked Preview |
+| **Starter** | 1 | Standard Studio | Local CLI Sync |
+| **Pro** | 5 | Unlimited + Playwright | Branded PDF + Release Snapshots |
+| **Scale** | Unlimited | Unlimited + Cloud AI | Custom SSL + HIPAA/SOC2 + GitHub PR Bot |
+
+---
+
+**Related Navigation:** Previous: `docs/07-security-auth-compliance.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/09-quickstart-sdk-examples.mdx`

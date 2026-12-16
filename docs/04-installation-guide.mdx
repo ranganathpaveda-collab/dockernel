@@ -1,9 +1,16 @@
 ---
+guideId: "installation"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+audience: "Developers, DevOps Engineers"
+presets: ["all"]
 title: "technical-documentation-os — Installation & Setup Guide"
 generatedBy: "DocKernel"
 ---
 
 # Installation & Environment Setup
+
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 4 of 12
 
 > **Detected Stack:** JavaScript, Go, Python  
 > **Runtime Requirement:** Node >=20.0.0
@@ -21,11 +28,24 @@ npm install
 Create a local `.env` file with the required keys detected in source code:
 
 ```env
+GITHUB_TOKEN=your_value_here
+GITHUB_EVENT_PATH=your_value_here
+GITHUB_REPOSITORY=your_value_here
+DOCS_MIN_SCORE=your_value_here
+VSCE_PAT=your_value_here
+OVSX_PAT=your_value_here
+OVSX_TOKEN=your_value_here
+CLOUDFLARE_API_TOKEN=your_value_here
+DOCKERNEL_TELEMETRY=your_value_here
+NODE_ENV=your_value_here
+DOCKERNEL_MARKETPLACE=your_value_here
+DOCKERNEL_CLOUD_URL=your_value_here
 PORT=your_value_here
 DOCOS_PRESET=your_value_here
 DOCOS_PROVIDER=your_value_here
+DOCKERNEL_API_TOKEN=your_value_here
+DOCKERNEL_TOKEN=your_value_here
 OLLAMA_HOST=your_value_here
-NODE_ENV=your_value_here
 API_TOKEN=your_value_here
 STRIPE_KEY=your_value_here
 ```
@@ -38,4 +58,45 @@ STRIPE_KEY=your_value_here
 | `npm run studio` | `node ./src/cli.mjs studio` |
 | `npm run scan` | `node ./src/cli.mjs scan` |
 | `npm run generate` | `node ./src/cli.mjs generate` |
-| `npm run test` | `node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs` |
+| `npm run test` | `node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs` |
+| `npm run score:docs` | `node ./scripts/score-docs.mjs docs` |
+| `npm run lint:docs` | `node ./scripts/score-docs.mjs` |
+| `npm run release` | `node ./scripts/release.mjs` |
+
+## 4. Database Migrations & Production Deployment
+
+```bash
+# Apply database schema migrations (if Prisma/SQL is used)
+npx prisma migrate deploy
+
+# Start production service
+NODE_ENV=production npm run start
+```
+
+## 5. Post-Install Smoke Verification
+
+1. Verify service health returns **HTTP 200**: `curl -s http://127.0.0.1:4890/api/health`
+2. Confirm environment keys load without exposing `.env` secrets in logs.
+
+## 6. Prerequisites Matrix & Rollback
+
+| Component | Minimum Requirement | Recommended |
+| :--- | :--- | :--- |
+| **Runtime** | Node >=20.0.0 | Latest LTS |
+| **Memory / Disk** | 512 MB RAM · 250 MB free | 2 GB RAM · 1 GB SSD |
+| **Network** | HTTPS outbound (443) | TLS 1.3 + Static Egress |
+
+- **Rollback Procedure:** If a deployment fails smoke verification, revert to the prior release tag and run `npx prisma migrate resolve --rolled-back <migration_name>`.
+
+## Deployment & Environment Flow
+
+```mermaid
+flowchart TD
+  Env["Configure 20 Env Vars"] --> Boot["Start technical-documentation-os"]
+  Boot --> Probe["Verify /api/health & Routes"]
+```
+<!-- diagram-hash: e8cabfa18639 -->
+
+---
+
+**Related Navigation:** Previous: `docs/03-operations-guide.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/05-troubleshooting.mdx`
