@@ -174,6 +174,7 @@ function renderMarkdown(md) {
   const makeCodeHtml = (rawCode) => `<div class="dk-code-wrap"><button type="button" class="dk-copy-code-btn" aria-label="Copy code snippet">Copy</button><pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre></div>`;
 
   for (const line of lines) {
+    if (/^\s*<!--[\s\S]*?-->\s*$/.test(line)) continue;
     if (line.trim().startsWith('```')) {
       flushTable();
       if (!inCode) {
@@ -1718,11 +1719,23 @@ function updateLiveEditorialScorecard(guideSlug, rawMdx, activePreset) {
 
   const list = document.getElementById('dk-section-checklist');
   list.innerHTML = res.sectionResults
-    .map(
-      (s) =>
-        `<li class="${s.present ? 'is-ok' : 'is-missing'}">${s.present ? '✓' : '✕'} ${s.name}</li>`
+    .map((s) =>
+      s.present
+        ? `<li class="is-ok">✓ ${s.name}</li>`
+        : `<li><button type="button" class="dk-section-pill-btn is-missing" data-section="${s.name.replace(/"/g, '&quot;')}" title="Click to insert ${s.name}">✕ ${s.name} &bull; + Insert</button></li>`
     )
     .join('');
+
+  const autoBtn = document.getElementById('dk-auto-insert-missing-btn');
+  if (autoBtn) {
+    const missingFmCount = (res.missingFrontmatter || []).length;
+    if (missingCount > 0 || missingFmCount > 0) {
+      autoBtn.textContent = `+ Auto-Insert Missing (${missingCount + (missingFmCount > 0 ? 1 : 0)})`;
+      autoBtn.removeAttribute('hidden');
+    } else {
+      autoBtn.setAttribute('hidden', '');
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -1766,6 +1779,19 @@ document.addEventListener('DOMContentLoaded', () => {
     undoLastInsertedScaffold();
   });
 
+  document.getElementById('dk-section-checklist')?.addEventListener('click', (event) => {
+    const pill = event.target.closest('.dk-section-pill-btn');
+    if (!pill) return;
+    const secName = pill.getAttribute('data-section') || '';
+    if (secName) {
+      scrollEditorToSectionTarget(secName, { insertStarter: true });
+    }
+  });
+
+  document.getElementById('dk-auto-insert-missing-btn')?.addEventListener('click', () => {
+    autoInsertAllMissingInEditor();
+  });
+
   (els.editorArea || document.getElementById('editorArea'))?.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && DK_LAST_SCAFFOLD_SNAPSHOT.active) {
       e.preventDefault();
@@ -1781,6 +1807,33 @@ document.addEventListener('DOMContentLoaded', () => {
     runExport();
   });
 });
+
+function autoInsertAllMissingInEditor() {
+  const editor = els.editorArea || document.getElementById('editorArea');
+  if (!editor) return;
+
+  const activeFile = els.activeFileLabel?.textContent?.trim() || '01-overview.mdx';
+  const preset = els.presetSelect?.value || 'all-purpose';
+  let text = editor.value || '';
+  const evalRes = evaluateEditorialScore(activeFile, text, preset);
+
+  // 1. Ensure YAML frontmatter exists if missing
+  if ((evalRes.missingFrontmatter || []).length > 0 && !/^---\s*\r?\n[\s\S]*?\r?\n---/.test(text)) {
+    const baseId = normalizeGuideKeyForStarter(activeFile);
+    const today = new Date().toISOString().slice(0, 10);
+    const fm = `---\ntitle: "${baseId} — Documentation"\nguideId: "${baseId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Developers, Technical Teams"\npresets: ["${preset}"]\n---\n\n`;
+    text = fm + text;
+    editor.value = text;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    editor.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // 2. Insert each missing required section sequentially (pushed to LIFO undo stack)
+  const missingSections = (evalRes.sectionResults || []).filter((s) => !s.present).map((s) => s.name);
+  for (const sec of missingSections) {
+    scrollEditorToSectionTarget(sec, { insertStarter: true, guideSlug: activeFile, preset });
+  }
+}
 
 function openExportReadinessModal() {
   const modal = document.getElementById('exportReadinessModal');

@@ -1329,3 +1329,36 @@ input:focus, select:focus, textarea:focus {
   border-color: rgba(217, 119, 6, 0.35);
   color: #92400e;
 }
+
+.dk-section-pill-btn {
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(239, 68, 68, 0.16);
+  color: var(--bad);
+  border: 1px solid rgba(239, 68, 68, 0.38);
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.dk-section-pill-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+  transform: translateY(-1px);
+}
+
+.dk-auto-insert-btn {
+  margin-left: auto;
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(99, 102, 241, 0.24));
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+.dk-auto-insert-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-glow);
+}
