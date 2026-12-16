@@ -91,7 +91,10 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/approve-chain' ||
     (pathname === '/api/enquiries' && m === 'GET') ||
     (/^\/api\/enquiries\/[^/]+$/.test(pathname) && m === 'PATCH') ||
-    /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)
+    /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname) ||
+    pathname === '/api/admin/mailbox' ||
+    pathname === '/api/admin/outreach' ||
+    pathname === '/api/admin/outreach/send'
   ) {
     return ['Admin', 'Technical Lead', 'Reviewer'];
   }

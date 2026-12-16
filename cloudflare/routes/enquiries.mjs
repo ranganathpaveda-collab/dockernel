@@ -330,3 +330,112 @@ export async function scheduleEnquiryFollowUp({ id, body = {}, kvGetJson, kvPutJ
   }
   return { status: 200, payload: { ok: true, enquiry: updated } };
 }
+
+/**
+ * Save Avana Nanban Admin Mailbox settings (Resend API key, sender email, HTTPS webhook)
+ * into ws_integrations:<wsSlug> without echoing raw secrets.
+ */
+export async function saveAdminMailboxSettings({ wsSlug = 'default', body = {}, kvGetJson, kvPutJson, env = {} }) {
+  const key = `ws_integrations:${wsSlug}`;
+  const existing = (await kvGetJson(env, key, {})) || {};
+  const next = { ...existing };
+
+  if (typeof body.fromEmail === 'string' && body.fromEmail.trim()) {
+    next.fromEmail = cleanStr(body.fromEmail, 160);
+  }
+  if (typeof body.resendApiKey === 'string' && body.resendApiKey.trim()) {
+    next.resendApiKey = cleanStr(body.resendApiKey, 200);
+  }
+  if (typeof body.enquiryWebhookUrl === 'string') {
+    const rawUrl = body.enquiryWebhookUrl.trim();
+    if (rawUrl) {
+      const check = validateHttpsBaseUrl(rawUrl);
+      if (!check.ok) {
+        return { status: 400, payload: { ok: false, code: 'INVALID_WEBHOOK_URL', error: check.error || 'Invalid HTTPS webhook URL' } };
+      }
+      next.enquiryWebhookUrl = check.url;
+    } else {
+      delete next.enquiryWebhookUrl;
+    }
+  }
+
+  await kvPutJson(env, key, next);
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      mailbox: {
+        fromEmail: next.fromEmail || env?.ENQUIRY_FROM_EMAIL || 'support@techwrittech.com',
+        enquiryWebhookUrl: next.enquiryWebhookUrl || '',
+        hasResendKey: Boolean(next.resendApiKey || env?.RESEND_API_KEY),
+      },
+    },
+  };
+}
+
+export async function getAdminMailboxSettings({ wsSlug = 'default', kvGetJson, env = {} }) {
+  const existing = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      mailbox: {
+        fromEmail: existing.fromEmail || env?.ENQUIRY_FROM_EMAIL || 'support@techwrittech.com',
+        enquiryWebhookUrl: existing.enquiryWebhookUrl || '',
+        hasResendKey: Boolean(existing.resendApiKey || env?.RESEND_API_KEY),
+      },
+    },
+  };
+}
+
+/**
+ * Send & log an outbound prospect/cold-outreach email from Avana Nanban Admin Mailbox.
+ */
+export async function sendOutreachEmail({ wsSlug = 'default', body = {}, kvGetJson, kvPutJson, env = {} }) {
+  const toEmail = cleanStr(body.toEmail, 160).toLowerCase();
+  const company = cleanStr(body.company, 140);
+  const firstName = cleanStr(body.firstName || 'there', 80);
+  const segment = cleanStr(body.segment || 'api', 40);
+  const subject = cleanStr(body.subject, 200);
+  const message = cleanStr(body.message, 4000);
+
+  if (!toEmail || !EMAIL_RE.test(toEmail) || !subject || !message) {
+    return { status: 400, payload: { ok: false, code: 'INVALID_OUTREACH', error: 'Valid recipient email, subject, and message are required.' } };
+  }
+
+  const deliveryStatus = await dispatchOutboundReply({
+    enquiry: {
+      id: 'OUTREACH',
+      wsSlug,
+      subject,
+      sender: { email: toEmail },
+    },
+    replyBody: message,
+    kvGetJson,
+    env,
+  });
+
+  const rec = {
+    id: 'MAIL-' + Date.now().toString(36).toUpperCase(),
+    wsSlug,
+    toEmail,
+    company,
+    firstName,
+    segment,
+    subject,
+    message,
+    deliveryStatus,
+    step: Number(body.step || 1),
+    sentAt: new Date().toISOString(),
+  };
+
+  const list = (await kvGetJson(env, 'outreach:index', [])) || [];
+  list.unshift(rec);
+  await kvPutJson(env, 'outreach:index', list.slice(0, 300));
+  return { status: 200, payload: { ok: true, mail: rec } };
+}
+
+export async function listOutreachMessages({ kvGetJson, env = {} }) {
+  const list = (await kvGetJson(env, 'outreach:index', [])) || [];
+  return { status: 200, payload: { ok: true, messages: list } };
+}

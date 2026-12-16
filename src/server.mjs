@@ -33,6 +33,10 @@ import {
   updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
+  saveAdminMailboxSettings,
+  getAdminMailboxSettings,
+  sendOutreachEmail,
+  listOutreachMessages,
 } from '../cloudflare/routes/enquiries.mjs';
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
@@ -538,7 +542,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         });
       }
 
-      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname) || pathname.startsWith('/api/admin/')) {
         const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
         const kvGetJson = async (_env, key, fallback) => {
           try {
@@ -583,6 +587,25 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
           const result = m[2] === 'reply'
             ? await replyToEnquiry({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson })
             : await scheduleEnquiryFollowUp({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/mailbox') {
+          const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+          if (req.method === 'POST') {
+            const body = await readJsonBody(req);
+            const result = await saveAdminMailboxSettings({ wsSlug: body.wsSlug || wsSlug, body, kvGetJson, kvPutJson });
+            return sendJson(res, result.status, result.payload);
+          }
+          const result = await getAdminMailboxSettings({ wsSlug, kvGetJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/outreach' && req.method === 'GET') {
+          const result = await listOutreachMessages({ kvGetJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/outreach/send' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await sendOutreachEmail({ wsSlug: body.wsSlug || 'default', body, kvGetJson, kvPutJson });
           return sendJson(res, result.status, result.payload);
         }
       }
@@ -845,7 +868,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, { ok: true, local: true });
       }
 
-      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname) || pathname.startsWith('/api/admin/')) {
         const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
         const kvGetJson = async (_env, key, fallback) => {
           try {
@@ -890,6 +913,25 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
           const result = m[2] === 'reply'
             ? await replyToEnquiry({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson })
             : await scheduleEnquiryFollowUp({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/mailbox') {
+          const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+          if (req.method === 'POST') {
+            const body = await readJsonBody(req);
+            const result = await saveAdminMailboxSettings({ wsSlug: body.wsSlug || wsSlug, body, kvGetJson, kvPutJson });
+            return sendJson(res, result.status, result.payload);
+          }
+          const result = await getAdminMailboxSettings({ wsSlug, kvGetJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/outreach' && req.method === 'GET') {
+          const result = await listOutreachMessages({ kvGetJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/admin/outreach/send' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await sendOutreachEmail({ wsSlug: body.wsSlug || 'default', body, kvGetJson, kvPutJson });
           return sendJson(res, result.status, result.payload);
         }
       }

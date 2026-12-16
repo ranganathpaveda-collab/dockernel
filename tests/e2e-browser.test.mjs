@@ -433,6 +433,26 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const gvOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     assert.equal(gvOverflow, true);
 
+    // 15. Avana Nanban Admin (/admin) Mailbox Settings & Outbound Outreach Workflow
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#adminMailSettingsBtn');
+    await page.click('#adminMailSettingsBtn');
+    await page.waitForSelector('#adminMailboxModal:not(.hidden)');
+    await page.fill('#mbFromEmail', 'founders@techwrittech.com');
+    await page.click('#saveAdminMailboxBtn');
+    await page.waitForSelector('#adminMailboxModal.hidden', { state: 'attached' });
+    await page.click('#tabOutreachBtn');
+    await page.waitForSelector('#adminOutreachSection:not(.hidden)');
+    await page.fill('#outCompany', 'Acme API');
+    await page.fill('#outFirstName', 'Maya');
+    await page.fill('#outToEmail', 'maya@acme.dev');
+    await page.click('#btnApplyOutreachTpl');
+    await page.click('#btnSendOutreachMail');
+    await page.waitForFunction(() => {
+      const el = document.getElementById('adminSentMailboxList');
+      return el && el.textContent && el.textContent.includes('maya@acme.dev');
+    });
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

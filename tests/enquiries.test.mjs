@@ -6,6 +6,10 @@ import {
   updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
+  saveAdminMailboxSettings,
+  getAdminMailboxSettings,
+  sendOutreachEmail,
+  listOutreachMessages,
 } from '../cloudflare/routes/enquiries.mjs';
 import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
 
@@ -217,4 +221,132 @@ test('PATCH read toggle and outbound Resend/webhook dispatch with SSRF protectio
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('Admin mailbox settings enforce SSRF protection and mask resendApiKey', async () => {
+  const { kvGetJson, kvPutJson } = makeMockKv();
+
+  const ssrf = await saveAdminMailboxSettings({
+    wsSlug: 'default',
+    body: {
+      fromEmail: 'founder@techwrittech.com',
+      resendApiKey: 're_secret_123',
+      enquiryWebhookUrl: 'http://localhost:8080/hook',
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(ssrf.status, 400);
+
+  const saved = await saveAdminMailboxSettings({
+    wsSlug: 'default',
+    body: {
+      fromEmail: 'founder@techwrittech.com',
+      resendApiKey: 're_secret_123',
+      enquiryWebhookUrl: 'https://hooks.techwrittech.com/outreach',
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.payload.ok, true);
+  assert.equal(saved.payload.mailbox.fromEmail, 'founder@techwrittech.com');
+  assert.equal(saved.payload.mailbox.hasResendKey, true);
+  assert.equal('resendApiKey' in saved.payload.mailbox, false);
+
+  const fetched = await getAdminMailboxSettings({ wsSlug: 'default', kvGetJson });
+  assert.equal(fetched.status, 200);
+  assert.equal(fetched.payload.mailbox.hasResendKey, true);
+  assert.equal('resendApiKey' in fetched.payload.mailbox, false);
+});
+
+test('Outreach email validates inputs, dispatches via Resend, and enforces RBAC', async () => {
+  const { kvGetJson, kvPutJson } = makeMockKv();
+
+  const bad = await sendOutreachEmail({
+    wsSlug: 'default',
+    body: { toEmail: 'not-an-email', subject: 'Hi', message: 'Body' },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(bad.status, 400);
+
+  await saveAdminMailboxSettings({
+    wsSlug: 'default',
+    body: { fromEmail: 'founder@techwrittech.com', resendApiKey: 're_outreach_key' },
+    kvGetJson,
+    kvPutJson,
+  });
+
+  const origFetch = globalThis.fetch;
+  let capturedAuth = '';
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('api.resend.com')) {
+      capturedAuth = init?.headers?.Authorization || '';
+      return new Response(JSON.stringify({ id: 'out_456' }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const sent = await sendOutreachEmail({
+      wsSlug: 'default',
+      body: {
+        toEmail: 'cto@startup.dev',
+        company: 'StartupDev',
+        firstName: 'Alex',
+        segment: 'api-fintech',
+        step: 'day1',
+        subject: 'Quick note on StartupDev docs',
+        message: 'Hi Alex, your API docs can stay synced locally.',
+      },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.payload.ok, true);
+    assert.equal(sent.payload.mail.deliveryStatus, 'sent');
+    assert.equal(capturedAuth, 'Bearer re_outreach_key');
+
+    const listed = await listOutreachMessages({ kvGetJson });
+    assert.equal(listed.status, 200);
+    assert.equal(listed.payload.messages.length, 1);
+    assert.equal(listed.payload.messages[0].toEmail, 'cto@startup.dev');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const scaleState = {
+    plan: 'scale',
+    rbac: {
+      roles: {
+        'client@corp.com': 'Client',
+        'admin@techwrittech.com': 'Admin',
+      },
+    },
+  };
+  const clientMailbox = evaluateWorkspaceRbac({
+    method: 'GET',
+    pathname: '/api/admin/mailbox',
+    request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+    state: scaleState,
+  });
+  assert.equal(clientMailbox.allowed, false);
+  assert.equal(clientMailbox.status, 403);
+
+  const clientOutreach = evaluateWorkspaceRbac({
+    method: 'POST',
+    pathname: '/api/admin/outreach/send',
+    request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+    state: scaleState,
+  });
+  assert.equal(clientOutreach.allowed, false);
+  assert.equal(clientOutreach.status, 403);
+
+  const adminOutreach = evaluateWorkspaceRbac({
+    method: 'POST',
+    pathname: '/api/admin/outreach/send',
+    request: { headers: new Headers({ 'x-dockernel-email': 'admin@techwrittech.com' }) },
+    state: scaleState,
+  });
+  assert.equal(adminOutreach.allowed, true);
 });

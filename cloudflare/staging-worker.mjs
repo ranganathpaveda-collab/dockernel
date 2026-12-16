@@ -17,6 +17,10 @@ import {
   updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
+  saveAdminMailboxSettings,
+  getAdminMailboxSettings,
+  sendOutreachEmail,
+  listOutreachMessages,
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
@@ -2838,6 +2842,34 @@ export default {
       const result = action === 'reply'
         ? await replyToEnquiry({ id: enqId, body, kvGetJson, kvPutJson, env })
         : await scheduleEnquiryFollowUp({ id: enqId, body, kvGetJson, kvPutJson, env });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    if (pathname === '/api/admin/mailbox') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const rbacErr = await enforceRbacGate(env, request, body.wsSlug || wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const result = request.method === 'POST'
+        ? await saveAdminMailboxSettings({ wsSlug: body.wsSlug || wsSlug, body, kvGetJson, kvPutJson, env })
+        : await getAdminMailboxSettings({ wsSlug, kvGetJson, env });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    if (pathname === '/api/admin/outreach' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+      if (rbacErr) return rbacErr;
+      const result = await listOutreachMessages({ kvGetJson, env });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    if (pathname === '/api/admin/outreach/send' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const result = await sendOutreachEmail({ wsSlug, body, kvGetJson, kvPutJson, env });
       return jsonRes(result.payload, result.status, true);
     }
 

@@ -18,6 +18,9 @@
       <span id="dk-admin-unread-badge" class="pill" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0 unread</span>
     </div>
     <div style="display:flex;gap:8px;align-items:center;">
+      <button type="button" id="tabInboxBtn" class="btn btn-sm btn-primary">Enquiry Inbox</button>
+      <button type="button" id="tabOutreachBtn" class="btn btn-sm">Outreach &amp; Mailbox</button>
+      <button type="button" id="adminMailSettingsBtn" class="btn btn-sm">&#9881;&#65039; Mailbox Settings</button>
       <a href="/studio" class="btn btn-sm">Open Studio</a>
       <a href="/portal" class="btn btn-sm">Client Portal</a>
     </div>
@@ -41,13 +44,63 @@
       <input id="adminSearchInput" type="search" placeholder="Search sender, subject, ID..." style="min-width:240px;" />
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px;min-height:460px;">
+    <div id="adminInboxGrid" style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px;min-height:460px;">
       <div id="adminInboxList" style="border:1px solid var(--border,#243154);border-radius:12px;padding:10px;background:var(--panel-alt,rgba(15,23,42,0.65));overflow-y:auto;max-height:600px;display:flex;flex-direction:column;gap:8px;"></div>
       <div id="adminInboxDetail" style="border:1px solid var(--border,#243154);border-radius:12px;padding:14px;background:var(--panel-alt,rgba(15,23,42,0.65));overflow-y:auto;max-height:600px;display:flex;flex-direction:column;gap:10px;">
         <div style="color:var(--muted);font-size:13px;">Select an enquiry to view thread, send outbound email/portal replies, or schedule follow-ups.</div>
       </div>
     </div>
+
+    <section id="adminOutreachSection" class="hidden" style="display:grid;grid-template-columns:1.1fr 1fr;gap:14px;">
+      <div style="border:1px solid var(--border,#243154);border-radius:12px;padding:14px;background:var(--panel-alt,rgba(15,23,42,0.65));display:flex;flex-direction:column;gap:10px;">
+        <strong style="font-size:14px;">Compose Outbound Outreach / Reply</strong>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <select id="outSegment" style="font-size:12px;">
+            <option value="api">Bucket A: API &amp; Dev Tooling</option>
+            <option value="fintech">Bucket B: Fintech / Healthtech</option>
+            <option value="hardware">Bucket C: Hardware / IoT</option>
+          </select>
+          <select id="outStep" style="font-size:12px;">
+            <option value="1">Email 1 (Day 1 — Initial Hook)</option>
+            <option value="2">Email 2 (Day 4 — Teardown Offer)</option>
+            <option value="3">Email 3 (Day 9 — Close Loop)</option>
+          </select>
+          <input id="outCompany" type="text" placeholder="Company (e.g. Context.dev)" />
+          <input id="outFirstName" type="text" placeholder="First Name" />
+          <input id="outToEmail" type="email" placeholder="Recipient Email *" />
+          <input id="outHook" type="text" placeholder="Recent Release / Hook" />
+        </div>
+        <button type="button" id="btnApplyOutreachTpl" class="btn btn-sm">Fill 110-Word Template</button>
+        <input id="outSubject" type="text" placeholder="Email Subject *" />
+        <textarea id="outMessage" rows="7" placeholder="Email body..."></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <span id="outSendStatus" style="font-size:12px;color:#34d399;"></span>
+          <button type="button" id="btnSendOutreachMail" class="btn btn-sm btn-primary">Send via Mailbox &rarr;</button>
+        </div>
+      </div>
+      <div style="border:1px solid var(--border,#243154);border-radius:12px;padding:14px;background:var(--panel-alt,rgba(15,23,42,0.65));display:flex;flex-direction:column;gap:8px;max-height:560px;overflow-y:auto;">
+        <strong style="font-size:14px;">Sent Mailbox Log</strong>
+        <div id="adminSentMailboxList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
   </main>
+
+  <div id="adminMailboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminMailboxTitle">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 id="adminMailboxTitle" style="margin:0;">Avana Nanban Mailbox Settings</h3>
+        <button type="button" id="closeAdminMailboxBtn" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <label style="font-size:12px;">Sender Email (From)<input id="mbFromEmail" type="email" placeholder="paveda@techwrittech.com" /></label>
+        <label style="font-size:12px;">Resend API Key <span id="mbResendBadge" class="pill hidden" style="font-size:10px;">Saved</span><input id="mbResendKey" type="password" placeholder="re_... (leave blank to keep)" /></label>
+        <label style="font-size:12px;">Custom HTTPS Outbound Webhook (optional)<input id="mbWebhookUrl" type="url" placeholder="https://..." /></label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="saveAdminMailboxBtn" class="btn btn-primary">Save Mailbox Settings</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     (function () {
@@ -232,6 +285,130 @@
         });
       });
       document.getElementById('adminSearchInput')?.addEventListener('input', () => load());
+
+      function buildOutreachDraft() {
+        const seg = document.getElementById('outSegment')?.value || 'api';
+        const step = document.getElementById('outStep')?.value || '1';
+        const co = (document.getElementById('outCompany')?.value || '{{Company}}').trim();
+        const fn = (document.getElementById('outFirstName')?.value || '{{FirstName}}').trim();
+        const hook = (document.getElementById('outHook')?.value || 'your recent release').trim();
+        if (step === '2') {
+          return {
+            subject: `re: ${co} docs & AI agent readiness`,
+            body: `Hi ${fn},\n\nBumping this up briefly—happy to put together a quick, no-strings 3-bullet teardown of ${co}'s public docs/spec showing where doc drift or llms.txt/MCP gaps exist.\n\nYou can also preview a live 4K guide at https://techwrittech.com/guides/default or send questions via https://techwrittech.com/portal.\n\nBest,\nPaveda`,
+          };
+        }
+        if (step === '3') {
+          return {
+            subject: `closing the loop on ${co} docs`,
+            body: `Hi ${fn},\n\nI'll keep this brief—if keeping docs synced with fast releases isn't a priority for ${co} right now, no worries at all.\n\nIf doc drift, PII guardrails, or AI/MCP readiness moves up your list, check out https://techwrittech.com anytime or reply here.\n\nBest,\nPaveda`,
+          };
+        }
+        if (seg === 'fintech') {
+          return {
+            subject: `zero-custody docs & PII redaction for ${co}`,
+            body: `Hi ${fn},\n\nReaching out because teams scaling in ${hook} hit enterprise security reviews where uploading code or schemas to a third-party cloud doc host is a blocker.\n\nDocKernel (https://techwrittech.com) runs local-first: it scrubs secrets and PII automatically, maps SOC 2/GDPR/DPDP/CCPA controls, verifies flows ([VERIFIED LIVE]), and exports 100/100 portals and PDFs.\n\nWorth a 10-minute look this week?\n\nBest,\nPaveda`,
+          };
+        }
+        if (seg === 'hardware') {
+          return {
+            subject: `keeping ${co} hardware SOPs & API docs in sync`,
+            body: `Hi ${fn},\n\nNoticed ${co} ships across hardware and software (${hook})—keeping firmware, pinouts, BOMs, and safety SOPs aligned with cloud docs gets painful fast.\n\nDocKernel (https://techwrittech.com) parses embedded code, KiCad/BOM files, diagrams, and APIs locally—generating 100/100 Hardware Safety SOPs and 4K visuals without uploading schematics.\n\nOpen to a 10-minute demo?\n\nBest,\nPaveda`,
+          };
+        }
+        return {
+          subject: `${co} API docs + llms.txt drift`,
+          body: `Hi ${fn},\n\nSaw ${co} recently pushed updates around ${hook}—nice velocity.\n\nWhen endpoints or schemas move weekly, quickstarts drift and AI coding agents hallucinate stale payloads. DocKernel (https://techwrittech.com) runs local-first in your repo and CI, verifies live endpoints ([VERIFIED LIVE]), scores 100/100, and exports interactive portals + llms.txt + MCP manifests.\n\nOpen to a 10-minute look or quick teardown?\n\nBest,\nPaveda`,
+        };
+      }
+
+      async function loadOutreach() {
+        const res = await api('/api/admin/outreach');
+        const listEl = document.getElementById('adminSentMailboxList');
+        if (!listEl) return;
+        const msgs = res.messages || [];
+        listEl.innerHTML = msgs.length
+          ? msgs.map((m) => `
+              <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:12px;">
+                <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;">
+                  <span>To: ${esc(m.toEmail)} (${esc(m.company || m.segment)})</span>
+                  <span>${esc(m.deliveryStatus)}</span>
+                </div>
+                <strong>${esc(m.subject)}</strong>
+              </div>
+            `).join('')
+          : '<div style="color:var(--muted);font-size:12px;">No outbound emails sent yet.</div>';
+      }
+
+      document.getElementById('tabInboxBtn')?.addEventListener('click', () => {
+        document.getElementById('tabInboxBtn')?.classList.add('btn-primary');
+        document.getElementById('tabOutreachBtn')?.classList.remove('btn-primary');
+        document.getElementById('adminInboxGrid')?.classList.remove('hidden');
+        document.getElementById('adminOutreachSection')?.classList.add('hidden');
+      });
+      document.getElementById('tabOutreachBtn')?.addEventListener('click', () => {
+        document.getElementById('tabOutreachBtn')?.classList.add('btn-primary');
+        document.getElementById('tabInboxBtn')?.classList.remove('btn-primary');
+        document.getElementById('adminInboxGrid')?.classList.add('hidden');
+        document.getElementById('adminOutreachSection')?.classList.remove('hidden');
+        loadOutreach();
+      });
+
+      document.getElementById('btnApplyOutreachTpl')?.addEventListener('click', () => {
+        const d = buildOutreachDraft();
+        document.getElementById('outSubject').value = d.subject;
+        document.getElementById('outMessage').value = d.body;
+      });
+
+      document.getElementById('btnSendOutreachMail')?.addEventListener('click', async () => {
+        const res = await api('/api/admin/outreach/send', {
+          method: 'POST',
+          body: JSON.stringify({
+            toEmail: document.getElementById('outToEmail')?.value.trim(),
+            company: document.getElementById('outCompany')?.value.trim(),
+            firstName: document.getElementById('outFirstName')?.value.trim(),
+            segment: document.getElementById('outSegment')?.value,
+            step: document.getElementById('outStep')?.value,
+            subject: document.getElementById('outSubject')?.value.trim(),
+            message: document.getElementById('outMessage')?.value.trim(),
+          }),
+        });
+        const stEl = document.getElementById('outSendStatus');
+        if (res?.ok) {
+          if (stEl) stEl.textContent = `Logged ${res.mail.id} (${res.mail.deliveryStatus})`;
+          loadOutreach();
+        } else if (stEl) {
+          stEl.textContent = res?.error || 'Failed to send';
+        }
+      });
+
+      document.getElementById('adminMailSettingsBtn')?.addEventListener('click', async () => {
+        const res = await api('/api/admin/mailbox');
+        if (res?.mailbox) {
+          document.getElementById('mbFromEmail').value = res.mailbox.fromEmail || '';
+          document.getElementById('mbWebhookUrl').value = res.mailbox.enquiryWebhookUrl || '';
+          document.getElementById('mbResendKey').value = '';
+          document.getElementById('mbResendBadge')?.classList.toggle('hidden', !res.mailbox.hasResendKey);
+        }
+        document.getElementById('adminMailboxModal')?.classList.remove('hidden');
+      });
+      document.getElementById('closeAdminMailboxBtn')?.addEventListener('click', () => {
+        document.getElementById('adminMailboxModal')?.classList.add('hidden');
+      });
+      document.getElementById('saveAdminMailboxBtn')?.addEventListener('click', async () => {
+        const res = await api('/api/admin/mailbox', {
+          method: 'POST',
+          body: JSON.stringify({
+            fromEmail: document.getElementById('mbFromEmail')?.value.trim(),
+            resendApiKey: document.getElementById('mbResendKey')?.value.trim(),
+            enquiryWebhookUrl: document.getElementById('mbWebhookUrl')?.value.trim(),
+          }),
+        });
+        if (res?.ok) {
+          document.getElementById('adminMailboxModal')?.classList.add('hidden');
+        }
+      });
+
       load();
     })();
   </script>
