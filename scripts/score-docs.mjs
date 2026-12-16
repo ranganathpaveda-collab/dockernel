@@ -142,7 +142,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     return i !== -1 ? args[i + 1] : null;
   };
   const valueFlags = new Set(['--min-score', '--vale-json', '--json', '--markdown', '--out']);
-  const targetDir = args.find((a, idx) => !a.startsWith('--') && !valueFlags.has(args[idx - 1])) || 'docs';
+  const targets = args.filter((a, idx) => !a.startsWith('--') && !valueFlags.has(args[idx - 1]));
+  if (targets.length === 0) targets.push('docs');
   const minScore = Number(getArg('--min-score') ?? process.env.DOCS_MIN_SCORE ?? 75);
   const valeJsonPath = getArg('--vale-json');
   const jsonOutPath = getArg('--json') || getArg('--out') || 'docs-score-report.json';
@@ -155,14 +156,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     } catch {}
   }
 
-  const files = fs.existsSync(targetDir)
-    ? fs.readdirSync(targetDir).filter((f) => /\.(md|mdx)$/i.test(f)).sort()
-    : [];
+  const filesToScore = [];
+  for (const t of targets) {
+    if (!fs.existsSync(t)) continue;
+    const st = fs.statSync(t);
+    if (st.isDirectory()) {
+      for (const f of fs.readdirSync(t).filter((name) => /\.(md|mdx)$/i.test(name)).sort()) {
+        filesToScore.push(path.join(t, f));
+      }
+    } else if (st.isFile() && /\.(md|mdx)$/i.test(t)) {
+      filesToScore.push(t);
+    }
+  }
 
-  const results = files.map((f) => {
-    const full = path.join(targetDir, f);
+  const results = filesToScore.map((full) => {
     const norm = full.replace(/\\/g, '/');
-    const valeAlerts = valeMap[norm] || valeMap[full] || valeMap[f] || null;
+    const base = path.basename(full);
+    const valeAlerts = valeMap[norm] || valeMap[full] || valeMap[base] || null;
     return scoreMarkdownDoc(full, fs.readFileSync(full, 'utf8'), { minScore, valeAlerts });
   });
 
