@@ -358,3 +358,55 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await fs.rm(tempProject, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }).catch(() => {});
   }
 });
+
+test('Responsive Layout & Scroll Hygiene across Mobile (390x844), Tablet (768x1024), and Desktop (1440x900)', async () => {
+  const tempProject = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-responsive-e2e-'));
+  const server = createStudioServer({ defaultRootDir: tempProject });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  const browser = await pw.chromium.launch({ headless: true });
+
+  try {
+    const viewports = [
+      { name: 'mobile', width: 390, height: 844 },
+      { name: 'tablet', width: 768, height: 1024 },
+      { name: 'desktop', width: 1440, height: 900 },
+    ];
+
+    for (const vp of viewports) {
+      const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
+      for (const route of ['/studio', '/portal']) {
+        await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(250);
+        const layout = await page.evaluate(() => ({
+          scrollW: document.documentElement.scrollWidth,
+          innerW: window.innerWidth,
+        }));
+        assert.ok(
+          layout.scrollW <= layout.innerW,
+          `Horizontal overflow on ${vp.name} ${route}: scrollWidth=${layout.scrollW} > innerWidth=${layout.innerW}`
+        );
+      }
+
+      // Verify #settingsModal and #fsCopilotProof label on /studio
+      await page.goto(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' });
+      const proofText = await page.locator('#fsCopilotProof').textContent();
+      assert.match(proofText || '', /Verify & Attach Proof/);
+      await page.click('#settingsBtn');
+      await page.waitForSelector('#settingsModal:not(.hidden)');
+      const modalFits = await page.evaluate(() => {
+        const card = document.querySelector('#settingsModal .modal-card');
+        if (!card) return false;
+        return card.getBoundingClientRect().width <= window.innerWidth;
+      });
+      assert.equal(modalFits, true, `Settings modal overflows viewport on ${vp.name}`);
+      await page.click('#closeSettingsBtn');
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(tempProject, { recursive: true, force: true, maxRetries: 5, retryDelay: 150 }).catch(() => {});
+  }
+});

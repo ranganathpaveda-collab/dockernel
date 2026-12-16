@@ -1413,3 +1413,14 @@ input:focus, select:focus, textarea:focus {
   gap: 8px;
   font-size: 12px;
 }
+
+@media (max-width: 640px) {
+  .modal-card {
+    max-width: calc(100vw - 24px) !important;
+    width: 100%;
+  }
+  .dk-int-group > div[style*="grid-template-columns"],
+  #settingsTabProfile > div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+}
