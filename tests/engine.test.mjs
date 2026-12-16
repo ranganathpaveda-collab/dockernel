@@ -4,6 +4,7 @@ import {
   mergeClientProfileUpdate,
   sanitizeClientProfileForResponse,
 } from '../cloudflare/routes/client-profile.mjs';
+import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -775,4 +776,24 @@ test('PlantUML, D2, GraphQL, Protobuf ingestion and DOCKERNEL_ASSET intent routi
   } finally {
     await fs.rm(protoRepo, { recursive: true, force: true });
   }
+});
+
+test('buildFullProductGuide produces all 5 sections with 3840x2160 4K visuals for software and hardware', () => {
+  const swGuide = buildFullProductGuide({ wsSlug: 'acme-saas', orgName: 'Acme SaaS', productType: 'software' });
+  assert.equal(swGuide.guideUrl, '/guides/acme-saas');
+  assert.equal(swGuide.rubricScore, 100);
+  assert.ok(swGuide.sections.features.length >= 5);
+  assert.ok(swGuide.sections.workflows.length === 5);
+  assert.ok(swGuide.sections.steps.length >= 4);
+  assert.ok(swGuide.sections.troubleshooting.length >= 3);
+  assert.ok(swGuide.sections.faqs.length >= 4);
+  for (const f of swGuide.sections.features) {
+    assert.equal(f.visual.resolution, '3840x2160');
+    assert.ok(f.visual.alt.length > 5);
+    assert.match(f.visual.dataUrl, /^data:image\/svg\+xml/);
+  }
+
+  const hwGuide = buildFullProductGuide({ wsSlug: 'acme-iot', orgName: 'Acme IoT', productType: 'hardware', primaryPlatform: 'embedded-mcu', preset: 'manufacturing-iot' });
+  assert.ok(hwGuide.sections.features.some((f) => f.id === 'feat-hardware'));
+  assert.ok(hwGuide.sections.troubleshooting.some((t) => t.id === 'ts-hardware'));
 });

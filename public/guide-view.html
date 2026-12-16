@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocKernel &mdash; Interactive 4K Product Guide</title>
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #050814; color: #f1f5f9; overflow-x: hidden; }
+    .gv-header { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; background: rgba(7, 11, 24, 0.92); backdrop-filter: blur(12px); border-bottom: 1px solid #243154; }
+    .gv-brand { display: flex; align-items: center; gap: 10px; }
+    .gv-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.14); color: #bae6fd; }
+    .gv-search { padding: 7px 12px; border-radius: 8px; border: 1px solid #243154; background: #0f172a; color: #fff; min-width: 240px; max-width: 100%; }
+    .gv-shell { display: grid; grid-template-columns: 240px 1fr; max-width: 1320px; margin: 0 auto; gap: 20px; padding: 20px; }
+    .gv-nav { position: sticky; top: 76px; align-self: start; background: rgba(15, 23, 42, 0.78); border: 1px solid #243154; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .gv-nav a { color: #94a3b8; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .gv-nav a:hover { background: #16203a; color: #fff; }
+    .gv-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+    .gv-section { background: rgba(15, 23, 42, 0.78); border: 1px solid #243154; border-radius: 14px; padding: 20px; }
+    .gv-section h2 { margin: 0 0 14px; font-size: 20px; }
+    .gv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .gv-card { background: #070b18; border: 1px solid #243154; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .gv-4k-wrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid #243154; cursor: zoom-in; background: #050814; }
+    .gv-4k-wrap img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+    .gv-4k-badge { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; background: rgba(5, 8, 20, 0.85); border: 1px solid rgba(99, 102, 241, 0.6); color: #c7d2fe; }
+    .gv-step { border: 1px solid #243154; border-radius: 10px; padding: 12px; background: #070b18; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .gv-cmd-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #0f172a; border: 1px solid #243154; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; overflow-x: auto; }
+    .gv-btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; font-size: 11px; cursor: pointer; flex-shrink: 0; }
+    details.gv-acc { border: 1px solid #243154; border-radius: 10px; padding: 10px 14px; background: #070b18; margin-bottom: 8px; }
+    details.gv-acc summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+    .gv-progress-bar { height: 8px; border-radius: 999px; background: #0f172a; border: 1px solid #243154; overflow: hidden; margin-bottom: 12px; }
+    .gv-progress-fill { height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); width: 0%; transition: width 0.2s ease; }
+    .gv-lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(3, 6, 18, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+    .gv-lightbox.hidden { display: none; }
+    .gv-lightbox img { max-width: 94vw; max-height: 80vh; border-radius: 12px; border: 1px solid #334155; }
+    @media (max-width: 820px) {
+      .gv-shell { grid-template-columns: 1fr; padding: 12px; }
+      .gv-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+      .gv-search { min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="gv-header">
+    <div class="gv-brand">
+      <img src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" style="width:30px;height:30px;border-radius:8px;" />
+      <div>
+        <strong id="gvTitle" style="font-size:15px;">DocKernel Product Guide</strong>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:2px;">
+          <span id="gvProductBadge" class="gv-pill">SOFTWARE</span>
+          <span id="gvVersionBadge" class="gv-pill">v2.5.0</span>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <input id="guideSearchInput" class="gv-search" type="search" placeholder="Search features, steps, errors, FAQs..." aria-label="Search Product Guide" />
+      <a href="/studio" class="gv-btn" style="text-decoration:none;">Studio</a>
+      <a href="/portal" class="gv-btn" style="text-decoration:none;">Client Portal</a>
+    </div>
+  </header>
+
+  <div class="gv-shell">
+    <aside class="gv-nav" aria-label="Guide Sections">
+      <a href="#sec-features">Features &amp; 4K Visuals</a>
+      <a href="#sec-workflows">End-to-End Workflows</a>
+      <a href="#sec-steps">Step-by-Step Procedures</a>
+      <a href="#sec-troubleshooting">Troubleshooting</a>
+      <a href="#sec-faqs">FAQs</a>
+    </aside>
+
+    <main class="gv-main">
+      <section id="sec-features" class="gv-section">
+        <h2>Features &amp; 4K Architecture Visuals</h2>
+        <div id="gvFeaturesGrid" class="gv-grid"></div>
+      </section>
+
+      <section id="sec-workflows" class="gv-section">
+        <h2>End-to-End Workflows</h2>
+        <div id="gvWorkflowsList" class="gv-grid"></div>
+      </section>
+
+      <section id="sec-steps" class="gv-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;">Step-by-Step Procedures</h2>
+          <span id="gvProgressLabel" style="font-size:12px;color:#94a3b8;">0 / 0 completed</span>
+        </div>
+        <div class="gv-progress-bar" style="margin-top:10px;"><div id="gvProgressFill" class="gv-progress-fill"></div></div>
+        <div id="gvStepsList"></div>
+      </section>
+
+      <section id="sec-troubleshooting" class="gv-section">
+        <h2>Troubleshooting Diagnostics</h2>
+        <div id="gvTroubleList"></div>
+      </section>
+
+      <section id="sec-faqs" class="gv-section">
+        <h2>Frequently Asked Questions (FAQs)</h2>
+        <div id="gvFaqsList"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="dk4kLightbox" class="gv-lightbox hidden" role="dialog" aria-modal="true" aria-label="4K Visual Lightbox">
+    <div style="display:flex;justify-content:space-between;align-items:center;width:100%;max-width:1100px;margin-bottom:10px;">
+      <strong id="gvLightboxTitle" style="font-size:14px;">4K Visual Preview (3840x2160)</strong>
+      <button type="button" id="gvLightboxClose" class="gv-btn">Close</button>
+    </div>
+    <img id="gvLightboxImg" src="" alt="" />
+    <p id="gvLightboxCaption" style="font-size:12px;color:#94a3b8;margin-top:10px;"></p>
+  </div>
+
+  <script>
+    (function () {
+      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const m = window.location.pathname.match(/^\/guides\/([^/]+)/);
+      const slug = m ? decodeURIComponent(m[1]) : (new URLSearchParams(window.location.search).get('ws') || 'default');
+      const checkKey = `dk_guide_checks:${slug}`;
+      let checkedSet = new Set();
+      try {
+        checkedSet = new Set(JSON.parse(localStorage.getItem(checkKey) || '[]'));
+      } catch {}
+
+      function updateProgress(total) {
+        const done = checkedSet.size;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        document.getElementById('gvProgressLabel').textContent = `${done} / ${total} completed`;
+        document.getElementById('gvProgressFill').style.width = `${pct}%`;
+      }
+
+      function openLightbox(src, alt, caption) {
+        const lb = document.getElementById('dk4kLightbox');
+        document.getElementById('gvLightboxImg').src = src;
+        document.getElementById('gvLightboxImg').alt = alt;
+        document.getElementById('gvLightboxTitle').textContent = `${alt} • 3840×2160 4K`;
+        document.getElementById('gvLightboxCaption').textContent = caption || '';
+        lb.classList.remove('hidden');
+      }
+
+      document.getElementById('gvLightboxClose')?.addEventListener('click', () => {
+        document.getElementById('dk4kLightbox')?.classList.add('hidden');
+      });
+
+      function renderGuide(guide) {
+        const s = guide.sections || {};
+        document.getElementById('gvTitle').textContent = guide.title || 'DocKernel Product Guide';
+        document.getElementById('gvProductBadge').textContent = String(guide.productType || 'software').toUpperCase();
+        document.getElementById('gvVersionBadge').textContent = guide.version || 'v2.5.0';
+
+        document.getElementById('gvFeaturesGrid').innerHTML = (s.features || []).map((f) => `
+          <article class="gv-card gv-searchable">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:14px;">${esc(f.title)}</strong>
+              <span class="gv-pill">${esc(f.badge || 'VERIFIED LIVE')}</span>
+            </div>
+            <p style="margin:0;font-size:12px;color:#cbd5e1;line-height:1.5;">${esc(f.summary)}</p>
+            <div style="font-size:11px;color:#94a3b8;"><strong>In:</strong> ${esc(f.inputs)}<br/><strong>Out:</strong> ${esc(f.outputs)}</div>
+            ${f.visual ? `
+              <div class="gv-4k-wrap" data-src="${esc(f.visual.dataUrl)}" data-alt="${esc(f.visual.alt)}" data-cap="${esc(f.visual.caption)}">
+                <img src="${esc(f.visual.dataUrl)}" alt="${esc(f.visual.alt)}" data-resolution="${esc(f.visual.resolution || '3840x2160')}" />
+                <span class="gv-4k-badge">4K &bull; ${esc(f.visual.resolution || '3840x2160')}</span>
+              </div>` : ''}
+          </article>
+        `).join('');
+
+        document.querySelectorAll('.gv-4k-wrap').forEach((el) => {
+          el.addEventListener('click', () => openLightbox(el.dataset.src, el.dataset.alt, el.dataset.cap));
+        });
+
+        document.getElementById('gvWorkflowsList').innerHTML = (s.workflows || []).map((w) => `
+          <article class="gv-card gv-searchable">
+            <strong style="font-size:14px;">${esc(w.stepNumber)}. ${esc(w.title)}</strong>
+            <p style="margin:0;font-size:12px;color:#cbd5e1;">${esc(w.summary)}</p>
+            <div style="font-size:11px;color:#34d399;">Outcome: ${esc(w.expectedOutcome)}</div>
+          </article>
+        `).join('');
+
+        const steps = s.steps || [];
+        document.getElementById('gvStepsList').innerHTML = steps.map((st, idx) => `
+          <div class="gv-step gv-searchable">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" class="gv-step-cb" data-step-id="${esc(st.id)}" ${checkedSet.has(st.id) ? 'checked' : ''} />
+              <strong>Step ${idx + 1}: ${esc(st.title)}</strong>
+            </label>
+            <div style="font-size:12px;color:#94a3b8;">Precondition: ${esc(st.precondition)}</div>
+            <div class="gv-cmd-row">
+              <code>${esc(st.command)}</code>
+              <button type="button" class="gv-btn gv-copy-btn" data-copy="${esc(st.command)}">Copy</button>
+            </div>
+            <div style="font-size:12px;color:#cbd5e1;">Expected: ${esc(st.expected)}</div>
+          </div>
+        `).join('');
+
+        updateProgress(steps.length);
+        document.querySelectorAll('.gv-step-cb').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const id = cb.dataset.stepId;
+            if (cb.checked) checkedSet.add(id);
+            else checkedSet.delete(id);
+            try { localStorage.setItem(checkKey, JSON.stringify([...checkedSet])); } catch {}
+            updateProgress(steps.length);
+          });
+        });
+
+        document.querySelectorAll('.gv-copy-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(btn.dataset.copy || ''); } catch {}
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+          });
+        });
+
+        document.getElementById('gvTroubleList').innerHTML = (s.troubleshooting || []).map((t) => `
+          <details class="gv-acc gv-searchable">
+            <summary>${esc(t.symptom)}</summary>
+            <div style="margin-top:8px;font-size:12px;color:#cbd5e1;line-height:1.55;">
+              <p><strong>Root Cause:</strong> ${esc(t.cause)}</p>
+              <p style="white-space:pre-wrap;"><strong>Resolution:</strong>\n${esc(t.resolution)}</p>
+              <p><strong>Verification:</strong> ${esc(t.verification)}</p>
+            </div>
+          </details>
+        `).join('');
+
+        document.getElementById('gvFaqsList').innerHTML = (s.faqs || []).map((q) => `
+          <details class="gv-acc gv-searchable">
+            <summary>[${esc(q.category)}] ${esc(q.question)}</summary>
+            <p style="margin-top:8px;font-size:12px;color:#cbd5e1;line-height:1.55;">${esc(q.answer)}</p>
+          </details>
+        `).join('');
+      }
+
+      document.getElementById('guideSearchInput')?.addEventListener('input', (e) => {
+        const term = String(e.target.value || '').trim().toLowerCase();
+        document.querySelectorAll('.gv-searchable').forEach((el) => {
+          el.style.display = !term || el.textContent.toLowerCase().includes(term) ? '' : 'none';
+        });
+      });
+
+      fetch(`/api/workspace/product-guide?ws=${encodeURIComponent(slug)}`)
+        .then((r) => r.json())
+        .then((d) => { if (d?.guide) renderGuide(d.guide); });
+    })();
+  </script>
+</body>
+</html>

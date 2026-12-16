@@ -34,6 +34,8 @@ import {
   replyToEnquiry,
   scheduleEnquiryFollowUp,
 } from '../cloudflare/routes/enquiries.mjs';
+import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
+import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
 import {
   getDashboardState,
   createInviteLink,
@@ -447,17 +449,70 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         const name = body.name || 'New Client Workspace';
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
         const productType = body.productType || ((body.industry === 'manufacturing-iot' || body.industry === 'regulated-sop') ? 'hardware' : 'software');
-        const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType };
+        const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType, guideUrl: `/guides/${slug}` };
         const profilesPath = path.join(defaultRootDir, '.docos', 'client-profiles.json');
         let store = {};
         try { store = JSON.parse(await fs.readFile(profilesPath, 'utf8')); } catch {}
-        store[slug] = {
-          profile: getDefaultClientProfile(slug, { wsSlug: slug, clientId: slug, productType, platforms: body.platforms, preset: body.industry || body.preset }),
-          secrets: {},
-        };
+        const initProf = getDefaultClientProfile(slug, { wsSlug: slug, clientId: slug, productType, platforms: body.platforms, preset: body.industry || body.preset });
+        store[slug] = { profile: initProf, secrets: {} };
         await fs.mkdir(path.dirname(profilesPath), { recursive: true });
         await fs.writeFile(profilesPath, JSON.stringify(store, null, 2), 'utf8');
+
+        const guidesPath = path.join(defaultRootDir, '.docos', 'product-guides.json');
+        let gStore = {};
+        try { gStore = JSON.parse(await fs.readFile(guidesPath, 'utf8')); } catch {}
+        gStore[slug] = buildFullProductGuide({
+          wsSlug: slug,
+          orgName: name,
+          productType,
+          primaryPlatform: initProf.primaryPlatform,
+          preset: initProf.preset,
+        });
+        await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
         return sendJson(res, 200, rec);
+      }
+
+      if (pathname === '/api/workspace/product-guide' && req.method === 'GET') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const guidesPath = path.join(defaultRootDir, '.docos', 'product-guides.json');
+        let gStore = {};
+        try { gStore = JSON.parse(await fs.readFile(guidesPath, 'utf8')); } catch {}
+        if (!gStore[wsSlug]) {
+          gStore[wsSlug] = buildFullProductGuide({ wsSlug, orgName: wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug });
+          await fs.mkdir(path.dirname(guidesPath), { recursive: true });
+          await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
+        }
+        return sendJson(res, 200, { ok: true, guide: gStore[wsSlug] });
+      }
+
+      if (pathname === '/api/workspace/product-guide/sync' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const wsSlug = String(body.wsSlug || reqUrl.searchParams.get('ws') || 'default');
+        const guidesPath = path.join(defaultRootDir, '.docos', 'product-guides.json');
+        let gStore = {};
+        try { gStore = JSON.parse(await fs.readFile(guidesPath, 'utf8')); } catch {}
+        gStore[wsSlug] = buildFullProductGuide({
+          wsSlug,
+          orgName: body.orgName || (wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug),
+          productType: body.productType || 'software',
+          primaryPlatform: body.primaryPlatform || 'web-api',
+          preset: body.preset || 'saas-api',
+        });
+        await fs.mkdir(path.dirname(guidesPath), { recursive: true });
+        await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, guide: gStore[wsSlug] });
+      }
+
+      if (pathname === '/api/studio/render-4k-visual' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const visual = build4kVisualArtifact({
+          title: body.title || 'DocKernel 4K Architecture',
+          subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
+          productType: body.productType || 'software',
+          nodes: body.nodes,
+          kind: body.kind || 'architecture',
+        });
+        return sendJson(res, 200, { ok: true, visual });
       }
 
       if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {
@@ -890,6 +945,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
       else if (pathname === '/favicon.ico') safeUiPath = '/assets/dockernel-logo.jpg';
       else if (pathname === '/portal' || pathname.startsWith('/portal/')) safeUiPath = '/portal.html';
       else if (pathname === '/admin' || pathname.startsWith('/admin/')) safeUiPath = '/admin.html';
+      else if (pathname.startsWith('/guides/') || pathname === '/guide-view.html') safeUiPath = '/guide-view.html';
       else if (pathname === '/privacy') safeUiPath = '/privacy.html';
       else if (pathname === '/terms') safeUiPath = '/terms.html';
       else if (pathname === '/security') safeUiPath = '/security.html';

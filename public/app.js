@@ -2962,3 +2962,43 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
     }
   }).catch(() => {});
 })();
+
+// Interactive HTML Product Guide Card & 4K Sync inside /studio
+(function initStudioGuideCard() {
+  function syncStudioGuideLink(wsSlug = getActiveClientWsSlug()) {
+    const link = document.getElementById('dkOpenHtmlGuideLink');
+    const urlPath = `/guides/${encodeURIComponent(wsSlug || 'default')}`;
+    if (link) {
+      link.href = urlPath;
+      link.textContent = `Open ${urlPath} \u2192`;
+    }
+  }
+
+  document.getElementById('dkCopyHtmlGuideBtn')?.addEventListener('click', async () => {
+    const wsSlug = getActiveClientWsSlug();
+    const fullUrl = `${window.location.origin}/guides/${encodeURIComponent(wsSlug || 'default')}`;
+    try { await navigator.clipboard.writeText(fullUrl); } catch {}
+    showToast(`Copied guide link: ${fullUrl}`);
+  });
+
+  document.getElementById('dkSyncHtmlGuideBtn')?.addEventListener('click', async () => {
+    const wsSlug = getActiveClientWsSlug();
+    const pt = activeClientProfile?.productType || 'software';
+    const plat = activeClientProfile?.primaryPlatform || 'web-api';
+    const preset = document.getElementById('presetSelect')?.value || activeClientProfile?.preset || 'saas-api';
+    try {
+      const res = await api('/api/workspace/product-guide/sync', {
+        method: 'POST',
+        body: JSON.stringify({ wsSlug, productType: pt, primaryPlatform: plat, preset }),
+      });
+      if (res?.guide) {
+        syncStudioGuideLink(wsSlug);
+        showToast(`Synced 4K Product Guide (${res.guide.guideUrl})`);
+      }
+    } catch (e) {
+      showToast(`Guide sync failed: ${e.message}`, 'error');
+    }
+  });
+
+  syncStudioGuideLink();
+})();

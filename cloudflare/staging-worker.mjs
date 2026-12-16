@@ -18,6 +18,8 @@ import {
   replyToEnquiry,
   scheduleEnquiryFollowUp,
 } from './routes/enquiries.mjs';
+import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
+import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -1777,7 +1779,7 @@ export default {
       const isTestUser = FULL_ACCESS_EMAILS.has(userEmail);
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
       const productType = body.productType || ((body.industry === 'manufacturing-iot' || body.industry === 'regulated-sop') ? 'hardware' : 'software');
-      const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType };
+      const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType, guideUrl: `/guides/${slug}` };
       const initialProfile = getDefaultClientProfile(slug, {
         wsSlug: slug,
         clientId: slug,
@@ -1786,6 +1788,14 @@ export default {
         preset: body.industry || body.preset,
       });
       await kvPutJson(env, `ws_client_profile:${slug}`, initialProfile);
+      const seededGuide = buildFullProductGuide({
+        wsSlug: slug,
+        orgName: name,
+        productType,
+        primaryPlatform: initialProfile.primaryPlatform,
+        preset: initialProfile.preset,
+      });
+      await kvPutJson(env, `ws_product_guide:${slug}`, seededGuide);
       const defaultList = isTestUser
         ? [
             { id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'saas-api' },
@@ -1818,6 +1828,75 @@ export default {
         await kvPutJson(env, `ws_integrations:${targetWs}`, nextSecrets);
         return jsonRes({ ok: true, profile: sanitizeClientProfileForResponse(nextProfile, nextSecrets) });
       }
+    }
+
+    if (pathname === '/api/workspace/product-guide' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      let guide = await kvGetJson(env, `ws_product_guide:${wsSlug}`, null);
+      if (!guide) {
+        const prof = (await kvGetJson(env, `ws_client_profile:${wsSlug}`, null)) || getDefaultClientProfile(wsSlug);
+        guide = buildFullProductGuide({
+          wsSlug,
+          orgName: wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug,
+          productType: prof.productType,
+          primaryPlatform: prof.primaryPlatform,
+          preset: prof.preset,
+        });
+        await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
+      }
+      return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/workspace/product-guide/sync' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const prof = (await kvGetJson(env, `ws_client_profile:${wsSlug}`, null)) || getDefaultClientProfile(wsSlug);
+      const guide = buildFullProductGuide({
+        wsSlug,
+        orgName: body.orgName || (wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug),
+        productType: body.productType || prof.productType,
+        primaryPlatform: body.primaryPlatform || prof.primaryPlatform,
+        preset: body.preset || prof.preset,
+      });
+      await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
+      return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/studio/render-4k-visual' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      if (body.mode === 'ai' && env?.AI && body.prompt) {
+        try {
+          const aiImg = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
+            prompt: String(body.prompt).slice(0, 400),
+          });
+          if (aiImg?.image) {
+            return jsonRes({
+              ok: true,
+              visual: {
+                id: 'ai-' + Math.random().toString(16).slice(2, 8),
+                title: body.title || 'AI Product Visual',
+                alt: `${body.title || 'Product visual'} (Cloudflare Workers AI)`,
+                resolution: '3840x2160',
+                format: 'png',
+                dataUrl: `data:image/png;base64,${aiImg.image}`,
+              },
+            });
+          }
+        } catch {}
+      }
+      const visual = build4kVisualArtifact({
+        title: body.title || 'DocKernel 4K Architecture',
+        subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
+        productType: body.productType || 'software',
+        nodes: body.nodes,
+        kind: body.kind || 'architecture',
+      });
+      return jsonRes({ ok: true, visual });
     }
 
     if (pathname === '/api/workspace/billing/tax-invoice' && request.method === 'GET') {
@@ -1926,6 +2005,75 @@ export default {
         await kvPutJson(env, `ws_integrations:${targetWs}`, nextSecrets);
         return jsonRes({ ok: true, profile: sanitizeClientProfileForResponse(nextProfile, nextSecrets) });
       }
+    }
+
+    if (pathname === '/api/workspace/product-guide' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      let guide = await kvGetJson(env, `ws_product_guide:${wsSlug}`, null);
+      if (!guide) {
+        const prof = (await kvGetJson(env, `ws_client_profile:${wsSlug}`, null)) || getDefaultClientProfile(wsSlug);
+        guide = buildFullProductGuide({
+          wsSlug,
+          orgName: wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug,
+          productType: prof.productType,
+          primaryPlatform: prof.primaryPlatform,
+          preset: prof.preset,
+        });
+        await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
+      }
+      return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/workspace/product-guide/sync' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const prof = (await kvGetJson(env, `ws_client_profile:${wsSlug}`, null)) || getDefaultClientProfile(wsSlug);
+      const guide = buildFullProductGuide({
+        wsSlug,
+        orgName: body.orgName || (wsSlug === 'default' ? 'DocKernel Workspace' : wsSlug),
+        productType: body.productType || prof.productType,
+        primaryPlatform: body.primaryPlatform || prof.primaryPlatform,
+        preset: body.preset || prof.preset,
+      });
+      await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
+      return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/studio/render-4k-visual' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      if (body.mode === 'ai' && env?.AI && body.prompt) {
+        try {
+          const aiImg = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
+            prompt: String(body.prompt).slice(0, 400),
+          });
+          if (aiImg?.image) {
+            return jsonRes({
+              ok: true,
+              visual: {
+                id: 'ai-' + Math.random().toString(16).slice(2, 8),
+                title: body.title || 'AI Product Visual',
+                alt: `${body.title || 'Product visual'} (Cloudflare Workers AI)`,
+                resolution: '3840x2160',
+                format: 'png',
+                dataUrl: `data:image/png;base64,${aiImg.image}`,
+              },
+            });
+          }
+        } catch {}
+      }
+      const visual = build4kVisualArtifact({
+        title: body.title || 'DocKernel 4K Architecture',
+        subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
+        productType: body.productType || 'software',
+        nodes: body.nodes,
+        kind: body.kind || 'architecture',
+      });
+      return jsonRes({ ok: true, visual });
     }
 
     if (pathname === '/api/workspace/invite/revoke' && request.method === 'POST') {
@@ -2841,6 +2989,11 @@ export default {
     if (pathname === '/admin' || pathname.startsWith('/admin/')) {
       const adminUrl = new URL('/admin.html', url.origin);
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(adminUrl, request)));
+    }
+
+    if (pathname.startsWith('/guides/') || pathname === '/guide-view.html') {
+      const gvUrl = new URL('/guide-view.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(gvUrl, request)));
     }
 
     if (pathname === '/favicon.ico') {

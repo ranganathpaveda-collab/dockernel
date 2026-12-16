@@ -404,6 +404,27 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       (document.getElementById('dk-admin-unread-badge')?.textContent || '').includes('0 unread')
     );
 
+    // 14. Embedded Studio Interactive HTML Guide Card & /guides/:slug 4K Interactive Page
+    await page.goto(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dkOpenHtmlGuideLink');
+    const guideHref = await page.locator('#dkOpenHtmlGuideLink').getAttribute('href');
+    assert.match(guideHref || '', /^\/guides\//);
+    await page.click('#dkSyncHtmlGuideBtn');
+    await page.goto(`${baseUrl}${guideHref}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#gvFeaturesGrid .gv-card');
+    assert.ok((await page.locator('#gvFeaturesGrid .gv-card').count()) >= 5);
+    await page.click('.gv-step-cb');
+    assert.match((await page.locator('#gvProgressLabel').textContent()) || '', /^1 \//);
+    await page.click('#gvTroubleList details.gv-acc summary');
+    await page.fill('#guideSearchInput', 'RBAC');
+    await page.fill('#guideSearchInput', '');
+    await page.click('.gv-4k-wrap');
+    await page.waitForSelector('#dk4kLightbox:not(.hidden)');
+    assert.match((await page.locator('#gvLightboxTitle').textContent()) || '', /3840×2160 4K/);
+    await page.click('#gvLightboxClose');
+    const gvOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    assert.equal(gvOverflow, true);
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {
