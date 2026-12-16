@@ -87,7 +87,10 @@ test('DocKernel Full Suite: YAML OpenAPI, search, surgical drift patch, multi-st
     assert.ok(rec.guides.some((g) => g.id === 'installation'));
     assert.ok(rec.guides.some((g) => g.id === 'troubleshooting'));
     const genRes = await engine.generate({ preset: 'regulated-sop', provider: 'deterministic' });
-    assert.equal(genRes.generatedFiles.length, 10);
+    assert.equal(genRes.generatedFiles.length, 13);
+    assert.ok(genRes.generatedFiles.includes('docs/11-editorial-style-guide.mdx'));
+    assert.ok(genRes.generatedFiles.includes('docs/12-architecture-rfc.mdx'));
+    assert.ok(genRes.generatedFiles.includes('docs/11-hardware-safety-sop.mdx'));
     const installDoc = await fs.readFile(path.join(tempProject, 'docs', '04-installation-guide.mdx'), 'utf8');
     assert.match(installDoc, /STRIPE_KEY=your_value_here/);
     const troubleDoc = await fs.readFile(path.join(tempProject, 'docs', '05-troubleshooting.mdx'), 'utf8');

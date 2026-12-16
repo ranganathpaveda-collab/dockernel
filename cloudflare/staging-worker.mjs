@@ -300,6 +300,11 @@ export default {
 
     if (pathname === '/api/telemetry/event' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
+      const uaHdr = (request.headers.get('User-Agent') || '').toLowerCase();
+      const evtType = body.type || 'page_visit';
+      if (evtType === 'page_visit' && /bot|crawler|spider|slurp|bingpreview|facebookexternalhit|lighthouse|headlesschrome/i.test(uaHdr)) {
+        return jsonRes({ ok: true, skipped: 'bot' }, 200, true);
+      }
       const dayKey = `dk_admin_telemetry_${new Date().toISOString().slice(0, 10)}`;
       const store = (await kvGetJson(env, dayKey, null)) || {
         pageVisits: [],
@@ -312,7 +317,6 @@ export default {
       if (!Array.isArray(store.usages)) store.usages = [];
       if (!Array.isArray(store.purchases)) store.purchases = [];
       const refHdr = (request.headers.get('Referer') || '').toLowerCase();
-      const uaHdr = (request.headers.get('User-Agent') || '').toLowerCase();
       const inferredMkt = body.marketplace || body.source || body.utm_source
         || (refHdr.includes('npmjs.com') || uaHdr.includes('dockernel-cli') ? 'npm-cli'
           : refHdr.includes('github.com') ? 'github-marketplace'
@@ -361,19 +365,21 @@ export default {
     }
 
     if (pathname === '/api/admin/telemetry' && request.method === 'GET') {
-      const dayKeys = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-        return `dk_admin_telemetry_${d}`;
-      });
-      const buckets = await Promise.all([
-        ...dayKeys.map((k) => kvGetJson(env, k, null)),
-        kvGetJson(env, 'dk_admin_telemetry', null),
-      ]);
+      const dateParam = String(url.searchParams.get('date') || '').trim();
+      const availableDates = Array.from({ length: 14 }, (_, i) => new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+      const isSpecificDate = /^\d{4}-\d{2}-\d{2}$/.test(dateParam);
+      const buckets = isSpecificDate
+        ? [await kvGetJson(env, `dk_admin_telemetry_${dateParam}`, null)]
+        : await Promise.all([
+            ...availableDates.slice(0, 7).map((d) => kvGetJson(env, `dk_admin_telemetry_${d}`, null)),
+            kvGetJson(env, 'dk_admin_telemetry', null),
+          ]);
       const mergeList = (field, limit) => {
         const seen = new Set();
         const combined = [];
         for (const b of buckets) {
           for (const item of (b && Array.isArray(b[field]) ? b[field] : [])) {
+            if (isSpecificDate && item?.timestamp && !String(item.timestamp).startsWith(dateParam)) continue;
             if (item?.id && seen.has(item.id)) continue;
             if (item?.id) seen.add(item.id);
             combined.push(item);
@@ -382,12 +388,12 @@ export default {
         return combined.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || ''))).slice(0, limit);
       };
       const store = {
-        pageVisits: mergeList('pageVisits', 200),
-        accountsCreated: mergeList('accountsCreated', 100),
-        usages: mergeList('usages', 200),
-        purchases: mergeList('purchases', 100),
-        errors: mergeList('errors', 100),
-        fixes: mergeList('fixes', 100),
+        pageVisits: mergeList('pageVisits', 500),
+        accountsCreated: mergeList('accountsCreated', 200),
+        usages: mergeList('usages', 500),
+        purchases: mergeList('purchases', 200),
+        errors: mergeList('errors', 200),
+        fixes: mergeList('fixes', 200),
       };
       const geoCounts = {};
       for (const v of store.pageVisits || []) {
@@ -395,11 +401,21 @@ export default {
         geoCounts[k] = (geoCounts[k] || 0) + 1;
       }
       const marketplaceSummary = {};
+      const ALL_MARKETPLACES = [
+        'direct-web',
+        'npm-cli',
+        'vscode-marketplace',
+        'open-vsx-cursor',
+        'open-vsx-windsurf',
+        'open-vsx',
+        'github-marketplace',
+      ];
       const ensureMkt = (m) => {
         const key = m || 'direct-web';
         if (!marketplaceSummary[key]) marketplaceSummary[key] = { marketplace: key, visits: 0, accounts: 0, usages: 0, purchases: 0, revenue: 0 };
         return marketplaceSummary[key];
       };
+      for (const m of ALL_MARKETPLACES) ensureMkt(m);
       for (const v of store.pageVisits || []) ensureMkt(v.marketplace).visits++;
       for (const a of store.accountsCreated || []) ensureMkt(a.marketplace).accounts++;
       for (const u of store.usages || []) ensureMkt(u.marketplace).usages++;
@@ -419,6 +435,8 @@ export default {
           totalFixes: (store.fixes || []).length,
         },
         geoCounts,
+        availableDates,
+        selectedDate: isSpecificDate ? dateParam : 'all',
         marketplaceSummary: Object.values(marketplaceSummary),
         ...store,
       }, 200, true);

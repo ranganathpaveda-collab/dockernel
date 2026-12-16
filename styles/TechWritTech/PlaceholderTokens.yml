@@ -1,0 +1,10 @@
+extends: existence
+message: "Remove leftover template token '%s' before publishing."
+level: error
+ignorecase: true
+tokens:
+  - '\bTODO\b'
+  - '\bFIXME\b'
+  - '\bTBD\b'
+  - 'coming soon'
+  - '\{\{[^}]+\}\}'

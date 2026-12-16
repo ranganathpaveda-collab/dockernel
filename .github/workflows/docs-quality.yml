@@ -1,0 +1,39 @@
+name: Docs Linting & Editorial Score
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "src/**"
+      - "cloudflare/**"
+      - ".vale.ini"
+      - "styles/**"
+  push:
+    branches:
+      - main
+
+jobs:
+  editorial-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm ci || npm install
+
+      - uses: errata-ai/vale-action@v3
+        with:
+          files: docs
+          fail_on_error: true
+
+      - name: Score guide sections and readability
+        run: node scripts/score-docs.mjs docs
+
+      - name: Run repository lint and compliance checks
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          npm test

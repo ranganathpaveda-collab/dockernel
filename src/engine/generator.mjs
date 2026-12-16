@@ -477,9 +477,19 @@ ${domainRows || '_No external HTTPS API hosts detected in scanned files._'}
 ## 4. Data Retention, Deletion & Right-to-Erasure
 
 - **Active Account Data:** Retained for the duration of the active subscription plus a 30-day grace window.
-- **Right-to-Erasure (GDPR / DPDP):** Tenant admins can request hard deletion; PII columns are purged or cryptographically anonymized within 72 hours.
-- **Audit Logs:** Immutable compliance logs are retained for 365 days without raw secret payloads.
+- **Right-to-Erasure (GDPR / DPDP):** Tenant admins request hard deletion; DocKernel purges or cryptographically anonymizes PII columns within 72 hours.
+- **Audit Logs:** DocKernel retains immutable compliance logs for 365 days without raw secret payloads.
 `;
+}
+
+async function resolveGitOriginUrl(rootDir) {
+  try {
+    const gitCfg = await fs.readFile(path.join(rootDir, '.git', 'config'), 'utf8');
+    const originBlock = gitCfg.match(/\[remote\s+"origin"\][\s\S]*?(?=\n\[|$)/i);
+    const urlMatch = originBlock?.[0]?.match(/^\s*url\s*=\s*(.+)$/m);
+    if (urlMatch?.[1]) return urlMatch[1].trim();
+  } catch {}
+  return '<your-repo-url>';
 }
 
 async function buildDeterministicInstallationMdx(scan) {
@@ -489,6 +499,7 @@ async function buildDeterministicInstallationMdx(scan) {
   } catch {
     pkg = null;
   }
+  const repoUrl = await resolveGitOriginUrl(scan.rootDir);
 
   const scripts = pkg?.scripts
     ? Object.entries(pkg.scripts).map(([k, v]) => `| \`npm run ${k}\` | \`${v}\` |`).join('\n')
@@ -509,7 +520,7 @@ generatedBy: "DocKernel"
 ## 1. Install Dependencies
 
 \`\`\`bash
-git clone <your-repo-url>
+git clone ${repoUrl}
 cd ${scan.projectName}
 ${pkg ? 'npm install' : '# Install language-specific dependencies'}
 \`\`\`
@@ -755,6 +766,98 @@ Use **UI Crawler** in DocKernel Studio to automatically capture red-box highligh
 `;
 }
 
+export function buildDeterministicEditorialStyleMdx(scan) {
+  return `---
+title: "${scan.projectName} — Editorial & Terminology Style Guide"
+generatedBy: "DocKernel"
+---
+
+# Editorial & Terminology Style Guide
+
+## 1. Voice & Tone Principles
+
+- Write in **active voice** (*"DocKernel scans routes"* instead of *"Routes are scanned"*).
+- Use **imperative mood** for procedural steps (*"Run \`npx dockernel scan .\`"*).
+- State exact HTTP status codes, file paths, and CLI flags instead of vague qualifiers.
+
+## 2. Capitalization & Formatting Rules
+
+| Element | Standard Rule | Example |
+| :--- | :--- | :--- |
+| **Headings** | Title Case for \`#\` / \`##\` headings | \`## API Sequence Architecture\` |
+| **UI Labels** | **Bold** matching exact button text | Click **Approve Plan** |
+| **Code / Paths** | Inline backticks for paths & flags | \`docs/01-overview.mdx\`, \`--dry-run\` |
+
+## 3. Terminology & Acronym Glossary
+
+- Define acronyms on first use (e.g., **Role-Based Access Control (RBAC)**, **Digital Personal Data Protection (DPDP)**).
+- Use consistent product naming (**${scan.projectName}**).
+
+## 4. Media & Diagram Standards
+
+- Render architecture flows as **Mermaid** diagrams alongside annotated \`docs/assets/\` screenshots.
+- Provide descriptive \`alt\` text for every image.
+`;
+}
+
+export function buildDeterministicArchitectureRfcMdx(scan, presetKey = 'all-purpose') {
+  const preset = INDUSTRY_PRESETS[presetKey] || INDUSTRY_PRESETS['all-purpose'];
+  return `---
+title: "${scan.projectName} — Architecture RFC & Design Spec"
+generatedBy: "DocKernel"
+---
+
+# Architecture RFC & Design Spec
+
+## 1. Context & Problem Statement
+
+Define the technical scope for **${scan.projectName}** (${preset.label}) covering **${(scan.routes || []).length}** endpoint(s) and **${(scan.tables || []).length}** data model(s).
+
+## 2. Proposed Architecture & Decision
+
+- Separate local static analysis from edge delivery so proprietary source code stays on disk.
+- Enforce compliance linting and review gates before every production release.
+
+## 3. Alternatives & Trade-Offs
+
+| Option | Pros | Cons | Decision |
+| :--- | :--- | :--- | :--- |
+| **Local-First + Edge Portal** | Zero raw code stored on server; air-gap ready | Requires CLI/IDE sync step | **Selected** |
+| **Full Cloud Repo Clone** | Zero local install | Exposes source code & secrets | Rejected |
+
+## 4. Deployment & Rollback Plan
+
+1. Run \`npm test\` and \`dockernel lint .\` before tagging a release.
+2. Snapshot artifacts in \`docs/releases/<version>/\` for 1-click rollback.
+`;
+}
+
+export function buildDeterministicHardwareSafetyMdx(scan) {
+  return `---
+title: "${scan.projectName} — Hardware Safety, Calibration & Field SOP"
+generatedBy: "DocKernel"
+---
+
+# Hardware Safety, Calibration & Field SOP
+
+## 1. Personal Protective Equipment (PPE) & Pre-Checks
+
+- Wear ESD wrist straps and safety glasses before servicing gateway hardware.
+- Verify input voltage and grounding continuity prior to powering on edge nodes.
+
+## 2. Lockout / Tagout (LOTO) Procedure
+
+1. Isolate main AC/DC power breaker and apply a personal lockout tag.
+2. Confirm zero residual voltage with a calibrated multimeter.
+3. Log maintenance start in the field telemetry ledger.
+
+## 3. Field Calibration & Firmware Recovery
+
+1. Connect via serial/USB maintenance port and run \`dockernel verify\` on the local gateway health endpoint.
+2. Flash signed firmware image; if boot fails, hold recovery pin for 5 seconds to restore factory golden image.
+`;
+}
+
 export const GUIDE_CATALOG = [
   { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview' },
   { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference' },
@@ -766,6 +869,9 @@ export const GUIDE_CATALOG = [
   { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide' },
   { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs' },
   { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration' },
+  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide' },
+  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec' },
+  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP' },
 ];
 
 export function mergePreservingUserBlocks(existingMdx, nextMdx) {
@@ -831,6 +937,9 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   const securityContent = buildDeterministicSecurityMdx(scan, preset);
   const quickstartContent = buildDeterministicQuickstartMdx(scan);
   const changelogContent = buildDeterministicChangelogMdx(scan);
+  const editorialStyleContent = buildDeterministicEditorialStyleMdx(scan);
+  const rfcContent = buildDeterministicArchitectureRfcMdx(scan, preset);
+  const hardwareSafetyContent = buildDeterministicHardwareSafetyMdx(scan);
 
   const allDocs = [
     { id: 'overview', relPath: 'docs/01-overview.mdx', content: overviewContent },
@@ -843,6 +952,11 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     { id: 'product-guide', relPath: 'docs/08-product-user-guide.mdx', content: productGuideContent },
     { id: 'quickstart', relPath: 'docs/09-quickstart-sdk-examples.mdx', content: quickstartContent },
     { id: 'changelog', relPath: 'docs/10-changelog-migration.mdx', content: changelogContent },
+    { id: 'editorial-style', relPath: 'docs/11-editorial-style-guide.mdx', content: editorialStyleContent },
+    { id: 'architecture-rfc', relPath: 'docs/12-architecture-rfc.mdx', content: rfcContent },
+    ...(preset === 'manufacturing-iot' || preset === 'regulated-sop'
+      ? [{ id: 'hardware-safety', relPath: 'docs/11-hardware-safety-sop.mdx', content: hardwareSafetyContent }]
+      : []),
   ];
 
   const selectedSet = Array.isArray(options.selectedGuides) && options.selectedGuides.length > 0

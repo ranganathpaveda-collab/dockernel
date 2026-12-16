@@ -170,6 +170,9 @@ function renderMarkdown(md) {
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   }
 
+  const tocItems = [];
+  const makeCodeHtml = (rawCode) => `<div class="dk-code-wrap"><button type="button" class="dk-copy-code-btn" aria-label="Copy code snippet">Copy</button><pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre></div>`;
+
   for (const line of lines) {
     if (line.trim().startsWith('```')) {
       flushTable();
@@ -184,10 +187,10 @@ function renderMarkdown(md) {
           if (svg) {
             out.push(svg);
           } else {
-            out.push(`<pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`);
+            out.push(makeCodeHtml(rawCode));
           }
         } else {
-          out.push(`<pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`);
+          out.push(makeCodeHtml(rawCode));
         }
         inCode = false;
         codeLang = '';
@@ -208,18 +211,42 @@ function renderMarkdown(md) {
       flushTable();
     }
 
-    if (line.startsWith('### ')) out.push(`<h3>${inlineFmt(line.slice(4))}</h3>`);
-    else if (line.startsWith('## ')) out.push(`<h2>${inlineFmt(line.slice(3))}</h2>`);
-    else if (line.startsWith('# ')) out.push(`<h1>${inlineFmt(line.slice(2))}</h1>`);
+    if (line.startsWith('### ')) {
+      const txt = line.slice(4);
+      const id = 'sec-' + tocItems.length;
+      tocItems.push({ level: 3, id, text: txt });
+      out.push(`<h3 id="${id}">${inlineFmt(txt)}</h3>`);
+    } else if (line.startsWith('## ')) {
+      const txt = line.slice(3);
+      const id = 'sec-' + tocItems.length;
+      tocItems.push({ level: 2, id, text: txt });
+      out.push(`<h2 id="${id}">${inlineFmt(txt)}</h2>`);
+    } else if (line.startsWith('# ')) out.push(`<h1>${inlineFmt(line.slice(2))}</h1>`);
     else if (line.startsWith('> ')) {
-      const cls = /VERIFIED/.test(line) ? ' class="verified-proof"' : '';
-      out.push(`<blockquote${cls}>${inlineFmt(line.slice(2))}</blockquote>`);
+      const body = line.slice(2);
+      let cls = '';
+      if (/VERIFIED/.test(line)) cls = ' class="verified-proof"';
+      else if (/^\[!WARNING\]/i.test(body)) cls = ' class="dk-callout dk-callout-warning"';
+      else if (/^\[!IMPORTANT\]/i.test(body)) cls = ' class="dk-callout dk-callout-important"';
+      else if (/^\[!(NOTE|TIP)\]/i.test(body)) cls = ' class="dk-callout dk-callout-note"';
+      out.push(`<blockquote${cls}>${inlineFmt(body.replace(/^\[!(NOTE|TIP|WARNING|IMPORTANT)\]\s*/i, '<strong>$1:</strong> '))}</blockquote>`);
     } else if (line.startsWith('- ')) out.push(`<div>&bull; ${inlineFmt(line.slice(2))}</div>`);
     else if (line.trim() === '') out.push('<div style="height:6px"></div>');
     else out.push(`<p style="margin:4px 0">${inlineFmt(line)}</p>`);
   }
   flushTable();
-  els.previewPane.innerHTML = out.join('\n');
+  const tocHtml = tocItems.length >= 2
+    ? `<nav class="dk-toc" aria-label="On This Page"><div class="dk-toc-title">On This Page</div><div class="dk-toc-links">${tocItems.map((t) => `<a href="#${t.id}" class="dk-toc-l${t.level}">${inlineFmt(t.text)}</a>`).join('')}</div></nav>`
+    : '';
+  els.previewPane.innerHTML = `<div class="dk-preview-grid"><div class="dk-preview-main">${out.join('\n')}</div>${tocHtml}</div>`;
+  els.previewPane.querySelectorAll('.dk-copy-code-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const code = btn.nextElementSibling?.textContent || '';
+      try { await navigator.clipboard.writeText(code); } catch {}
+      btn.textContent = 'Copied ✓';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+    });
+  });
 }
 
 function renderScan(scan) {

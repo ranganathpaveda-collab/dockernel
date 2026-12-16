@@ -1,7 +1,7 @@
 ﻿export const DEMO_FILES = {
   'docs/01-overview.mdx': `---
 title: "Architecture & Product Overview"
-version: "v2.4.0"
+version: "v2.5.0"
 status: "verified"
 ---
 
@@ -29,7 +29,7 @@ flowchart LR
 `,
   'docs/02-api-reference.mdx': `---
 title: "API & Webhook Reference"
-version: "v2.4.0"
+version: "v2.5.0"
 status: "verified"
 ---
 
@@ -63,14 +63,22 @@ curl -X POST "https://www.techwrittech.com/api/workspace/state?org=acme" \\
   "ok": true,
   "org": "acme",
   "plan": "scale",
-  "docCount": 6,
-  "updatedAt": "2026-12-15T12:00:00.000Z"
+  "docCount": 10,
+  "updatedAt": "2026-12-16T12:00:00.000Z"
 }
 \`\`\`
+
+## Standard Error Responses (\`401\` / \`402\` / \`429\`)
+
+| HTTP Status | Error Code | Sample Payload |
+| :--- | :--- | :--- |
+| \`401 Unauthorized\` | \`INVALID_TOKEN\` | \`{"ok":false,"code":"INVALID_TOKEN","error":"Invalid or revoked dk_live_ token"}\` |
+| \`402 Payment Required\` | \`PAYMENT_REQUIRED\` | \`{"ok":false,"code":"PAYMENT_REQUIRED","requiredPlan":"pro","upgradeUrl":"https://avanananban.com/pricing?product=dockernel&plan=pro"}\` |
+| \`429 Too Many Requests\` | \`RATE_LIMITED\` | \`{"ok":false,"code":"RATE_LIMITED","retryAfterSec":60}\` |
 `,
   'docs/03-architecture-diagrams.mdx': `---
 title: "System Architecture & Data Flow"
-version: "v2.4.0"
+version: "v2.5.0"
 status: "verified"
 ---
 

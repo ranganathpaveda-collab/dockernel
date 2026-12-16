@@ -1,0 +1,9 @@
+extends: substitution
+message: "Use '%s' instead of '%s' for tighter technical prose."
+level: suggestion
+ignorecase: true
+swap:
+  in order to: to
+  due to the fact that: because
+  at this point in time: now
+  prior to: before
