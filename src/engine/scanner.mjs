@@ -4,6 +4,14 @@ import crypto from 'node:crypto';
 import { buildSearchIndex } from './search.mjs';
 import { buildVectorIndex } from './vector-rag.mjs';
 import { ingestLegacySops } from './sop-ingestor.mjs';
+import {
+  parseMermaidDiagram,
+  parseExcalidrawDiagram,
+  parseDrawioDiagram,
+  parseKicadOrBom,
+  parseIaCConfig,
+  parseSchemaDetails,
+} from './multimodal-parsers.mjs';
 
 const DEFAULT_EXCLUDES = new Set([
   'node_modules',
@@ -34,6 +42,18 @@ const SECRET_FILE_PATTERNS = [
 
 const HARDWARE_EXTENSIONS = new Set([
   '.c', '.cpp', '.cc', '.h', '.hpp', '.ino', '.dts', '.dtsi', '.overlay',
+  '.kicad_sch', '.kicad_pcb', '.net',
+]);
+
+const DIAGRAM_EXTENSIONS = new Set([
+  '.mmd', '.mermaid', '.excalidraw', '.drawio',
+]);
+
+const IAC_EXTENSIONS = new Set(['.tf']);
+
+const IAC_FILENAMES = new Set([
+  'wrangler.jsonc', 'wrangler.json', 'wrangler.toml',
+  'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml',
 ]);
 
 const CODE_EXTENSIONS = new Set([
@@ -419,6 +439,10 @@ export async function scanWorkspace(rootDir, options = {}) {
   const allPinouts = [];
   const allProtocols = new Set();
   const allVoltageSpecs = new Set();
+  const diagrams = [];
+  const cadAssets = [];
+  const iacConfigs = [];
+  const schemaModels = [];
   const languages = new Set();
   const searchableDocs = [];
 
@@ -468,6 +492,39 @@ export async function scanWorkspace(rootDir, options = {}) {
         continue;
       }
 
+      const isDiagramFile = DIAGRAM_EXTENSIONS.has(ext) || (ext === '.xml' && lowerName.includes('drawio'));
+      const isKicadOrBom = ext === '.kicad_sch' || ext === '.kicad_pcb' || ext === '.net' || lowerName === 'bom.csv' || lowerName === 'bom.json';
+      const isIacFile = IAC_EXTENSIONS.has(ext) || IAC_FILENAMES.has(lowerName);
+
+      if (isDiagramFile || isKicadOrBom || isIacFile) {
+        try {
+          const stat = await fs.stat(fullPath);
+          if (stat.size <= 1024 * 1024) {
+            const rawContent = await fs.readFile(fullPath, 'utf8');
+            if (isDiagramFile) {
+              let parsed = null;
+              if (ext === '.mmd' || ext === '.mermaid') parsed = parseMermaidDiagram(relPath, rawContent);
+              else if (ext === '.excalidraw') parsed = parseExcalidrawDiagram(relPath, rawContent);
+              else parsed = parseDrawioDiagram(relPath, rawContent);
+              if (parsed) diagrams.push(parsed);
+            } else if (isKicadOrBom) {
+              const cad = parseKicadOrBom(relPath, rawContent, lowerName);
+              if (cad && (cad.components.length || cad.nets.length)) {
+                cadAssets.push(cad);
+                firmwareFiles.push(relPath);
+              }
+            } else if (isIacFile) {
+              const iac = parseIaCConfig(relPath, rawContent, lowerName);
+              if (iac) {
+                iacConfigs.push(iac);
+                for (const k of iac.envKeys || []) allEnvVars.add(k);
+              }
+            }
+          }
+        } catch {}
+        if (!CODE_EXTENSIONS.has(ext) && !HARDWARE_FILENAMES.has(lowerName)) continue;
+      }
+
       if (!CODE_EXTENSIONS.has(ext) && lowerName !== 'package.json' && !SPEC_FILENAMES.has(lowerName) && !HARDWARE_FILENAMES.has(lowerName)) continue;
 
       let stat;
@@ -507,6 +564,10 @@ export async function scanWorkspace(rootDir, options = {}) {
         }
         hash = hashContent(content);
         signals = extractSignals(relPath, content, lowerName);
+        if (ext === '.prisma' || ext === '.sql') {
+          const schemaInfo = parseSchemaDetails(relPath, content, lowerName);
+          signals.schemaInfo = schemaInfo;
+        }
         searchSnippet = `${signals.exports.join(' ')} ${signals.routes.map((r) => `${r.method} ${r.path}`).join(' ')} ${content.slice(0, 4000)}`;
       }
 
@@ -531,6 +592,12 @@ export async function scanWorkspace(rootDir, options = {}) {
       }
       if (Array.isArray(signals.hardware?.voltageSpecs)) {
         for (const vs of signals.hardware.voltageSpecs) allVoltageSpecs.add(vs);
+      }
+      if (signals.schemaInfo?.models?.length) {
+        schemaModels.push(...signals.schemaInfo.models);
+      }
+      if (signals.schemaInfo?.piiColumns?.length) {
+        for (const col of signals.schemaInfo.piiColumns) allPiiFields.add(col);
       }
 
       const prevRecord = previousIndex.files?.[relPath];
@@ -604,12 +671,16 @@ export async function scanWorkspace(rootDir, options = {}) {
     piiFields: Array.from(allPiiFields),
     outboundDomains: Array.from(allOutboundDomains),
     hardwareSignals: {
-      isHardwareRepo: firmwareFiles.length > 0 || allPinouts.length > 0 || allProtocols.size >= 2,
+      isHardwareRepo: firmwareFiles.length > 0 || allPinouts.length > 0 || allProtocols.size >= 2 || cadAssets.length > 0,
       firmwareFiles: firmwareFiles.slice(0, 50),
       pinouts: allPinouts.slice(0, 50),
       protocols: Array.from(allProtocols),
       voltageSpecs: Array.from(allVoltageSpecs).slice(0, 20),
     },
+    diagrams: diagrams.slice(0, 30),
+    cadAssets: cadAssets.slice(0, 20),
+    iacConfigs: iacConfigs.slice(0, 20),
+    schemaModels: schemaModels.slice(0, 40),
     verifications: previousIndex.verifications ?? {},
   };
 }

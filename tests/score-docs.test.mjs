@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
-import { GUIDE_CATALOG, buildDeterministicHardwareSafetyMdx } from '../src/engine/generator.mjs';
+import { GUIDE_CATALOG, buildDeterministicHardwareSafetyMdx, buildDeterministicArchitectureRfcMdx, buildRoutedSectionsForScan } from '../src/engine/generator.mjs';
 import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -125,4 +125,12 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
   }, 'manufacturing-iot');
   const hwScore = evaluateEditorialRubric('docs/13-hardware-safety-sop.mdx', hwGeneratedMdx, { preset: 'manufacturing-iot' });
   assert.equal(hwScore.totalScore, 100, `Expected 13-hardware-safety-sop.mdx to score 100, got ${hwScore.totalScore} (missing: ${hwScore.missingSections.join(', ')})`);
+
+  // Routed multimodal sections preserve 100/100 rubric score on 12-architecture-rfc.mdx
+  const routed = buildRoutedSectionsForScan({
+    diagrams: [{ format: 'excalidraw', path: 'topology.excalidraw', nodes: [{ id: 'a', label: 'Client' }, { id: 'b', label: 'API' }], edges: [{ from: 'Client', to: 'API', label: 'HTTPS' }] }],
+  });
+  const rfcWithDiagram = buildDeterministicArchitectureRfcMdx({ projectName: 'mm-app', routes: [{ method: 'GET', path: '/health' }], tables: ['users'] }, 'all-purpose') + routed.diagramBlock;
+  const rfcScore = evaluateEditorialRubric('docs/12-architecture-rfc.mdx', rfcWithDiagram);
+  assert.equal(rfcScore.totalScore, 100, `Expected routed 12-architecture-rfc.mdx to score 100, got ${rfcScore.totalScore}`);
 });

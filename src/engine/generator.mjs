@@ -865,8 +865,12 @@ generatedBy: "DocKernel"
 
 export function buildDeterministicArchitectureRfcMdx(scan, presetKey = 'all-purpose') {
   const preset = INDUSTRY_PRESETS[presetKey] || INDUSTRY_PRESETS['all-purpose'];
+  const todayStamp = new Date().toISOString().slice(0, 10);
   return `---
 title: "${scan.projectName} — Architecture RFC & Design Spec"
+guideId: "12-architecture-rfc"
+version: "v2.5.0"
+lastUpdated: "${todayStamp}"
 generatedBy: "DocKernel"
 ---
 
@@ -996,6 +1000,60 @@ export function mergePreservingUserBlocks(existingMdx, nextMdx) {
 /**
  * Generate documentation files into `<rootDir>/docs/` and update `.docos/index.json`.
  */
+export function buildRoutedSectionsForScan(scan) {
+  const diagrams = Array.isArray(scan?.diagrams) ? scan.diagrams : [];
+  const cadAssets = Array.isArray(scan?.cadAssets) ? scan.cadAssets : [];
+  const iacConfigs = Array.isArray(scan?.iacConfigs) ? scan.iacConfigs : [];
+  const schemaModels = Array.isArray(scan?.schemaModels) ? scan.schemaModels : [];
+
+  const diagramChunks = [];
+  for (const d of diagrams.slice(0, 6)) {
+    const slug = String(d.path || 'diagram').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
+    const nodesCount = d.nodes?.length || 0;
+    const edgesCount = d.edges?.length || 0;
+    const edgeRows = (d.edges || []).slice(0, 10).map((e) => `| \`${e.from}\` | \`${e.to}\` | ${e.label || '-'} |`).join('\n');
+    const body = d.format === 'mermaid' && d.fencedSource
+      ? `\`\`\`mermaid\n${d.fencedSource}\n\`\`\``
+      : (edgeRows
+        ? `| Source | Target | Flow |\n| :--- | :--- | :--- |\n${edgeRows}`
+        : `Nodes: ${(d.nodes || []).slice(0, 10).map((n) => `\`${n.label}\``).join(', ') || 'None'}.`);
+    diagramChunks.push(
+      `<!-- DOCKERNEL_DIAGRAM:${slug} -->\n### System Diagram: \`${d.path}\` (${d.format})\n\nExtracted ${nodesCount} node(s) and ${edgesCount} connection(s) locally.\n\n${body}\n<!-- /DOCKERNEL_DIAGRAM:${slug} -->`
+    );
+  }
+  const diagramBlock = diagramChunks.length ? `\n## Ingested Architecture Diagrams\n\n${diagramChunks.join('\n\n')}\n` : '';
+
+  const cadRows = [];
+  const cadNets = new Set();
+  for (const c of cadAssets) {
+    for (const comp of (c.components || []).slice(0, 15)) {
+      cadRows.push(`| \`${comp.ref}\` | ${comp.value} | ${comp.footprint || '-'} | \`${comp.source}\` |`);
+    }
+    for (const n of c.nets || []) cadNets.add(n);
+  }
+  const cadBlock = cadRows.length
+    ? `\n<!-- DOCKERNEL_SECTION:kicad-bom -->\n## Schematic & BOM Component Reference\n\n- **Detected Power & Signal Nets:** ${Array.from(cadNets).slice(0, 15).map((n) => `\`${n}\``).join(', ') || 'None'}\n\n| Reference | Value | Footprint | Source |\n| :--- | :--- | :--- | :--- |\n${cadRows.slice(0, 20).join('\n')}\n<!-- /DOCKERNEL_SECTION:kicad-bom -->\n`
+    : '';
+
+  const iacRows = iacConfigs.map((cfg) => {
+    const items = [...(cfg.bindings || []), ...(cfg.services || []), ...(cfg.resources || [])].slice(0, 8);
+    const routesOrEnv = [...(cfg.routes || []), ...(cfg.envKeys || [])].slice(0, 6);
+    return `| \`${cfg.provider}\` | \`${cfg.path}\` | ${items.map((i) => `\`${i}\``).join(', ') || '-'} | ${routesOrEnv.map((r) => `\`${r}\``).join(', ') || '-'} |`;
+  });
+  const iacBlock = iacRows.length
+    ? `\n<!-- DOCKERNEL_SECTION:iac-topology -->\n## Infrastructure & Cloud Bindings Topology\n\n| Provider | Config File | Bindings / Services / Resources | Routes / Env Keys |\n| :--- | :--- | :--- | :--- |\n${iacRows.join('\n')}\n<!-- /DOCKERNEL_SECTION:iac-topology -->\n`
+    : '';
+
+  const schemaRows = schemaModels.slice(0, 20).map((m) =>
+    `| \`${m.name}\` | ${(m.fields || []).slice(0, 8).map((f) => `\`${f}\``).join(', ') || '-'} | ${(m.relations || []).map((r) => `\`${r}\``).join(', ') || '-'} | \`${m.source}\` |`
+  );
+  const schemaBlock = schemaRows.length
+    ? `\n<!-- DOCKERNEL_SECTION:schema-models -->\n## Schema Models & Relations\n\n| Model / Table | Fields | Relations | Source |\n| :--- | :--- | :--- | :--- |\n${schemaRows.join('\n')}\n<!-- /DOCKERNEL_SECTION:schema-models -->\n`
+    : '';
+
+  return { diagramBlock, cadBlock, iacBlock, schemaBlock };
+}
+
 export async function generateDocumentation(scan, options = {}) {
   const preset = options.preset || 'all-purpose';
   const provider = options.provider || 'deterministic';
@@ -1032,7 +1090,7 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
 
   let apiContent = buildDeterministicApiMdx(scan) +
     `\n## API Sequence Architecture\n\n\`\`\`mermaid\nflowchart LR\n  Client["Client App"] --> Auth["Auth & Rate Guard"]\n  Auth --> Routes["${(scan.routes || []).length || 1} API Endpoint(s)"]\n  Routes --> DB[("Data Store (${(scan.tables || []).length || 1} tables)")]\n\`\`\`\n<!-- diagram-hash: ${diagramHash} -->\n`;
-  const sopContent = buildDeterministicSopMdx(scan, preset);
+  let sopContent = buildDeterministicSopMdx(scan, preset);
   let installContent = (await buildDeterministicInstallationMdx(scan)) +
     `\n## Deployment & Environment Flow\n\n\`\`\`mermaid\nflowchart TD\n  Env["Configure ${(scan.envVars || []).length} Env Vars"] --> Boot["Start ${scan.projectName || 'Service'}"]\n  Boot --> Probe["Verify /api/health & Routes"]\n\`\`\`\n<!-- diagram-hash: ${diagramHash} -->\n`;
   let troubleshootingContent = buildDeterministicTroubleshootingMdx(scan, preset) +
@@ -1044,13 +1102,31 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     privacyContent += `\n## Regional Compliance Profile (${reg.regionName} — ${reg.country})\n\n- **Active Framework:** ${reg.frameworkLabel}\n- **Tax / Billing Regime:** \`${reg.taxSystem}\` (${reg.currency})\n- **Recommended Doc Languages:** ${reg.suggestedLanguages.join(', ')}\n\n### Enforced Regional Controls\n${reg.controls.map((c) => `- ${c}`).join('\n')}\n`;
   }
   const productGuideContent = buildDeterministicProductGuideMdx(scan);
-  const securityContent = buildDeterministicSecurityMdx(scan, preset);
+  let securityContent = buildDeterministicSecurityMdx(scan, preset);
   const quickstartContent = buildDeterministicQuickstartMdx(scan);
   const changelogContent = buildDeterministicChangelogMdx(scan);
   const editorialStyleContent = buildDeterministicEditorialStyleMdx(scan);
-  const rfcContent = buildDeterministicArchitectureRfcMdx(scan, preset);
+  let rfcContent = buildDeterministicArchitectureRfcMdx(scan, preset);
   const hwMode = isHardwareContext(scan, preset);
-  const hardwareSafetyContent = buildDeterministicHardwareSafetyMdx(scan, preset);
+  let hardwareSafetyContent = buildDeterministicHardwareSafetyMdx(scan, preset);
+
+  const routed = buildRoutedSectionsForScan(scan);
+  if (routed.diagramBlock) {
+    overviewContent += routed.diagramBlock;
+    rfcContent += routed.diagramBlock;
+  }
+  if (routed.cadBlock) {
+    hardwareSafetyContent += routed.cadBlock;
+    sopContent += routed.cadBlock;
+  }
+  if (routed.iacBlock) {
+    sopContent += routed.iacBlock;
+    securityContent += routed.iacBlock;
+  }
+  if (routed.schemaBlock) {
+    apiContent += routed.schemaBlock;
+    privacyContent += routed.schemaBlock;
+  }
 
   const allDocs = [
     { id: 'overview', relPath: 'docs/01-overview.mdx', content: overviewContent },

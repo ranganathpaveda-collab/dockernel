@@ -586,3 +586,100 @@ test('Hardware/IoT vs Software detection and 13-hardware-safety-sop generation',
     await fs.rm(swRepo, { recursive: true, force: true });
   }
 });
+
+test('Multimodal Diagram, CAD, IaC, and Schema ingestion with section routing and USER_CONTENT preservation', async () => {
+  const mmRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-multimodal-'));
+  try {
+    await fs.writeFile(
+      path.join(mmRepo, 'arch.mmd'),
+      'flowchart LR\n  Gateway["API Gateway"] --> Worker["Edge Worker"]\n  Worker --> KV["KV Store"]\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'topology.excalidraw'),
+      JSON.stringify({
+        type: 'excalidraw',
+        elements: [
+          { id: 'r1', type: 'rectangle', isDeleted: false },
+          { id: 't1', type: 'text', containerId: 'r1', text: 'Client App', isDeleted: false },
+          { id: 'r2', type: 'rectangle', isDeleted: false },
+          { id: 't2', type: 'text', containerId: 'r2', text: 'Auth Service', isDeleted: false },
+          { id: 'a1', type: 'arrow', startBinding: { elementId: 'r1' }, endBinding: { elementId: 'r2' }, isDeleted: false },
+        ],
+      }),
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'infra.drawio'),
+      '<mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="n1" value="Ingress" vertex="1"/><mxCell id="n2" value="Database" vertex="1"/><mxCell id="e1" value="TLS" edge="1" source="n1" target="n2"/></root></mxGraphModel></diagram></mxfile>',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'board.kicad_sch'),
+      '(kicad_sch\n  (symbol (property "Reference" "U1") (property "Value" "ESP32-S3") (property "Footprint" "QFN-56"))\n  (net 1 "VCC_3V3")\n)\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'bom.csv'),
+      'Reference,Value,Footprint\nR1,10k,0603\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'wrangler.jsonc'),
+      '{\n  // Worker config\n  "name": "edge-app",\n  "kv_namespaces": [{ "binding": "CACHE_KV", "id": "abc" }],\n  "vars": { "LOG_LEVEL": "info" }\n}\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'main.tf'),
+      'resource "aws_s3_bucket" "docs_bucket" {\n  bucket = "docs"\n}\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(mmRepo, 'schema.prisma'),
+      'model Customer {\n  id Int @id\n  email String\n  aadhaar String\n  orders Order[] @relation("CustOrders")\n}\n',
+      'utf8'
+    );
+
+    const engine = createDocOsEngine(mmRepo);
+    const scan = await engine.scan();
+
+    assert.equal(scan.diagrams.length, 3);
+    assert.ok(scan.diagrams.some((d) => d.format === 'mermaid' && d.nodes.length >= 3));
+    assert.ok(scan.diagrams.some((d) => d.format === 'excalidraw' && d.edges.length >= 1));
+    assert.ok(scan.diagrams.some((d) => d.format === 'drawio' && d.edges[0]?.from === 'Ingress'));
+    assert.ok(scan.cadAssets.length >= 2);
+    assert.ok(scan.iacConfigs.some((c) => c.provider === 'cloudflare-wrangler' && c.bindings.includes('KV:CACHE_KV')));
+    assert.ok(scan.iacConfigs.some((c) => c.provider === 'terraform' && c.resources.includes('aws_s3_bucket.docs_bucket')));
+    assert.ok(scan.schemaModels.some((m) => m.name === 'Customer' && m.fields.includes('email')));
+    assert.ok(scan.piiFields.includes('Customer.aadhaar'));
+
+    await engine.generate({ preset: 'manufacturing-iot' });
+
+    const rfcPath = path.join(mmRepo, 'docs', '12-architecture-rfc.mdx');
+    const rfc = await fs.readFile(rfcPath, 'utf8');
+    assert.match(rfc, /DOCKERNEL_DIAGRAM:/);
+    assert.match(rfc, /Client App/);
+    assert.match(rfc, /Ingress/);
+
+    const hwMdx = await fs.readFile(path.join(mmRepo, 'docs', '13-hardware-safety-sop.mdx'), 'utf8');
+    assert.match(hwMdx, /DOCKERNEL_SECTION:kicad-bom/);
+    assert.match(hwMdx, /ESP32-S3/);
+
+    const opsMdx = await fs.readFile(path.join(mmRepo, 'docs', '03-operations-guide.mdx'), 'utf8');
+    assert.match(opsMdx, /DOCKERNEL_SECTION:iac-topology/);
+    assert.match(opsMdx, /CACHE_KV/);
+
+    const apiMdx = await fs.readFile(path.join(mmRepo, 'docs', '02-api-reference.mdx'), 'utf8');
+    assert.match(apiMdx, /DOCKERNEL_SECTION:schema-models/);
+    assert.match(apiMdx, /Customer/);
+
+    // Verify USER_CONTENT preservation across re-generation
+    const customBlock = '\n<!-- USER_CONTENT_START -->\n## Engineer Notes\n\nKeep this custom note intact.\n<!-- USER_CONTENT_END -->\n';
+    await fs.writeFile(rfcPath, rfc + customBlock, 'utf8');
+    await engine.generate({ preset: 'manufacturing-iot' });
+    const rfcAfter = await fs.readFile(rfcPath, 'utf8');
+    assert.match(rfcAfter, /Keep this custom note intact\./);
+  } finally {
+    await fs.rm(mmRepo, { recursive: true, force: true });
+  }
+});
