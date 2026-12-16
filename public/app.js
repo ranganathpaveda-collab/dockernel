@@ -1837,10 +1837,169 @@ function openGuideInStudioEditor(fileName, content) {
   }
 }
 
-function buildMissingSectionStarterBlock(sectionName = '') {
+const DK_GUIDE_STARTER_SCAFFOLDS = {
+  '01-overview': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-01-OVERVIEW |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'raci':
+      '## Stakeholder RACI Matrix\n\n| Workstream | Responsible | Accountable | Consulted | Informed |\n| :--- | :--- | :--- | :--- | :--- |\n| Architecture & Scope | Tech Lead | Product Lead | Engineering, QA | Stakeholders |\n',
+    'architecture overview':
+      '## Architecture Overview\n\nDocKernel routes source inputs through deterministic validation, scoring, and multi-target export stages.\n',
+    'glossary':
+      '## Glossary\n\n- **Guide Catalog:** Canonical specification of required sections, audiences, and domain presets.\n',
+    'system requirements':
+      '## System Requirements\n\n- **Runtime:** Node.js LTS and modern Chromium/Firefox/Safari browsers.\n- **Quality Gate:** Editorial score >= 90 before release promotion.\n',
+  },
+  '02-api-reference': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-02-API-REF |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'authentication':
+      '## Authentication\n\nAuthenticate requests using bearer tokens or scoped API keys passed in the `Authorization` header.\n',
+    'endpoint':
+      '## Endpoint Inventory\n\n| Method | Path | Summary |\n| :--- | :--- | :--- |\n| GET | `/v1/status` | Return service health and version metadata |\n',
+    'error code':
+      '## Error Catalog\n\n| Code | HTTP Status | Resolution |\n| :--- | :---: | :--- |\n| `INVALID_PAYLOAD` | 400 | Validate required fields and retry with corrected parameters |\n',
+    'rate limit':
+      '## Rate Limits\n\nEnforce per-tenant burst and sustained request quotas with `Retry-After` guidance on HTTP `429` responses.\n',
+  },
+  '03-operations-guide': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-03-OPS |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'standard operating':
+      '## Standard Operating Procedures\n\n1. Verify health metrics and queue depth before starting maintenance.\n2. Execute the documented change step and confirm post-change checks.\n',
+    'backup':
+      '## Backup & Recovery\n\nRun automated snapshots on a defined schedule and verify restore drills against recovery point and recovery time targets.\n',
+    'monitoring':
+      '## Monitoring & Alerting\n\nTrack error rates, latency percentiles, and saturation metrics with actionable alert thresholds.\n',
+    'on-call':
+      '## On-Call Runbook & Escalation\n\nPage the primary on-call engineer for P1 outages and escalate after 15 minutes if unacknowledged.\n',
+  },
+  '04-installation-guide': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-04-INSTALL |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '05-troubleshooting': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-05-TROUBLESHOOT |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '06-privacy-data-policy': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-06-PRIVACY |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'compliance':
+      '## 5. Regional Compliance & Regulatory Alignment\n\nAlign data handling, consent, and retention controls with applicable regional frameworks (such as GDPR, DPDP, and CCPA/SOC 2).\n',
+  },
+  '07-security-auth-compliance': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-07-SECURITY |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '08-product-user-guide': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-08-USER-GUIDE |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '09-quickstart-sdk-examples': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-09-QUICKSTART |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '10-changelog-migration': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-10-CHANGELOG |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+  },
+  '11-editorial-style-guide': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-11-STYLE-GUIDE |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'voice':
+      '## Voice, Tone & Grammar\n\nWrite in clear, active voice with concise sentences and consistent terminology across every guide.\n',
+    'terminology':
+      '## Terminology & Approved Glossary\n\nUse canonical product and domain terms defined in the project glossary and avoid ambiguous synonyms.\n',
+    'capitalization':
+      '## Capitalization & Mechanics\n\nUse sentence-style capitalization for headings and preserve exact casing for CLI flags and API identifiers.\n',
+    'accessibility':
+      '## Visual, Diagram & Accessibility Standards\n\nProvide descriptive alt text for diagrams and maintain clear heading hierarchy.\n',
+  },
+  '11-hardware-safety-sop': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-11-SAFETY-SOP |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'safety hazard':
+      '## Safety Hazard Definitions\n\nClassify electrical, thermal, and mechanical hazards clearly using **DANGER**, **WARNING**, and **CAUTION** tiers.\n',
+    'ppe':
+      '## Required PPE & Lockout/Tagout (LOTO)\n\nDe-energize power sources, apply lockout/tagout devices, verify zero-energy state, and wear required PPE before servicing.\n',
+    'calibration':
+      '## Field Calibration & Verification\n\nCalibrate sensors and test instruments against traceable standards and log pass/fail checks before release.\n',
+    'firmware recovery':
+      '## Firmware Recovery & Fail-Safe Rollback\n\nVerify checksums before flashing updates and follow documented fallback recovery steps if an update fails.\n',
+  },
+  '12-architecture-rfc': {
+    'document control':
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-12-RFC |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+    'context':
+      '## Context\n\nDescribe the current system behavior, problem statement, and constraints motivating this architecture change.\n',
+    'decision':
+      '## Proposed Decision\n\nState the selected technical approach, component boundaries, and operational trade-offs clearly.\n',
+    'requirements':
+      '## Functional & Non-Functional Requirements\n\nSpecify functional outcomes, latency targets, and security/compliance invariants.\n',
+    'alternatives':
+      '## Alternatives & Trade-Offs\n\nCompare evaluated options against performance, maintainability, security, and operational complexity.\n',
+    'rollback':
+      '## Rollout, Testing & Rollback Plan\n\nDefine staged rollout gates, verification tests, and exact rollback steps if regressions occur.\n',
+  },
+};
+
+function normalizeGuideKeyForStarter(guideSlugOrName = '') {
+  const base = String(guideSlugOrName || '')
+    .split('/')
+    .pop()
+    .replace(/\.(md|mdx)$/i, '')
+    .trim()
+    .toLowerCase();
+  return base || '01-overview';
+}
+
+function getPresetStarterNote(sectionName = '', activePreset = 'all-purpose') {
+  const preset = String(activePreset || 'all-purpose').trim().toLowerCase();
+  const label = String(sectionName || 'this section').trim();
+
+  if (preset === 'fintech') {
+    return `Include ledger integrity, audit trail, idempotency, and regulatory controls for **${preset}** in ${label}.\n`;
+  }
+  if (preset === 'healthtech') {
+    return `Include PHI/PII safeguards, access auditability, and clinical/operational verification for **${preset}** in ${label}.\n`;
+  }
+  if (preset === 'manufacturing-iot' || preset === 'regulated-sop') {
+    return `Include device/equipment safety checks, traceable sign-off steps, and **${preset}** compliance criteria in ${label}.\n`;
+  }
+  if (preset === 'saas-api') {
+    return `Include API contracts, auth/rate-limit behavior, and **${preset}** integration notes in ${label}.\n`;
+  }
+  if (preset === 'ecommerce') {
+    return `Include checkout, inventory sync, webhook reliability, and **${preset}** operational notes in ${label}.\n`;
+  }
+  if (preset === 'enterprise-it') {
+    return `Include identity, RBAC, change control, and **${preset}** rollout standards in ${label}.\n`;
+  }
+  return `Document the required details, procedures, and verification checks for ${label}.\n`;
+}
+
+function buildMissingSectionStarterBlock(sectionName = '', guideSlugOrName = '', activePreset = 'all-purpose') {
   const cleanTitle = String(sectionName || '').trim() || 'Additional Details';
   const headingTitle = /^#{1,6}\s+/.test(cleanTitle) ? cleanTitle : `## ${cleanTitle}`;
-  return `${headingTitle}\n\nDocument the key requirements, procedures, and verification checks for ${cleanTitle.replace(/^#+\s*/, '')} here.\n`;
+  const guideKey = normalizeGuideKeyForStarter(guideSlugOrName);
+  const normalizedSection = cleanTitle.replace(/^#+\s*/, '').trim().toLowerCase();
+
+  const guideMap = DK_GUIDE_STARTER_SCAFFOLDS[guideKey] || {};
+  const matchedKey = Object.keys(guideMap).find(
+    (k) => normalizedSection === k || normalizedSection.includes(k) || k.includes(normalizedSection)
+  );
+
+  let baseBlock = matchedKey
+    ? guideMap[matchedKey]
+    : `${headingTitle}\n\nDocument the key requirements, procedures, and verification checks for ${cleanTitle.replace(/^#+\s*/, '')} here.\n`;
+
+  const presetLine = getPresetStarterNote(cleanTitle, activePreset);
+  if (!baseBlock.toLowerCase().includes(String(activePreset || '').toLowerCase())) {
+    baseBlock = `${baseBlock.trimEnd()}\n\n${presetLine}`;
+  }
+
+  return `${baseBlock.trimEnd()}\n`;
 }
 
 function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
@@ -1873,7 +2032,19 @@ function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
 
   let insertedLength = 0;
   if (insertStarter && normalizedTarget && !matchedHeading) {
-    const starterBlock = buildMissingSectionStarterBlock(missingSectionName);
+    const activeGuideSlug =
+      options.guideSlug ||
+      els.activeFileLabel?.textContent?.trim() ||
+      '01-overview';
+    const activePreset =
+      options.preset ||
+      els.presetSelect?.value ||
+      'all-purpose';
+    const starterBlock = buildMissingSectionStarterBlock(
+      missingSectionName,
+      activeGuideSlug,
+      activePreset
+    );
     const before = text.slice(0, targetIndex);
     const after = text.slice(targetIndex);
 
