@@ -39,26 +39,14 @@ flowchart LR
 
 ## 3. Discovered Modules
 
-- `cloudflare/routes/guide-catalog.mjs` (2 exports, 0 routes) — **undocumented**
-- `cloudflare/staging-worker.mjs` (1 exports, 0 routes) — **drifted**
-- `desktop/electron-main.cjs` (0 exports, 0 routes) — **verified**
-- `desktop/package.json` (0 exports, 0 routes) — **drifted**
-- `extensions/vscode-dockernel/extension.js` (0 exports, 0 routes) — **undocumented**
-- `extensions/vscode-dockernel/package.json` (0 exports, 0 routes) — **undocumented**
-- `package.json` (0 exports, 0 routes) — **drifted**
-- `public/app.js` (0 exports, 0 routes) — **drifted**
-- `public/dashboard.js` (0 exports, 0 routes) — **undocumented**
-- `public/mercury-loader.js` (0 exports, 0 routes) — **undocumented**
-- `public/mermaid-lite.js` (0 exports, 0 routes) — **verified**
-- `public/step-workspace.js` (0 exports, 0 routes) — **undocumented**
-- `public/studio-drawings.js` (0 exports, 0 routes) — **undocumented**
-- `public/studio-roadmap.js` (0 exports, 0 routes) — **undocumented**
-- `public/video-extractor.js` (0 exports, 0 routes) — **undocumented**
-- `public/widget.js` (0 exports, 0 routes) — **undocumented**
-- `scripts/post-docs-pr-comment.mjs` (0 exports, 0 routes) — **undocumented**
-- `scripts/pre-commit-docs.mjs` (0 exports, 0 routes) — **undocumented**
-- `scripts/release.mjs` (0 exports, 0 routes) — **undocumented**
-- `scripts/score-docs.mjs` (2 exports, 0 routes) — **undocumented**
+DocKernel scans each source file to track exports, routes, and documentation coverage.
+
+- `cloudflare/routes/guide-catalog.mjs` exposes 2 exports (`undocumented`).
+- `cloudflare/staging-worker.mjs` exposes 1 export (`drifted`).
+- `desktop/electron-main.cjs` serves the desktop shell (`verified`).
+- `public/mermaid-lite.js` renders local diagrams (`verified`).
+- `scripts/score-docs.mjs` exposes 2 exports for editorial scoring (`undocumented`).
+- `scripts/pre-commit-docs.mjs` and `scripts/post-docs-pr-comment.mjs` run CI and Git hooks (`undocumented`).
 
 ## 4. Glossary & Key Concepts
 
@@ -71,9 +59,9 @@ flowchart LR
 
 ## 5. System Requirements & SLA Targets
 
-- **Availability Target:** 99.9% monthly uptime for production API endpoints.
-- **API Latency SLO:** P95 < 250ms for read endpoints; P95 < 600ms for checkout/mutation endpoints.
-- **Runtime & Storage:** JavaScript, Go, Python runtime with TLS 1.3 transport and encrypted persistent storage.
+- **Availability Target:** Production API endpoints maintain 99.9% monthly uptime.
+- **API Latency SLO:** Read endpoints respond in under 250ms (P95). Mutation endpoints respond in under 600ms (P95).
+- **Runtime & Storage:** The platform runs on JavaScript, Go, and Python with TLS 1.3 transport and encrypted storage.
 
 ## 6. Stakeholder RACI Matrix
 
@@ -85,9 +73,9 @@ flowchart LR
 
 ## 7. Industry Domain Architecture (All-Industry Product Docs)
 
-- **Focus Pillars:** Product Overview · Core Workflows · Technical Reference · Troubleshooting
-- **Cross-Functional Alignment:** Connects product architecture, developer APIs, end-user workflows, and compliance governance in a single source of truth.
-- **Lifecycle Coverage:** Covers onboarding, daily operations, troubleshooting, and release attestation.
+- **Focus Pillars:** Teams organize docs around Product Overview, Core Workflows, Technical Reference, and Troubleshooting.
+- **Cross-Functional Alignment:** The workspace connects product architecture, developer APIs, end-user workflows, and compliance governance in one source of truth.
+- **Lifecycle Coverage:** Guides cover onboarding, daily operations, troubleshooting, and release attestation.
 
 ---
 

@@ -22,18 +22,16 @@ function hasValeCli() {
   return check.status === 0;
 }
 
-function runCommand(cmd, args) {
+function runCommand(cmd, args, { shell = false } = {}) {
   const res = spawnSync(cmd, args, {
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell,
   });
 
   if (res.error) {
     throw res.error;
   }
-  if (typeof res.status === 'number' && res.status !== 0) {
-    process.exit(res.status);
-  }
+  return typeof res.status === 'number' ? res.status : 1;
 }
 
 function main() {
@@ -45,7 +43,12 @@ function main() {
   console.log(`Running pre-commit documentation checks on ${stagedDocs.length} staged file(s)...`);
 
   if (hasValeCli()) {
-    runCommand('vale', ['--minAlertLevel=error', ...stagedDocs]);
+    const valeStatus = runCommand('vale', ['--minAlertLevel=error', ...stagedDocs], {
+      shell: process.platform === 'win32',
+    });
+    if (valeStatus !== 0) {
+      process.exit(valeStatus);
+    }
   } else {
     console.log('Note: vale CLI not found locally; skipping Vale pre-commit check (CI will enforce).');
   }
@@ -55,8 +58,9 @@ function main() {
   const tempJson = path.join(os.tmpdir(), `techwrittech-score-${stamp}.json`);
   const tempMd = path.join(os.tmpdir(), `techwrittech-score-${stamp}.md`);
 
+  let scorerStatus = 1;
   try {
-    runCommand(process.execPath, [
+    scorerStatus = runCommand(process.execPath, [
       'scripts/score-docs.mjs',
       '--min-score',
       minScore,
@@ -69,6 +73,10 @@ function main() {
   } finally {
     fs.rmSync(tempJson, { force: true });
     fs.rmSync(tempMd, { force: true });
+  }
+
+  if (scorerStatus !== 0) {
+    process.exit(scorerStatus);
   }
 
   console.log(`Pre-commit documentation checks passed (minimum score: ${minScore}).`);
