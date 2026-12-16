@@ -1010,7 +1010,7 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     { id: 'editorial-style', relPath: 'docs/11-editorial-style-guide.mdx', content: editorialStyleContent },
     { id: 'architecture-rfc', relPath: 'docs/12-architecture-rfc.mdx', content: rfcContent },
     ...(preset === 'manufacturing-iot' || preset === 'regulated-sop'
-      ? [{ id: 'hardware-safety', relPath: 'docs/11-hardware-safety-sop.mdx', content: hardwareSafetyContent }]
+      ? [{ id: 'hardware-safety', relPath: 'docs/13-hardware-safety-sop.mdx', content: hardwareSafetyContent }]
       : []),
   ];
 

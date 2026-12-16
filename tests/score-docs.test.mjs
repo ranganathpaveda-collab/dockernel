@@ -89,4 +89,26 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
   const hwSop = GUIDE_CATALOG.find((g) => g.id === 'hardware-safety');
   assert.ok(hwSop?.presets.includes('manufacturing-iot'));
   assert.ok(hwSop?.presets.includes('regulated-sop'));
+  assert.equal(hwSop?.fileName, 'docs/13-hardware-safety-sop.mdx');
+
+  // Verify unique numeric prefixes across all 13 guides (no 11- collision)
+  const prefixes = GUIDE_CATALOG.map((g) => path.basename(g.fileName).match(/^(\d+)-/)?.[1]);
+  assert.equal(new Set(prefixes).size, GUIDE_CATALOG.length, 'Every guide must have a unique numeric prefix');
+
+  // Backwards-compatible alias lookup for legacy 11-hardware-safety-sop.mdx
+  const legacyHwRes = scoreMarkdownDoc('docs/11-hardware-safety-sop.mdx', '# Empty\n\nShort text.\n');
+  assert.equal(legacyHwRes.guideId, 'hardware-safety');
+
+  // Genre-calibrated readability thresholds: tech-spec (maxFkGrade 12.5) vs user-guide (maxFkGrade 10.5)
+  const denseProse = Array.from({ length: 12 }, () => 'Authenticate requests with scoped tokens and validate payload parameters for each service.').join(' ');
+  const apiSpecRes = scoreMarkdownDoc(
+    'docs/02-api-reference.mdx',
+    `---\ntitle: "API"\nguideId: "api-reference"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n## Authentication\n## Endpoint\n## Error Code\n## Rate Limit\n\n${denseProse}\n`
+  );
+  const userGuideRes = scoreMarkdownDoc(
+    'docs/08-product-user-guide.mdx',
+    `---\ntitle: "User Guide"\nguideId: "product-guide"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n## Getting Started\n## Capabilities\n## Workflows\n## Limits\n\n${denseProse}\n`
+  );
+  assert.ok(apiSpecRes.fkGrade > 10.5 && apiSpecRes.fkGrade <= 14.5);
+  assert.ok(apiSpecRes.readabilityScore >= userGuideRes.readabilityScore, 'tech-spec should tolerate higher FK grade than user-guide');
 });

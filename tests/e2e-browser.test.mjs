@@ -101,6 +101,16 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     assert.equal(await page.locator('#dk-score-badge').getAttribute('aria-expanded'), 'true');
     const checklistCount = await page.locator('#dk-section-checklist li').count();
     assert.ok(checklistCount >= 3, 'Section checklist should render required headings');
+    const rubricParity = await page.evaluate(() => {
+      const mdx = document.getElementById('editorArea')?.value || '';
+      const file = document.getElementById('activeFileLabel')?.textContent || '';
+      const preset = document.getElementById('presetSelect')?.value || 'all-purpose';
+      const shared = window.DocKernelRubric?.evaluateEditorialRubric?.(file, mdx, { preset });
+      const label = document.getElementById('dk-score-label')?.textContent || '';
+      return { hasShared: Boolean(shared), sharedTotal: shared?.totalScore ?? null, label };
+    });
+    assert.equal(rubricParity.hasShared, true, 'window.DocKernelRubric must load in /studio');
+    assert.match(rubricParity.label, new RegExp(`Score:\\s*${rubricParity.sharedTotal}\\/100`));
     await page.click('#dk-score-badge');
     assert.equal(await page.locator('#dk-score-panel').isVisible(), false);
 

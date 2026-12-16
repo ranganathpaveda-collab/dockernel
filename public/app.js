@@ -1547,7 +1547,7 @@ const DK_DEFAULT_CATALOG = [
   { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
   { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
   { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
-  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+  { id: 'hardware-safety', fileName: 'docs/13-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
 ];
 
 let dkGuideCatalog = DK_DEFAULT_CATALOG;
@@ -1952,7 +1952,7 @@ const DK_GUIDE_STARTER_SCAFFOLDS = {
     'accessibility':
       '## Visual, Diagram & Accessibility Standards\n\nProvide descriptive alt text for diagrams and maintain clear heading hierarchy.\n',
   },
-  '11-hardware-safety-sop': {
+  '13-hardware-safety-sop': {
     'document control':
       '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-11-SAFETY-SOP |\n| Version | 1.0.0 |\n| Status | Draft |\n',
     'safety hazard':
@@ -1987,6 +1987,7 @@ function normalizeGuideKeyForStarter(guideSlugOrName = '') {
     .replace(/\.(md|mdx)$/i, '')
     .trim()
     .toLowerCase();
+  if (base === '11-hardware-safety-sop') return '13-hardware-safety-sop';
   return base || '01-overview';
 }
 

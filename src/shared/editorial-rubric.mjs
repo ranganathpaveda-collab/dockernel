@@ -11,7 +11,7 @@ export const CANONICAL_GUIDE_CATALOG = [
   { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
   { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
   { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
-  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+  { id: 'hardware-safety', fileName: 'docs/13-hardware-safety-sop.mdx', aliases: ['docs/11-hardware-safety-sop.mdx', '11-hardware-safety-sop'], title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
 ];
 
 export const REQUIRED_FRONTMATTER_KEYS = ['title', 'guideId', 'version', 'lastUpdated'];
@@ -37,7 +37,11 @@ export function findCatalogEntry(filePathOrSlug, catalog = CANONICAL_GUIDE_CATAL
   const normalizedSlug = baseName.replace(/\.(passing|wordy|missing-sections)$/i, '');
   const matches = (catalog || CANONICAL_GUIDE_CATALOG).filter((g) => {
     const entryBase = String(g.fileName || '').split(/[\\/]/).pop().replace(/\.(md|mdx)$/i, '');
-    return entryBase === baseName || entryBase === normalizedSlug || g.id === normalizedSlug;
+    const aliasMatch = Array.isArray(g.aliases) && g.aliases.some((a) => {
+      const aBase = String(a || '').split(/[\\/]/).pop().replace(/\.(md|mdx)$/i, '');
+      return aBase === baseName || aBase === normalizedSlug;
+    });
+    return entryBase === baseName || entryBase === normalizedSlug || g.id === normalizedSlug || aliasMatch;
   });
   if (!matches.length) return null;
   if (activePreset) {
