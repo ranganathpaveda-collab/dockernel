@@ -2013,7 +2013,10 @@ function buildMissingSectionStarterBlock(sectionName = '', guideSlugOrName = '',
   return `${baseBlock.trimEnd()}\n`;
 }
 
-const DK_LAST_SCAFFOLD_SNAPSHOT = {
+const DK_SCAFFOLD_UNDO_MAX = 10;
+const DK_SCAFFOLD_UNDO_STACK = [];
+
+let DK_LAST_SCAFFOLD_SNAPSHOT = {
   active: false,
   fileName: '',
   previousValue: '',
@@ -2025,38 +2028,98 @@ const DK_LAST_SCAFFOLD_SNAPSHOT = {
   sectionName: '',
 };
 
+function syncSnapshotAlias() {
+  const top = DK_SCAFFOLD_UNDO_STACK[DK_SCAFFOLD_UNDO_STACK.length - 1];
+  if (!top) {
+    DK_LAST_SCAFFOLD_SNAPSHOT = {
+      active: false,
+      fileName: '',
+      previousValue: '',
+      insertedStart: 0,
+      insertedEnd: 0,
+      selectionStart: 0,
+      selectionEnd: 0,
+      scrollTop: 0,
+      sectionName: '',
+    };
+    return;
+  }
+
+  DK_LAST_SCAFFOLD_SNAPSHOT = {
+    active: true,
+    ...top,
+  };
+}
+
+function pushScaffoldUndoSnapshot(snapshot) {
+  DK_SCAFFOLD_UNDO_STACK.push({
+    fileName: snapshot.fileName || '',
+    previousValue: snapshot.previousValue || '',
+    insertedStart: snapshot.insertedStart || 0,
+    insertedEnd: snapshot.insertedEnd || 0,
+    selectionStart: snapshot.selectionStart || 0,
+    selectionEnd: snapshot.selectionEnd || 0,
+    scrollTop: snapshot.scrollTop || 0,
+    sectionName: snapshot.sectionName || '',
+  });
+
+  while (DK_SCAFFOLD_UNDO_STACK.length > DK_SCAFFOLD_UNDO_MAX) {
+    DK_SCAFFOLD_UNDO_STACK.shift();
+  }
+
+  syncSnapshotAlias();
+}
+
 function syncUndoScaffoldButton(labelText = '') {
   const btn = document.getElementById('dk-undo-scaffold-btn');
   if (!btn) return;
 
-  if (!DK_LAST_SCAFFOLD_SNAPSHOT.active) {
+  const stackLen = DK_SCAFFOLD_UNDO_STACK.length;
+  if (stackLen === 0) {
     btn.setAttribute('hidden', '');
     btn.textContent = 'Undo last scaffold';
+    btn.removeAttribute('title');
     return;
   }
 
-  const sectionLabel = labelText || DK_LAST_SCAFFOLD_SNAPSHOT.sectionName;
-  btn.textContent = sectionLabel ? `Undo "${sectionLabel}" scaffold` : 'Undo last scaffold';
+  const top = DK_SCAFFOLD_UNDO_STACK[stackLen - 1];
+  const sectionLabel = labelText || top.sectionName;
+  const countSuffix = stackLen > 1 ? ` (${stackLen})` : '';
+
+  btn.textContent = sectionLabel
+    ? `Undo "${sectionLabel}" scaffold${countSuffix}`
+    : `Undo last scaffold${countSuffix}`;
+  btn.title =
+    stackLen > 1
+      ? `${stackLen} scaffold insertions in undo stack (oldest beyond ${DK_SCAFFOLD_UNDO_MAX} evicted)`
+      : 'Undo last inserted section scaffold';
   btn.removeAttribute('hidden');
 }
 
 function clearLastScaffoldSnapshot() {
-  DK_LAST_SCAFFOLD_SNAPSHOT.active = false;
-  DK_LAST_SCAFFOLD_SNAPSHOT.previousValue = '';
+  DK_SCAFFOLD_UNDO_STACK.length = 0;
+  syncSnapshotAlias();
   syncUndoScaffoldButton();
 }
 
 function undoLastInsertedScaffold() {
   const editor = els.editorArea || document.getElementById('editorArea');
-  if (!editor || !DK_LAST_SCAFFOLD_SNAPSHOT.active) return false;
+  if (!editor || DK_SCAFFOLD_UNDO_STACK.length === 0) return false;
 
-  const snap = { ...DK_LAST_SCAFFOLD_SNAPSHOT };
-  clearLastScaffoldSnapshot();
+  const snap = DK_SCAFFOLD_UNDO_STACK.pop();
+  syncSnapshotAlias();
 
   const currentVal = editor.value || '';
+  const insertedLen = Math.max(0, snap.insertedEnd - snap.insertedStart);
   const insertedSlice = currentVal.slice(snap.insertedStart, snap.insertedEnd);
 
-  if (currentVal.length === snap.previousValue.length + (snap.insertedEnd - snap.insertedStart) && insertedSlice.length > 0) {
+  if (
+    insertedLen > 0 &&
+    snap.insertedStart >= 0 &&
+    snap.insertedEnd <= currentVal.length &&
+    currentVal.length === snap.previousValue.length + insertedLen &&
+    insertedSlice.length === insertedLen
+  ) {
     editor.value = currentVal.slice(0, snap.insertedStart) + currentVal.slice(snap.insertedEnd);
   } else {
     editor.value = snap.previousValue;
@@ -2071,6 +2134,8 @@ function undoLastInsertedScaffold() {
     editor.setSelectionRange(restorePos, restorePos);
   }
   editor.scrollTop = snap.scrollTop;
+
+  syncUndoScaffoldButton();
 
   if (typeof updateLiveEditorialScorecard === 'function') {
     const activeFile = els.activeFileLabel?.textContent?.trim() || snap.fileName;
@@ -2141,15 +2206,16 @@ function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
     editor.value = text;
     insertedLength = payload.length;
 
-    DK_LAST_SCAFFOLD_SNAPSHOT.active = true;
-    DK_LAST_SCAFFOLD_SNAPSHOT.fileName = activeFile;
-    DK_LAST_SCAFFOLD_SNAPSHOT.previousValue = preInsertValue;
-    DK_LAST_SCAFFOLD_SNAPSHOT.insertedStart = targetIndex;
-    DK_LAST_SCAFFOLD_SNAPSHOT.insertedEnd = targetIndex + payload.length;
-    DK_LAST_SCAFFOLD_SNAPSHOT.selectionStart = preSelectionStart;
-    DK_LAST_SCAFFOLD_SNAPSHOT.selectionEnd = preSelectionEnd;
-    DK_LAST_SCAFFOLD_SNAPSHOT.scrollTop = preScrollTop;
-    DK_LAST_SCAFFOLD_SNAPSHOT.sectionName = String(missingSectionName || '').trim();
+    pushScaffoldUndoSnapshot({
+      fileName: activeFile,
+      previousValue: preInsertValue,
+      insertedStart: targetIndex,
+      insertedEnd: targetIndex + payload.length,
+      selectionStart: preSelectionStart,
+      selectionEnd: preSelectionEnd,
+      scrollTop: preScrollTop,
+      sectionName: String(missingSectionName || '').trim(),
+    });
 
     syncUndoScaffoldButton(DK_LAST_SCAFFOLD_SNAPSHOT.sectionName);
 
