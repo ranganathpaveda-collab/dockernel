@@ -7,7 +7,12 @@ import { createRequire } from 'node:module';
 import { createStudioServer } from '../src/index.mjs';
 
 const require = createRequire(import.meta.url);
-const pw = require('c:/avana-family-recovery-v3/node_modules/playwright');
+let pw;
+try {
+  pw = require('playwright');
+} catch {
+  pw = require('c:/avana-family-recovery-v3/node_modules/playwright');
+}
 
 test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Export Portal', async () => {
   const tempProject = await fs.mkdtemp(path.join(os.tmpdir(), 'dockernel-e2e-'));
