@@ -2,27 +2,82 @@
  * BYOK Jira Cloud REST API v3, Linear GraphQL, and GitHub issue dispatch.
  */
 
-const PRIVATE_HOST_RE = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|0\.0\.0\.0|\[::1\]|.*\.local|.*\.internal)$/i;
+const PRIVATE_HOST_RE = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|0\.0\.0\.0|\[::1\]|\[::ffff:.*\]|.*\.local|.*\.internal|metadata\.google\.internal|metadata)$/i;
+
+export function isDisallowedIpAddress(rawIp) {
+  const ip = String(rawIp || '').trim().replace(/^\[|\]$/g, '').toLowerCase();
+  if (!ip) return true;
+  if (ip === '::1' || ip === '::' || ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('ff')) {
+    return true;
+  }
+  const v4 = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  // Reject integer/hex/octal obfuscated IPv4 hostnames (e.g. 2130706433, 0x7f000001, 0177.0.0.1)
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(v4)) return true;
+  const parts = v4.split('.');
+  if (parts.length === 4 && parts.every((p) => /^\d{1,3}$/.test(p))) {
+    if (parts.some((p) => p.length > 1 && p.startsWith('0'))) return true; // octal
+    const [a, b] = parts.map(Number);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // Multicast / reserved
+  }
+  return false;
+}
 
 export function validateHttpsBaseUrl(rawUrl) {
   const trimmed = String(rawUrl || '').trim();
-  if (!trimmed) return { ok: false, error: 'Missing Jira baseUrl' };
+  if (!trimmed) return { ok: false, error: 'Missing URL' };
   let parsed;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { ok: false, error: 'Invalid Jira baseUrl format' };
+    return { ok: false, error: 'Invalid URL format' };
   }
   if (parsed.protocol !== 'https:') {
-    return { ok: false, error: 'Jira baseUrl must use https://' };
+    return { ok: false, error: 'URL must use https://' };
   }
   if (parsed.username || parsed.password) {
-    return { ok: false, error: 'Jira baseUrl must not include embedded credentials' };
+    return { ok: false, error: 'URL must not include embedded credentials' };
   }
-  if (PRIVATE_HOST_RE.test(parsed.hostname)) {
-    return { ok: false, error: 'Jira baseUrl points to a disallowed private or local host' };
+  const host = parsed.hostname.toLowerCase();
+  if (PRIVATE_HOST_RE.test(host) || isDisallowedIpAddress(host)) {
+    return { ok: false, error: 'URL points to a disallowed private, loopback, or metadata host' };
   }
-  return { ok: true, baseUrl: `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, '') };
+  return { ok: true, baseUrl: `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, ''), hostname: host };
+}
+
+export async function verifyPublicDnsResolution(hostname, fetchImpl = globalThis.fetch) {
+  const host = String(hostname || '').trim().toLowerCase();
+  if (!host || PRIVATE_HOST_RE.test(host) || isDisallowedIpAddress(host)) {
+    return { ok: false, error: 'Disallowed host' };
+  }
+  if (typeof fetchImpl !== 'function') return { ok: true };
+  for (const type of ['A', 'AAAA']) {
+    try {
+      const dnsRes = await fetchImpl(
+        `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
+        {
+          headers: { Accept: 'application/dns-json' },
+          signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(2500) : undefined,
+        },
+      );
+      if (dnsRes?.ok) {
+        const data = await dnsRes.json().catch(() => null);
+        const answers = Array.isArray(data?.Answer) ? data.Answer : [];
+        for (const ans of answers) {
+          if ((ans?.type === 1 || ans?.type === 28) && isDisallowedIpAddress(ans?.data)) {
+            return { ok: false, error: 'DNS resolves to a disallowed private or loopback IP' };
+          }
+        }
+      }
+    } catch {
+      // If DoH is unreachable in isolated offline/test environments, rely on hostname/IP validation
+    }
+  }
+  return { ok: true };
 }
 
 function buildJiraAdfDescription({ description, guide, section, score, reporter, backlink }) {

@@ -5,7 +5,7 @@
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
 import { dispatchIntegrationTicket } from './routes/tickets.mjs';
-import { evaluateWorkspaceRbac } from './routes/rbac.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug } from './routes/rbac.mjs';
 import {
   getDefaultClientProfile,
   sanitizeClientProfileForResponse,
@@ -166,6 +166,15 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     let pathname = url.pathname;
+    if (pathname.startsWith('/api/')) {
+      const rawWs = url.searchParams.get('ws') ?? url.searchParams.get('wsSlug');
+      if (rawWs !== null) {
+        const wsCheck = normalizeStrictWsSlug(rawWs);
+        if (!wsCheck.ok) {
+          return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+        }
+      }
+    }
     const primaryHosts = new Set([
       'techwrittech.com', 'www.techwrittech.com', 'dockernel.techwrittech.com',
       'studio.techwrittech.com', 'dockernel-staging.pavedabr.workers.dev', 'localhost', '127.0.0.1',

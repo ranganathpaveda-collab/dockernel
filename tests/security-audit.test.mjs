@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { validateHttpsBaseUrl, verifyPublicDnsResolution } from '../cloudflare/routes/tickets.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug } from '../cloudflare/routes/rbac.mjs';
+import { sanitizeClientProfileForResponse } from '../cloudflare/routes/client-profile.mjs';
+import {
+  inspectProductUrlForPolicies,
+  saveAdminMailboxSettings,
+  getAdminMailboxSettings,
+  sendOutreachEmail,
+} from '../cloudflare/routes/enquiries.mjs';
+import { redactSensitiveData } from '../src/engine/redactor.mjs';
+import worker from '../cloudflare/staging-worker.mjs';
+
+test('SSRF validator rejects http, loopback, metadata, obfuscated IPs, IPv4-mapped IPv6, and credentials', async () => {
+  const badUrls = [
+    'http://example.com',
+    'file:///etc/passwd',
+    'javascript:alert(1)',
+    'https://127.0.0.1/admin',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://metadata.google.internal/computeMetadata/v1/',
+    'https://[::ffff:127.0.0.1]/',
+    'https://0x7f000001/',
+    'https://2130706433/',
+    'https://0177.0.0.1/',
+    'https://user:pass@example.com/',
+  ];
+
+  for (const bad of badUrls) {
+    assert.equal(validateHttpsBaseUrl(bad).ok, false, `Expected validateHttpsBaseUrl to reject ${bad}`);
+    const res = await inspectProductUrlForPolicies({ productUrl: bad });
+    assert.equal(res.status, 400, `Expected inspectProductUrlForPolicies 400 for ${bad}`);
+    const mb = await saveAdminMailboxSettings({
+      wsSlug: 'default',
+      body: { fromEmail: 'ops@techwrittech.com', enquiryWebhookUrl: bad },
+      kvGetJson: async (_e, _k, fb) => fb,
+      kvPutJson: async () => {},
+    });
+    assert.equal(mb.status, 400, `Expected saveAdminMailboxSettings 400 for ${bad}`);
+  }
+});
+
+test('SSRF DNS rebinding and redirect checks block private IP resolution and unsafe 302 targets', async () => {
+  const dnsRes = await verifyPublicDnsResolution('rebind.example.com', async () =>
+    new Response(JSON.stringify({ Answer: [{ type: 1, data: '127.0.0.1' }] }), { status: 200 }),
+  );
+  assert.equal(dnsRes.ok, false);
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('cloudflare-dns.com')) {
+      return new Response(JSON.stringify({ Answer: [{ type: 1, data: '93.184.216.34' }] }), { status: 200 });
+    }
+    return new Response('', {
+      status: 302,
+      headers: { Location: 'http://127.0.0.1:8080/internal' },
+    });
+  };
+  try {
+    const redirected = await inspectProductUrlForPolicies({ productUrl: 'https://public-redirect.example.com' });
+    assert.equal(redirected.status, 400);
+    assert.equal(redirected.payload.code, 'SSRF_REDIRECT_BLOCKED');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Tenant workspace slug normalization rejects traversal and malformed slugs across Worker', async () => {
+  assert.equal(normalizeStrictWsSlug('techright-01').ok, true);
+  assert.equal(normalizeStrictWsSlug('../etc/passwd').ok, false);
+  assert.equal(normalizeStrictWsSlug('ws/nested').ok, false);
+  assert.equal(normalizeStrictWsSlug('BAD_SLUG').ok, false);
+
+  const badReq = new Request('https://techwrittech.com/api/workspace/product-guide?ws=../secret');
+  const badRes = await worker.fetch(badReq, {});
+  assert.equal(badRes.status, 400);
+  const body = await badRes.json();
+  assert.equal(body.code, 'INVALID_WORKSPACE_SLUG');
+});
+
+test('Fail-closed RBAC blocks Client and anonymous callers on mutating/admin routes', () => {
+  const scaleState = {
+    plan: 'scale',
+    rbac: { roles: { 'client@corp.com': 'Client' } },
+  };
+  const protectedRoutes = [
+    ['POST', '/api/workspace/client-profile'],
+    ['PATCH', '/api/enquiries/ENQ-1'],
+    ['POST', '/api/workspace/product-guide/sync'],
+    ['POST', '/api/studio/generate-visual'],
+    ['POST', '/api/studio/inspect-url'],
+  ];
+
+  for (const [method, pathname] of protectedRoutes) {
+    const clientRes = evaluateWorkspaceRbac({
+      method,
+      pathname,
+      request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+      state: scaleState,
+    });
+    assert.equal(clientRes.allowed, false, `Expected Client blocked on ${method} ${pathname}`);
+    assert.equal(clientRes.status, 403);
+
+    const anonRes = evaluateWorkspaceRbac({
+      method,
+      pathname,
+      request: { headers: new Headers() },
+      state: scaleState,
+    });
+    assert.equal(anonRes.allowed, false, `Expected anonymous blocked on ${method} ${pathname}`);
+    assert.equal(anonRes.status, 403);
+  }
+});
+
+test('Secrets are masked in responses/redactor and outreach enforces daily rate limit', async () => {
+  const sanitized = sanitizeClientProfileForResponse(
+    { wsSlug: 'acme', productType: 'software' },
+    { jiraApiToken: 'secret_jira_tok', linearApiKey: 'lin_api_secret', githubToken: 'ghp_secret123456' },
+  );
+  const serialized = JSON.stringify(sanitized);
+  assert.equal(serialized.includes('secret_jira_tok'), false);
+  assert.equal(serialized.includes('lin_api_secret'), false);
+  assert.equal(serialized.includes('ghp_secret123456'), false);
+
+  const store = new Map();
+  const kvGetJson = async (_e, k, fb) => (store.has(k) ? store.get(k) : fb);
+  const kvPutJson = async (_e, k, v) => { store.set(k, v); };
+  await saveAdminMailboxSettings({
+    wsSlug: 'acme',
+    body: { fromEmail: 'ops@techwrittech.com', resendApiKey: 're_super_secret' },
+    kvGetJson,
+    kvPutJson,
+  });
+  const mb = await getAdminMailboxSettings({ wsSlug: 'acme', kvGetJson });
+  assert.equal(mb.payload.mailbox.hasResendKey, true);
+  assert.equal(JSON.stringify(mb.payload).includes('re_super_secret'), false);
+
+  const { redacted } = redactSensitiveData('Bearer ghp_1234567890abcdef1234567890abcdef');
+  assert.equal(redacted.includes('ghp_1234567890abcdef'), false);
+
+  // Daily outreach rate limit (2/day cap)
+  const r1 = await sendOutreachEmail({
+    wsSlug: 'acme',
+    body: { toEmail: 'a@b.com', subject: 'Hello\r\nBcc: evil@x.com', message: 'Hi' },
+    kvGetJson,
+    kvPutJson,
+    env: { OUTREACH_DAILY_LIMIT: 1 },
+  });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.payload.mail.subject.includes('\r'), false);
+  assert.equal(r1.payload.mail.subject.includes('\n'), false);
+
+  const r2 = await sendOutreachEmail({
+    wsSlug: 'acme',
+    body: { toEmail: 'c@d.com', subject: 'Second', message: 'Hi' },
+    kvGetJson,
+    kvPutJson,
+    env: { OUTREACH_DAILY_LIMIT: 1 },
+  });
+  assert.equal(r2.status, 429);
+  assert.equal(r2.payload.code, 'RATE_LIMIT_EXCEEDED');
+});
+
+test('Shared isomorphic modules match byte-for-byte between src/shared and public/shared', () => {
+  for (const file of ['editorial-rubric.mjs', 'block-doc-packs.mjs']) {
+    const src = fs.readFileSync(`src/shared/${file}`, 'utf8');
+    const pub = fs.readFileSync(`public/shared/${file}`, 'utf8');
+    assert.equal(src, pub, `Expected src/shared/${file} and public/shared/${file} to match byte-for-byte`);
+  }
+});

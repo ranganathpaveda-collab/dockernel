@@ -3,6 +3,22 @@
  * Canonical roles: Admin, Technical Lead, Technical Writer, Reviewer, Client.
  */
 
+export const STRICT_WS_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/**
+ * Validate and normalize workspace/tenant slug to prevent KV key prefix or path traversal.
+ */
+export function normalizeStrictWsSlug(rawSlug) {
+  if (rawSlug === undefined || rawSlug === null || String(rawSlug).trim() === '') {
+    return { ok: true, wsSlug: 'default' };
+  }
+  const slug = String(rawSlug).trim().toLowerCase();
+  if (!STRICT_WS_SLUG_RE.test(slug) || slug.includes('..')) {
+    return { ok: false, status: 400, code: 'INVALID_WORKSPACE_SLUG', error: 'Workspace slug must match ^[a-z0-9][a-z0-9-]{0,62}$.' };
+  }
+  return { ok: true, wsSlug: slug };
+}
+
 export const CANONICAL_ROLES = [
   'Admin',
   'Technical Lead',

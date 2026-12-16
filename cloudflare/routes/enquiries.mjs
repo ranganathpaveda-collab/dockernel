@@ -2,7 +2,11 @@
  * Contact Us / Enquiry Queue, Threaded Replies, Follow-Up Scheduler & Outbound Dispatch
  * Shared by Cloudflare Worker (DOCKERNEL_KV) and local Studio server.
  */
-import { validateHttpsBaseUrl } from './tickets.mjs';
+import { validateHttpsBaseUrl, verifyPublicDnsResolution } from './tickets.mjs';
+
+function stripCrlf(val) {
+  return String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+}
 
 const VALID_PRODUCT_TYPES = new Set(['software', 'hardware', 'hybrid', 'general']);
 const VALID_STATUSES = new Set(['new', 'in_progress', 'awaiting_reply', 'resolved']);
@@ -197,16 +201,20 @@ async function dispatchOutboundReply({ enquiry, replyBody, kvGetJson, env = {} }
 
   if (resendKey && typeof fetch === 'function') {
     try {
+      const cleanTo = stripCrlf(enquiry.sender?.email);
+      const cleanFrom = stripCrlf(fromEmail);
+      const cleanSubj = stripCrlf(`Re: ${enquiry.subject} [${enquiry.id}]`);
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${resendKey}`,
           'Content-Type': 'application/json',
         },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
         body: JSON.stringify({
-          from: fromEmail,
-          to: [enquiry.sender?.email].filter(Boolean),
-          subject: `Re: ${enquiry.subject} [${enquiry.id}]`,
+          from: cleanFrom,
+          to: [cleanTo].filter(Boolean),
+          subject: cleanSubj,
           text: replyBody,
         }),
       });
@@ -219,15 +227,19 @@ async function dispatchOutboundReply({ enquiry, replyBody, kvGetJson, env = {} }
   if (webhookUrl && typeof fetch === 'function') {
     const check = validateHttpsBaseUrl(webhookUrl);
     if (!check.ok) return 'failed';
+    const dnsOk = await verifyPublicDnsResolution(check.hostname);
+    if (!dnsOk.ok) return 'failed';
     try {
-      const r = await fetch(check.url, {
+      const r = await fetch(check.baseUrl, {
         method: 'POST',
+        redirect: 'manual',
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           event: 'enquiry.reply',
           id: enquiry.id,
-          to: enquiry.sender?.email,
-          subject: enquiry.subject,
+          to: stripCrlf(enquiry.sender?.email),
+          subject: stripCrlf(enquiry.subject),
           body: replyBody,
         }),
       });
@@ -392,16 +404,24 @@ export async function getAdminMailboxSettings({ wsSlug = 'default', kvGetJson, e
  * Send & log an outbound prospect/cold-outreach email from Avana Nanban Admin Mailbox.
  */
 export async function sendOutreachEmail({ wsSlug = 'default', body = {}, kvGetJson, kvPutJson, env = {} }) {
-  const toEmail = cleanStr(body.toEmail, 160).toLowerCase();
+  const toEmail = stripCrlf(cleanStr(body.toEmail, 160)).toLowerCase();
   const company = cleanStr(body.company, 140);
   const firstName = cleanStr(body.firstName || 'there', 80);
   const segment = cleanStr(body.segment || 'api', 40);
-  const subject = cleanStr(body.subject, 200);
+  const subject = stripCrlf(cleanStr(body.subject, 200));
   const message = cleanStr(body.message, 4000);
 
   if (!toEmail || !EMAIL_RE.test(toEmail) || !subject || !message) {
     return { status: 400, payload: { ok: false, code: 'INVALID_OUTREACH', error: 'Valid recipient email, subject, and message are required.' } };
   }
+
+  const dailyLimit = Math.max(1, Number(env?.OUTREACH_DAILY_LIMIT || 50));
+  const dayKey = `outreach:quota:${wsSlug}:${new Date().toISOString().slice(0, 10)}`;
+  const quota = (await kvGetJson(env, dayKey, { count: 0 })) || { count: 0 };
+  if (Number(quota.count || 0) >= dailyLimit) {
+    return { status: 429, payload: { ok: false, code: 'RATE_LIMIT_EXCEEDED', error: `Daily outbound outreach limit (${dailyLimit}/day) reached for workspace ${wsSlug}.` } };
+  }
+  await kvPutJson(env, dayKey, { count: Number(quota.count || 0) + 1 });
 
   const deliveryStatus = await dispatchOutboundReply({
     enquiry: {
@@ -449,7 +469,11 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
     return { status: 400, payload: { ok: false, code: 'INVALID_PRODUCT_URL', error: check.error || 'Provide a valid public HTTPS product URL.' } };
   }
   const safeUrl = check.baseUrl;
-  const host = new URL(safeUrl).hostname;
+  const host = check.hostname || new URL(safeUrl).hostname;
+  const dnsCheck = await verifyPublicDnsResolution(host);
+  if (!dnsCheck.ok) {
+    return { status: 400, payload: { ok: false, code: 'INVALID_PRODUCT_URL', error: dnsCheck.error } };
+  }
   const brand = cleanStr(clientName || host.replace(/^www\./, '').split('.')[0] || 'Product', 80);
   const reg = String(region || 'all').toLowerCase();
 
@@ -459,16 +483,38 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
   let fetched = false;
 
   try {
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
-    const res = await fetch(safeUrl, {
-      method: 'GET',
-      headers: { 'User-Agent': 'DocKernel-Policy-Inspector/2.5' },
-      ...(ctrl ? { signal: ctrl.signal } : {}),
-    });
-    if (timer) clearTimeout(timer);
-    if (res.ok) {
-      const html = (await res.text()).slice(0, 120000);
+    let currentUrl = safeUrl;
+    let res = null;
+    for (let hop = 0; hop <= 2; hop++) {
+      res = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        headers: { 'User-Agent': 'DocKernel-Policy-Inspector/2.5' },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc = res.headers?.get?.('location');
+        if (!loc || hop === 2) {
+          res = null;
+          break;
+        }
+        const resolvedLoc = new URL(loc, currentUrl).toString();
+        const locCheck = validateHttpsBaseUrl(resolvedLoc);
+        if (!locCheck.ok) {
+          return { status: 400, payload: { ok: false, code: 'SSRF_REDIRECT_BLOCKED', error: locCheck.error } };
+        }
+        const locDns = await verifyPublicDnsResolution(locCheck.hostname);
+        if (!locDns.ok) {
+          return { status: 400, payload: { ok: false, code: 'SSRF_REDIRECT_BLOCKED', error: locDns.error } };
+        }
+        currentUrl = locCheck.baseUrl;
+        continue;
+      }
+      break;
+    }
+    if (res?.ok) {
+      const rawText = await res.text();
+      const html = rawText.slice(0, 512 * 1024); // Bounded 512 KB read
       fetched = true;
       const tMatch = html.match(/<title[^>]*>([^<]{1,140})<\/title>/i);
       if (tMatch?.[1]) pageTitle = cleanStr(tMatch[1].replace(/\s+/g, ' '), 120);

@@ -1,6 +1,6 @@
 {
   "name": "dockernel",
-  "version": "0.1.53",
+  "version": "0.1.4",
   "description": "DocKernel — The local-first documentation engine that proves your product works. Standalone engine & 3-pane Studio workspace.",
   "type": "module",
   "bin": {
@@ -19,7 +19,7 @@
     "studio": "node ./src/cli.mjs studio",
     "scan": "node ./src/cli.mjs scan",
     "generate": "node ./src/cli.mjs generate",
-    "test": "node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs ./tests/integrations-tickets.test.mjs ./tests/portal-version-and-rbac.test.mjs ./tests/enquiries.test.mjs ./tests/visual-renderer.test.mjs",
+    "test": "node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs ./tests/integrations-tickets.test.mjs ./tests/portal-version-and-rbac.test.mjs ./tests/enquiries.test.mjs ./tests/visual-renderer.test.mjs ./tests/security-audit.test.mjs",
     "score:docs": "node ./scripts/score-docs.mjs docs",
     "lint:docs": "node ./scripts/score-docs.mjs",
     "release": "node ./scripts/release.mjs"
@@ -36,9 +36,9 @@
     "verification",
     "studio"
   ],
-  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ranganathpaveda-collab/dockernel.git"
-  }
+  },
+  "license": "MIT"
 }
