@@ -555,11 +555,12 @@ test('inspectProductUrlForPolicies decodes HTML entities, parses reversed meta/o
     }
     return new Response(
       `<html><head>
-        <title>Acme &amp; Co &ndash; Cloud &#39;OS&#39;</title>
-        <meta content="Fast API &amp; Billing Platform." name="description">
+        <title>Acme &amp; Co | Cloud &#39;OS&#39;</title>
+        <meta content="Fast API &amp; Billing Platform with Universal Credit Wallet." name="description">
         <script src="https://cdn.jsdelivr.net/npm/app.js"></script>
         <script src="https://example.com/local.js"></script>
       </head><body>
+        <footer>Acme Technologies Private Limited</footer>
         <a href="mailto:privacy@acme.test">Privacy</a>
       </body></html>`,
       { status: 200, headers: { 'content-type': 'text/html' } }
@@ -572,12 +573,15 @@ test('inspectProductUrlForPolicies decodes HTML entities, parses reversed meta/o
       clientName: 'Acme',
     });
     assert.equal(out.status, 200);
-    assert.equal(out.payload.pageTitle, "Acme & Co \u2013 Cloud 'OS'");
-    assert.equal(out.payload.metaDesc, 'Fast API & Billing Platform.');
+    assert.equal(out.payload.pageTitle, "Acme & Co | Cloud 'OS'");
+    assert.equal(out.payload.metaDesc, 'Fast API & Billing Platform with Universal Credit Wallet.');
     assert.deepEqual(out.payload.contactEmails, ['privacy@acme.test']);
     assert.deepEqual(out.payload.thirdPartyScripts, ['cdn.jsdelivr.net']);
+    assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /Acme & Co \\\| Cloud 'OS'/);
+    assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /Acme Technologies Private Limited/);
     assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /privacy@acme\.test/);
     assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /cdn\.jsdelivr\.net/);
+    assert.match(out.payload.drafts['docs/07-security-auth-compliance.mdx'], /Credits & Refunds/);
     const score = evaluateEditorialRubric('docs/06-privacy-data-policy.mdx', out.payload.drafts['docs/06-privacy-data-policy.mdx']);
     assert.equal(score.totalScore, 100);
   } finally {
