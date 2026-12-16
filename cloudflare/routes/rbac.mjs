@@ -24,6 +24,8 @@ export const CANONICAL_ROLES = [
   'Technical Lead',
   'Technical Writer',
   'Reviewer',
+  'Product Owner',
+  'Manager',
   'Client',
 ];
 
@@ -38,6 +40,10 @@ const ROLE_ALIASES = new Map([
   ['editor', 'Technical Writer'],
   ['reviewer', 'Reviewer'],
   ['qa', 'Reviewer'],
+  ['product owner', 'Product Owner'],
+  ['po', 'Product Owner'],
+  ['manager', 'Manager'],
+  ['delivery manager', 'Manager'],
   ['client', 'Client'],
   ['viewer', 'Client'],
 ]);
@@ -124,9 +130,16 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/feedback' ||
     pathname === '/api/workspace/change-request' ||
     pathname === '/api/workspace/client-notes' ||
+    pathname === '/api/workspace/threads' ||
+    pathname === '/api/workspace/threads/messages' ||
+    pathname === '/api/workspace/audit-ledger' ||
     pathname === '/api/integrations/tickets'
   ) {
-    return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Client'];
+    return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Product Owner', 'Manager', 'Client'];
+  }
+
+  if (pathname === '/api/workspace/threads/apply-automation') {
+    return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Product Owner', 'Manager'];
   }
 
   return null;
@@ -235,6 +248,10 @@ export const ALL_CAPABILITIES = [
   'enquiry.read',
   'enquiry.reply',
   'client.notes.write',
+  'thread.read.internal',
+  'thread.write.internal',
+  'thread.write.shared',
+  'automation.apply',
 ];
 
 export const ROLE_CAPABILITIES = {
@@ -243,17 +260,28 @@ export const ROLE_CAPABILITIES = {
     'workspace.read', 'workspace.write', 'guide.edit', 'guide.sync',
     'verification.run', 'visual.render', 'release.signoff', 'release.publish',
     'enquiry.read', 'enquiry.reply', 'client.notes.write',
+    'thread.read.internal', 'thread.write.internal', 'thread.write.shared', 'automation.apply',
   ]),
   'Technical Writer': new Set([
     'workspace.read', 'workspace.write', 'guide.edit', 'guide.sync',
     'verification.run', 'visual.render', 'client.notes.write',
+    'thread.read.internal', 'thread.write.internal', 'thread.write.shared', 'automation.apply',
   ]),
   Reviewer: new Set([
     'workspace.read', 'verification.run', 'release.signoff',
     'enquiry.read', 'enquiry.reply', 'client.notes.write',
+    'thread.read.internal', 'thread.write.internal', 'thread.write.shared',
+  ]),
+  'Product Owner': new Set([
+    'workspace.read', 'guide.edit', 'release.signoff', 'client.notes.write',
+    'thread.read.internal', 'thread.write.internal', 'thread.write.shared', 'automation.apply',
+  ]),
+  Manager: new Set([
+    'workspace.read', 'billing.manage', 'enquiry.read', 'enquiry.reply', 'release.signoff', 'client.notes.write',
+    'thread.read.internal', 'thread.write.internal', 'thread.write.shared', 'automation.apply',
   ]),
   Client: new Set([
-    'workspace.read', 'client.notes.write',
+    'workspace.read', 'client.notes.write', 'thread.write.shared',
   ]),
 };
 
@@ -262,6 +290,8 @@ export const STUDIO_LAYOUT_PRESETS = {
   'Technical Lead': { id: 'architecture', title: 'Architecture, Verification & Release Studio' },
   'Technical Writer': { id: 'authoring', title: 'Authoring, Multilingual & 4K Visual Studio' },
   Reviewer: { id: 'qa', title: 'QA, Compliance & Sign-Off Studio' },
+  'Product Owner': { id: 'product-owner', title: 'Product Requests, Roadmap & Release Scope Studio' },
+  Manager: { id: 'manager', title: 'Delivery Milestones, Invoices & Team Threads Studio' },
   Client: { id: 'client-review', title: 'Client-Scoped Review & Studio View' },
 };
 

@@ -176,13 +176,49 @@
           <option value="Technical Lead" selected>Role: Technical Lead</option>
           <option value="Technical Writer">Role: Technical Writer</option>
           <option value="Reviewer">Role: Reviewer (QA)</option>
+          <option value="Product Owner">Role: Product Owner</option>
+          <option value="Manager">Role: Manager</option>
           <option value="Client">Role: Client (Scoped)</option>
         </select>
         <button type="button" id="dkRoleCapsBtn" class="btn btn-sm" style="font-size:11px;">Capabilities</button>
+        <button type="button" id="dkToggleThreadPanelBtn" class="btn btn-sm btn-primary" style="font-size:11px;">Threads &amp; Gap Automation</button>
       </div>
       <div id="dkRolePriorityActions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#94a3b8;"></div>
     </div>
     <div id="dkRoleCapsDrawer" class="hidden" style="padding:8px 14px;background:rgba(5,8,20,0.96);border-top:1px solid rgba(148,163,184,0.16);font-size:11.5px;color:#cbd5e1;"></div>
+    <section id="dkThreadPanel" class="hidden" aria-label="Context-Aware Threads and Automation" style="padding:12px 14px;background:rgba(7,12,28,0.96);border-top:1px solid rgba(56,189,248,0.28);display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+          <strong style="font-size:13px;color:#e0f2fe;">Rich Workspace Thread Composer</strong>
+          <span id="dkThreadStoragePill" class="pill" style="font-size:10px;">D1 / KV</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <select id="dkThreadScope" aria-label="Thread Scope" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;">
+            <option value="client_shared">Scope: Client Shared</option>
+            <option value="internal">Scope: Internal Team</option>
+          </select>
+          <select id="dkThreadIntent" aria-label="Thread Intent" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;">
+            <option value="auto">Intent: Auto-Classify</option>
+            <option value="change-request">Change Request</option>
+            <option value="product-request">Product Request (RFE)</option>
+            <option value="roadmap">Roadmap</option>
+            <option value="gap-analysis">Gap Analysis</option>
+            <option value="decision">Decision</option>
+          </select>
+        </div>
+        <textarea id="dkThreadBody" rows="2" placeholder="Describe a gap, change request, roadmap item, or decision..." style="width:100%;padding:7px 10px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:12px;"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;">
+          <button type="button" id="dkBtnPostThread" class="btn btn-sm btn-primary">Post Thread Message</button>
+          <span id="dkThreadStatus" style="font-size:11px;color:#94a3b8;"></span>
+        </div>
+        <div id="dkThreadMessagesList" style="margin-top:8px;max-height:130px;overflow:auto;display:flex;flex-direction:column;gap:5px;font-size:11.5px;"></div>
+      </div>
+      <div>
+        <strong style="font-size:13px;color:#6ee7b7;display:block;margin-bottom:6px;">Learned Context, Gaps &amp; Automation Proposals</strong>
+        <div id="dkThreadSummary" style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">No messages analyzed yet.</div>
+        <div id="dkThreadProposals" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;"></div>
+      </div>
+    </section>
 
     <div id="dkStudioContextBar" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(165,243,252,0.18);background:rgba(8,14,32,0.86);font-size:12px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -1297,6 +1333,16 @@
         actions: '<span>Priority: 100/100 Scorecard &bull; Diff Review &bull; Sign-Off</span>',
         locks: ['scanBtn', 'generateBtn', 'releaseBtn', 'settingsBtn', 'dkBtnGenBlockPack'],
       },
+      'Product Owner': {
+        title: 'Product Requests, Roadmap & Release Scope Studio',
+        actions: '<span>Priority: Product Requests (RFEs) &bull; Roadmap &bull; Release Scope</span>',
+        locks: ['settingsBtn', 'releaseBtn'],
+      },
+      Manager: {
+        title: 'Delivery Milestones, Invoices & Team Threads Studio',
+        actions: '<a href="/dashboard" class="btn btn-sm" style="text-decoration:none;">Invoices &amp; Milestones</a> <span>Priority: Team Threads &amp; Approvals</span>',
+        locks: ['settingsBtn', 'releaseBtn'],
+      },
       Client: {
         title: 'Client-Scoped Review & Studio View',
         actions: '<a href="/portal" class="btn btn-sm btn-emerald" style="text-decoration:none;">Open Client Portal &rarr;</a>',
@@ -1349,6 +1395,105 @@
       try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}').role; } catch { return ''; }
     })() || 'Technical Lead';
     applyStudioRole(initialRole);
+
+    // Context-Aware Threads, Gap Analysis & Automation Controller
+    const threadPanel = document.getElementById('dkThreadPanel');
+    async function loadWorkspaceThreads() {
+      const ws = q.get('ws') || 'default';
+      const role = roleSel?.value || 'Technical Lead';
+      const guide = document.getElementById('activeFileLabel')?.textContent || '01-overview.mdx';
+      try {
+        const res = await fetch(`/api/workspace/threads?ws=${encodeURIComponent(ws)}&guide=${encodeURIComponent(guide)}&role=${encodeURIComponent(role)}`, {
+          headers: { 'x-dockernel-role': role },
+        });
+        const data = await res.json();
+        if (!data?.ok) return;
+        const pill = document.getElementById('dkThreadStoragePill');
+        if (pill && data.storageBackend) pill.textContent = String(data.storageBackend).toUpperCase();
+        const sumEl = document.getElementById('dkThreadSummary');
+        if (sumEl && data.analysis) sumEl.textContent = data.analysis.summary || '';
+        const listEl = document.getElementById('dkThreadMessagesList');
+        if (listEl) {
+          listEl.innerHTML = (data.messages || []).slice(0, 12).map((m) =>
+            `<div style="padding:5px 8px;border-radius:6px;background:rgba(15,23,42,0.85);border:1px solid #1e293b;"><strong>[${m.intent}]</strong> ${m.authorRole} (${m.scope}): ${m.body}</div>`
+          ).join('');
+        }
+        const propEl = document.getElementById('dkThreadProposals');
+        if (propEl) {
+          const isClient = role === 'Client';
+          propEl.innerHTML = (data.proposals || []).map((p) =>
+            `<div style="padding:7px 9px;border-radius:8px;background:rgba(15,23,42,0.9);border:1px solid rgba(56,189,248,0.3);font-size:11.5px;">
+              <strong>${p.title}</strong> <span style="color:#94a3b8;">(${p.targetGuide})</span>
+              <div style="color:#cbd5e1;margin:3px 0;">${p.description}</div>
+              ${isClient ? '' : `<button type="button" class="btn btn-sm btn-emerald dk-apply-auto-btn" data-pid="${p.id}" data-ptype="${p.type}" data-guide="${p.targetGuide}" data-title="${p.title}" data-patch="${encodeURIComponent(p.previewPatch || '')}" style="font-size:10.5px;padding:2px 8px;">Preview &amp; Apply Automation</button>`}
+            </div>`
+          ).join('');
+          propEl.querySelectorAll('.dk-apply-auto-btn').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const patch = decodeURIComponent(btn.dataset.patch || '');
+              const resApply = await fetch('/api/workspace/threads/apply-automation', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-dockernel-role': role },
+                body: JSON.stringify({
+                  wsSlug: ws,
+                  proposalId: btn.dataset.pid,
+                  proposalType: btn.dataset.ptype,
+                  targetGuide: btn.dataset.guide,
+                  title: btn.dataset.title,
+                  previewPatch: patch,
+                  authorRole: role,
+                }),
+              });
+              const out = await resApply.json().catch(() => ({}));
+              if (resApply.ok && out.ok) {
+                const ed = document.getElementById('editorArea');
+                if (ed && patch) {
+                  ed.value = (ed.value || '') + '\n' + patch;
+                  ed.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                btn.textContent = 'Applied ✓';
+                btn.disabled = true;
+              }
+            });
+          });
+        }
+      } catch {}
+    }
+
+    document.getElementById('dkToggleThreadPanelBtn')?.addEventListener('click', () => {
+      threadPanel?.classList.toggle('hidden');
+      if (threadPanel && !threadPanel.classList.contains('hidden')) loadWorkspaceThreads();
+    });
+
+    document.getElementById('dkBtnPostThread')?.addEventListener('click', async () => {
+      const ws = q.get('ws') || 'default';
+      const role = roleSel?.value || 'Technical Lead';
+      const scope = document.getElementById('dkThreadScope')?.value || 'client_shared';
+      const intent = document.getElementById('dkThreadIntent')?.value || 'auto';
+      const body = String(document.getElementById('dkThreadBody')?.value || '').trim();
+      const statusEl = document.getElementById('dkThreadStatus');
+      if (!body) return;
+      const res = await fetch('/api/workspace/threads/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-dockernel-role': role },
+        body: JSON.stringify({
+          wsSlug: ws,
+          scope,
+          intent,
+          body,
+          authorRole: role,
+          guideSlug: document.getElementById('activeFileLabel')?.textContent || '01-overview.mdx',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        if (document.getElementById('dkThreadBody')) document.getElementById('dkThreadBody').value = '';
+        if (statusEl) statusEl.textContent = `Saved (${data.message?.intent})`;
+        loadWorkspaceThreads();
+      } else if (statusEl) {
+        statusEl.textContent = data.error || 'Blocked';
+      }
+    });
   </script>
   <script src="/widget.js" data-role="developer"></script>
 </body>

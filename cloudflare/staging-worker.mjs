@@ -5,7 +5,9 @@
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
 import { dispatchIntegrationTicket } from './routes/tickets.mjs';
-import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities } from './routes/rbac.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities, requireRoleCapability, normalizeRole } from './routes/rbac.mjs';
+import { classifyThreadMessage, analyzeThreadContext, buildAutomationProposals } from '../src/engine/thread-intelligence.mjs';
+import { insertThreadMessage, listThreadMessages, saveThreadSnapshot, recordAutomationApply, appendAuditLedger, listAuditLedger } from '../src/engine/d1-ledger.mjs';
 import {
   getDefaultClientProfile,
   sanitizeClientProfileForResponse,
@@ -1834,6 +1836,88 @@ export default {
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...getRoleCapabilities(rawRole) }, 200, true);
     }
 
+    if (pathname === '/api/workspace/threads' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const rawScope = String(url.searchParams.get('scope') || 'all').toLowerCase();
+      const guideSlug = String(url.searchParams.get('guide') || '');
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || url.searchParams.get('role') || 'Technical Lead') || 'Client';
+      if (rawScope === 'internal') {
+        const cap = requireRoleCapability(callerRole, 'thread.read.internal');
+        if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      }
+      const effectiveScope = callerRole === 'Client' ? 'client_shared' : rawScope;
+      const { messages, storageBackend } = await listThreadMessages({ wsSlug: wsCheck.wsSlug, scope: effectiveScope, guideSlug, env, kvGetJson });
+      const analysis = analyzeThreadContext(messages, { activeGuide: guideSlug || '01-overview.mdx' });
+      const proposals = buildAutomationProposals(analysis, { activeGuide: guideSlug || '01-overview.mdx' });
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, scope: effectiveScope, messages, analysis, proposals, storageBackend }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/threads/messages' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsCheck = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || body.authorRole || 'Technical Lead') || 'Client';
+      const scope = body.scope === 'internal' ? 'internal' : 'client_shared';
+      const reqCap = scope === 'internal' ? 'thread.write.internal' : 'thread.write.shared';
+      const cap = requireRoleCapability(callerRole, reqCap);
+      if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      const cls = classifyThreadMessage(body.body || body.message || '', { intent: body.intent, guideSlug: body.guideSlug });
+      if (!cls.cleanText) return jsonRes({ ok: false, error: 'Message body is required.' }, 400, true);
+      const inserted = await insertThreadMessage({
+        message: {
+          wsSlug: wsCheck.wsSlug,
+          scope,
+          intent: cls.intent,
+          authorName: body.authorName || callerRole,
+          authorRole: callerRole,
+          guideSlug: body.guideSlug || cls.referencedGuides[0] || '01-overview.mdx',
+          sectionRef: body.sectionRef || '',
+          versionRef: body.versionRef || '',
+          assetSlug: body.assetSlug || '',
+          body: cls.cleanText,
+        },
+        env,
+        kvGetJson,
+        kvPutJson,
+      });
+      const { messages } = await listThreadMessages({ wsSlug: wsCheck.wsSlug, scope: callerRole === 'Client' ? 'client_shared' : 'all', env, kvGetJson });
+      const analysis = analyzeThreadContext(messages, { activeGuide: body.guideSlug || '01-overview.mdx' });
+      const proposals = buildAutomationProposals(analysis, { activeGuide: body.guideSlug || '01-overview.mdx' });
+      await saveThreadSnapshot({ wsSlug: wsCheck.wsSlug, scope: 'all', analysis, env, kvPutJson });
+      await appendAuditLedger({ wsSlug: wsCheck.wsSlug, category: 'thread', actorRole: callerRole, action: `post:${cls.intent}`, details: { guideSlug: inserted.message.guideSlug, scope }, env, kvGetJson, kvPutJson });
+      return jsonRes({ ok: true, message: inserted.message, analysis, proposals, storageBackend: inserted.storageBackend }, 201, true);
+    }
+
+    if (pathname === '/api/workspace/threads/apply-automation' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsCheck = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || body.authorRole || 'Technical Lead') || 'Client';
+      const cap = requireRoleCapability(callerRole, 'automation.apply');
+      if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      const applied = await recordAutomationApply({
+        wsSlug: wsCheck.wsSlug,
+        proposalId: String(body.proposalId || 'PROP-CUSTOM'),
+        proposalType: String(body.proposalType || 'scaffold-section'),
+        targetGuide: String(body.targetGuide || '01-overview.mdx'),
+        appliedByRole: callerRole,
+        payload: { title: body.title || '', previewPatch: body.previewPatch || '', preservesUserContent: true },
+        env,
+        kvGetJson,
+        kvPutJson,
+      });
+      await appendAuditLedger({ wsSlug: wsCheck.wsSlug, category: 'automation', actorRole: callerRole, action: `apply:${applied.entry.proposalType}`, details: { proposalId: applied.entry.proposalId, targetGuide: applied.entry.targetGuide }, env, kvGetJson, kvPutJson });
+      return jsonRes({ ok: true, automation: applied.entry, storageBackend: applied.storageBackend }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/audit-ledger' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const res = await listAuditLedger({ wsSlug: wsCheck.wsSlug, env, kvGetJson });
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
+    }
+
     if (pathname === '/api/workspace/client-notes') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       if (request.method === 'GET') {
@@ -2096,6 +2180,88 @@ export default {
       if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
       const rawRole = url.searchParams.get('role') || request.headers.get('x-dockernel-role') || 'Technical Lead';
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...getRoleCapabilities(rawRole) }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/threads' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const rawScope = String(url.searchParams.get('scope') || 'all').toLowerCase();
+      const guideSlug = String(url.searchParams.get('guide') || '');
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || url.searchParams.get('role') || 'Technical Lead') || 'Client';
+      if (rawScope === 'internal') {
+        const cap = requireRoleCapability(callerRole, 'thread.read.internal');
+        if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      }
+      const effectiveScope = callerRole === 'Client' ? 'client_shared' : rawScope;
+      const { messages, storageBackend } = await listThreadMessages({ wsSlug: wsCheck.wsSlug, scope: effectiveScope, guideSlug, env, kvGetJson });
+      const analysis = analyzeThreadContext(messages, { activeGuide: guideSlug || '01-overview.mdx' });
+      const proposals = buildAutomationProposals(analysis, { activeGuide: guideSlug || '01-overview.mdx' });
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, scope: effectiveScope, messages, analysis, proposals, storageBackend }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/threads/messages' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsCheck = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || body.authorRole || 'Technical Lead') || 'Client';
+      const scope = body.scope === 'internal' ? 'internal' : 'client_shared';
+      const reqCap = scope === 'internal' ? 'thread.write.internal' : 'thread.write.shared';
+      const cap = requireRoleCapability(callerRole, reqCap);
+      if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      const cls = classifyThreadMessage(body.body || body.message || '', { intent: body.intent, guideSlug: body.guideSlug });
+      if (!cls.cleanText) return jsonRes({ ok: false, error: 'Message body is required.' }, 400, true);
+      const inserted = await insertThreadMessage({
+        message: {
+          wsSlug: wsCheck.wsSlug,
+          scope,
+          intent: cls.intent,
+          authorName: body.authorName || callerRole,
+          authorRole: callerRole,
+          guideSlug: body.guideSlug || cls.referencedGuides[0] || '01-overview.mdx',
+          sectionRef: body.sectionRef || '',
+          versionRef: body.versionRef || '',
+          assetSlug: body.assetSlug || '',
+          body: cls.cleanText,
+        },
+        env,
+        kvGetJson,
+        kvPutJson,
+      });
+      const { messages } = await listThreadMessages({ wsSlug: wsCheck.wsSlug, scope: callerRole === 'Client' ? 'client_shared' : 'all', env, kvGetJson });
+      const analysis = analyzeThreadContext(messages, { activeGuide: body.guideSlug || '01-overview.mdx' });
+      const proposals = buildAutomationProposals(analysis, { activeGuide: body.guideSlug || '01-overview.mdx' });
+      await saveThreadSnapshot({ wsSlug: wsCheck.wsSlug, scope: 'all', analysis, env, kvPutJson });
+      await appendAuditLedger({ wsSlug: wsCheck.wsSlug, category: 'thread', actorRole: callerRole, action: `post:${cls.intent}`, details: { guideSlug: inserted.message.guideSlug, scope }, env, kvGetJson, kvPutJson });
+      return jsonRes({ ok: true, message: inserted.message, analysis, proposals, storageBackend: inserted.storageBackend }, 201, true);
+    }
+
+    if (pathname === '/api/workspace/threads/apply-automation' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsCheck = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const callerRole = normalizeRole(request.headers.get('x-dockernel-role') || body.authorRole || 'Technical Lead') || 'Client';
+      const cap = requireRoleCapability(callerRole, 'automation.apply');
+      if (!cap.ok) return jsonRes({ ok: false, error: cap.error, capability: cap.capability, role: cap.role }, 403, true);
+      const applied = await recordAutomationApply({
+        wsSlug: wsCheck.wsSlug,
+        proposalId: String(body.proposalId || 'PROP-CUSTOM'),
+        proposalType: String(body.proposalType || 'scaffold-section'),
+        targetGuide: String(body.targetGuide || '01-overview.mdx'),
+        appliedByRole: callerRole,
+        payload: { title: body.title || '', previewPatch: body.previewPatch || '', preservesUserContent: true },
+        env,
+        kvGetJson,
+        kvPutJson,
+      });
+      await appendAuditLedger({ wsSlug: wsCheck.wsSlug, category: 'automation', actorRole: callerRole, action: `apply:${applied.entry.proposalType}`, details: { proposalId: applied.entry.proposalId, targetGuide: applied.entry.targetGuide }, env, kvGetJson, kvPutJson });
+      return jsonRes({ ok: true, automation: applied.entry, storageBackend: applied.storageBackend }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/audit-ledger' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const res = await listAuditLedger({ wsSlug: wsCheck.wsSlug, env, kvGetJson });
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
     }
 
     if (pathname === '/api/workspace/client-notes') {

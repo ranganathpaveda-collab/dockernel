@@ -13,6 +13,8 @@ import {
   createClientNote,
 } from '../cloudflare/routes/enquiries.mjs';
 import { redactSensitiveData } from '../src/engine/redactor.mjs';
+import { classifyThreadMessage, analyzeThreadContext, buildAutomationProposals } from '../src/engine/thread-intelligence.mjs';
+import { insertThreadMessage, listThreadMessages, recordAutomationApply, appendAuditLedger, listAuditLedger } from '../src/engine/d1-ledger.mjs';
 import worker from '../cloudflare/staging-worker.mjs';
 
 test('SSRF validator rejects http, loopback, metadata, obfuscated IPs, IPv4-mapped IPv6, and credentials', async () => {
@@ -230,4 +232,70 @@ test('Role capability matrix & /api/workspace/role-capabilities enforce permissi
   const body = await okRes.json();
   assert.equal(body.role, 'Reviewer');
   assert.equal(body.studioPreset.id, 'qa');
+});
+
+test('Product Owner, Manager, and Client thread/automation capabilities + D1 & fallback ledger', async () => {
+  const po = getRoleCapabilities('Product Owner');
+  assert.equal(po.studioPreset.id, 'product-owner');
+  assert.ok(po.capabilities.includes('automation.apply'));
+  assert.ok(po.capabilities.includes('thread.write.internal'));
+
+  const mgr = getRoleCapabilities('Manager');
+  assert.equal(mgr.studioPreset.id, 'manager');
+  assert.ok(mgr.capabilities.includes('billing.manage'));
+
+  assert.equal(requireRoleCapability('Client', 'thread.read.internal').status, 403);
+  assert.equal(requireRoleCapability('Client', 'automation.apply').status, 403);
+  assert.equal(requireRoleCapability('Client', 'thread.write.shared').ok, true);
+
+  // Thread intelligence & secret redaction
+  const cls = classifyThreadMessage('Gap: missing /api/orders 429 docs with token ghp_1234567890abcdef1234567890abcdef');
+  assert.equal(cls.intent, 'gap-analysis');
+  assert.equal(cls.cleanText.includes('ghp_1234567890abcdef'), false);
+
+  const analysis = analyzeThreadContext([
+    { id: '1', body: 'Gap: missing 429 rate limit table in 02-api-reference.mdx', authorRole: 'Reviewer' },
+    { id: '2', body: 'Product request: add webhook replay in Q3 roadmap', authorRole: 'Product Owner' },
+  ]);
+  assert.equal(analysis.openGaps.length, 1);
+  assert.equal(analysis.productRequests.length, 1);
+
+  const props = buildAutomationProposals(analysis);
+  assert.ok(props.length >= 2);
+  assert.equal(props[0].preservesUserContent, true);
+
+  // D1 mock persistence
+  const d1Rows = [];
+  const mockDb = {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        run: async () => {
+          if (sql.includes('INSERT INTO workspace_threads')) {
+            d1Rows.push({ id: args[0], ws_slug: args[1], scope: args[2], intent: args[3], author_name: args[4], author_role: args[5], guide_slug: args[6], section_ref: args[7], version_ref: args[8], asset_slug: args[9], body: args[10], created_at: args[11] });
+          }
+          return { success: true };
+        },
+        all: async () => ({ results: d1Rows }),
+      }),
+    }),
+  };
+  const d1Ins = await insertThreadMessage({
+    message: { wsSlug: 'acme', scope: 'internal', intent: 'gap-analysis', body: 'Missing error table', authorRole: 'Product Owner' },
+    env: { DB: mockDb },
+  });
+  assert.equal(d1Ins.storageBackend, 'd1');
+  const d1List = await listThreadMessages({ wsSlug: 'acme', env: { DB: mockDb } });
+  assert.equal(d1List.storageBackend, 'd1');
+  assert.equal(d1List.messages.length, 1);
+
+  // Memory/KV fallback + Worker RBAC enforcement
+  const clientInt = await worker.fetch(new Request('https://techwrittech.com/api/workspace/threads?ws=acme&scope=internal', { headers: { 'x-dockernel-role': 'Client' } }), {});
+  assert.equal(clientInt.status, 403);
+  const clientAuto = await worker.fetch(new Request('https://techwrittech.com/api/workspace/threads/apply-automation', { method: 'POST', headers: { 'x-dockernel-role': 'Client', 'Content-Type': 'application/json' }, body: '{}' }), {});
+  assert.equal(clientAuto.status, 403);
+
+  await recordAutomationApply({ wsSlug: 'acme', proposalId: 'PROP-1', proposalType: 'scaffold-section', targetGuide: '02-api-reference.mdx', appliedByRole: 'Product Owner' });
+  await appendAuditLedger({ wsSlug: 'acme', category: 'automation', actorRole: 'Product Owner', action: 'apply:scaffold-section' });
+  const aud = await listAuditLedger({ wsSlug: 'acme' });
+  assert.ok(aud.entries.length >= 1);
 });

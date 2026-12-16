@@ -542,6 +542,26 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       return b && b.textContent && b.textContent.includes('Client') && scanBtn && scanBtn.disabled === true;
     });
 
+    // 19. Product Owner Role & Context-Aware Thread Panel + Automation Apply
+    await page.selectOption('#dkStudioRoleSelect', 'Product Owner');
+    await page.waitForFunction(() => {
+      const b = document.getElementById('dkActiveRoleBadge');
+      return b && b.textContent && b.textContent.includes('Product Owner');
+    });
+    await page.click('#dkToggleThreadPanelBtn');
+    await page.waitForSelector('#dkThreadPanel:not(.hidden)');
+    await page.fill('#dkThreadBody', 'Gap: missing 429 rate limit table in 02-api-reference.mdx');
+    await page.click('#dkBtnPostThread');
+    await page.waitForFunction(() => {
+      const p = document.getElementById('dkThreadProposals');
+      return p && p.querySelector('.dk-apply-auto-btn');
+    });
+    await page.click('.dk-apply-auto-btn');
+    await page.waitForFunction(() => {
+      const ed = document.getElementById('editorArea');
+      return ed && ed.value && ed.value.includes('Resolved Gap Note');
+    });
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

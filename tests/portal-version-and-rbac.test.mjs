@@ -47,10 +47,12 @@ test('Portal Version Switcher embeds docs/releases/<version>/ snapshots into exp
   }
 });
 
-test('Scale-tier RBAC normalizes all 5 canonical roles and enforces endpoint permissions', () => {
-  assert.equal(CANONICAL_ROLES.length, 5);
+test('Scale-tier RBAC normalizes all 7 canonical roles and enforces endpoint permissions', () => {
+  assert.equal(CANONICAL_ROLES.length, 7);
   assert.equal(normalizeRole('Lead'), 'Technical Lead');
   assert.equal(normalizeRole('writer'), 'Technical Writer');
+  assert.equal(normalizeRole('po'), 'Product Owner');
+  assert.equal(normalizeRole('manager'), 'Manager');
   assert.equal(normalizeRole('Admin'), 'Admin');
 
   const scaleState = {
