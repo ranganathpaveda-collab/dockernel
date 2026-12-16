@@ -1810,7 +1810,96 @@ function openExportReadinessModal() {
   modal.classList.remove('hidden');
 }
 
+let dkLastBundleFiles = {};
+
+function closeExportModalIfOpen() {
+  const modal =
+    document.getElementById('exportReadinessModal') ||
+    document.getElementById('exportModal') ||
+    document.getElementById('dk-export-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('is-open', 'open', 'active');
+  document.body.classList.remove('modal-open');
+}
+
+function openGuideInStudioEditor(fileName, content) {
+  if (els.activeFileLabel) {
+    els.activeFileLabel.textContent = fileName;
+  }
+  const editor = els.editorArea || document.getElementById('editorArea');
+  if (editor && typeof content === 'string') {
+    editor.value = content;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    editor.dispatchEvent(new Event('change', { bubbles: true }));
+  } else if (typeof openFile === 'function' && fileName) {
+    openFile(fileName);
+  }
+}
+
+function scrollEditorToSectionTarget(missingSectionName = '') {
+  const editor = els.editorArea || document.getElementById('editorArea');
+  if (!editor) return;
+
+  const text = editor.value || '';
+  const normalizedTarget = String(missingSectionName || '').trim().toLowerCase();
+
+  let targetIndex = -1;
+  if (normalizedTarget) {
+    const lines = text.split('\n');
+    let offset = 0;
+    for (const line of lines) {
+      if (/^#{1,4}\s+/.test(line) && line.toLowerCase().includes(normalizedTarget)) {
+        targetIndex = offset;
+        break;
+      }
+      offset += line.length + 1;
+    }
+  }
+
+  if (targetIndex === -1) {
+    const relNavMatch = text.match(/^##\s+Related Navigation\b/im);
+    targetIndex = relNavMatch && typeof relNavMatch.index === 'number' ? relNavMatch.index : text.length;
+  }
+
+  editor.focus({ preventScroll: true });
+  if (typeof editor.setSelectionRange === 'function') {
+    editor.setSelectionRange(targetIndex, targetIndex);
+  }
+
+  const prefix = text.slice(0, targetIndex);
+  const lineRatio = text.length > 0 ? prefix.split('\n').length / Math.max(1, text.split('\n').length) : 1;
+  const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
+  editor.scrollTop = Math.round(maxScroll * lineRatio);
+
+  const preview = els.previewPane || document.getElementById('previewPane');
+  if (preview && normalizedTarget) {
+    const headingEl = [...preview.querySelectorAll('h1, h2, h3, h4')].find((el) =>
+      (el.textContent || '').toLowerCase().includes(normalizedTarget)
+    );
+    if (headingEl) {
+      headingEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+}
+
+function jumpToGuideMissingSection(fileName, missingSections = [], bundleFiles = {}) {
+  const fileContent =
+    bundleFiles && Object.prototype.hasOwnProperty.call(bundleFiles, fileName)
+      ? bundleFiles[fileName]
+      : undefined;
+
+  closeExportModalIfOpen();
+  openGuideInStudioEditor(fileName, fileContent);
+
+  const firstMissing = Array.isArray(missingSections) && missingSections.length > 0 ? missingSections[0] : '';
+  requestAnimationFrame(() => {
+    scrollEditorToSectionTarget(firstMissing);
+  });
+}
+
 function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
+  dkLastBundleFiles = bundleFiles || {};
   const container = document.getElementById('dk-export-readiness');
   const summaryEl = document.getElementById('dk-export-score-summary');
   const countEl = document.getElementById('dk-export-guide-count');
@@ -1818,7 +1907,7 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
   const missingListEl = document.getElementById('dk-export-missing-list');
   if (!container || !summaryEl || !countEl || !noteEl || !missingListEl) return;
 
-  const entries = Object.entries(bundleFiles || {}).filter(([name]) => /\.(md|mdx)$/i.test(name));
+  const entries = Object.entries(dkLastBundleFiles).filter(([name]) => /\.(md|mdx)$/i.test(name));
   if (entries.length === 0) {
     const activeSlug = els.activeFileLabel?.textContent?.trim() || '01-overview.mdx';
     const activeRaw = els.editorArea?.value || '';
@@ -1866,8 +1955,8 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
   const totalMissingSections = results.reduce((sum, r) => sum + r.missing.length, 0);
   noteEl.textContent =
     totalMissingSections > 0
-      ? `${totalMissingSections} required section(s) missing across ${issues.length} guide(s). You can still download or return to the editor to complete them.`
-      : `${issues.length} guide(s) scored below 90 due to readability, style, or placeholder tokens.`;
+      ? `Click a flagged guide below to close this modal, open the guide, and jump to where ${totalMissingSections} missing required section(s) belong.`
+      : `Click a flagged guide below to close this modal and inspect its ${issues.length} readability or style issue(s).`;
 
   missingListEl.removeAttribute('hidden');
   missingListEl.innerHTML = issues
@@ -1876,7 +1965,34 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
       if (item.missing.length > 0) parts.push(`Missing: ${item.missing.join(', ')}`);
       if (item.placeholderCount > 0) parts.push(`${item.placeholderCount} placeholder token(s)`);
       if (parts.length === 0) parts.push(`Score ${item.total}/100`);
-      return `<li><strong>${item.fileName}</strong> (${item.total}/100) — ${parts.join(' · ')}</li>`;
+
+      const encodedMissing = encodeURIComponent(JSON.stringify(item.missing));
+      return `<li>
+        <button
+          type="button"
+          class="dk-export-jump-btn"
+          data-file="${item.fileName.replace(/"/g, '&quot;')}"
+          data-missing="${encodedMissing}"
+        >
+          <strong>${item.fileName}</strong> (${item.total}/100) — ${parts.join(' · ')}
+        </button>
+      </li>`;
     })
     .join('');
+
+  if (!missingListEl.dataset.jumpBound) {
+    missingListEl.dataset.jumpBound = 'true';
+    missingListEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('.dk-export-jump-btn');
+      if (!btn) return;
+      const targetFile = btn.getAttribute('data-file') || '';
+      let parsedMissing = [];
+      try {
+        parsedMissing = JSON.parse(decodeURIComponent(btn.getAttribute('data-missing') || '[]'));
+      } catch {
+        parsedMissing = [];
+      }
+      jumpToGuideMissingSection(targetFile, parsedMissing, dkLastBundleFiles);
+    });
+  }
 }
