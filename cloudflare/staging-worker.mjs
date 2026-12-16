@@ -24,6 +24,7 @@ import {
   inspectProductUrlForPolicies,
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
+import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
 import { redactSensitiveData } from '../src/engine/redactor.mjs';
 
@@ -1870,6 +1871,14 @@ export default {
       return jsonRes({ ok: true, guide });
     }
 
+    if (pathname === '/api/studio/generate-pack' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      return jsonRes(buildBlockPackMdx(body), 200);
+    }
+
     if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2090,6 +2099,14 @@ export default {
       });
       await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
       return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/studio/generate-pack' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      return jsonRes(buildBlockPackMdx(body), 200);
     }
 
     if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {

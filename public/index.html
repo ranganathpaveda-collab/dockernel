@@ -173,6 +173,16 @@
         <span id="dkStudioBlockBadge" class="pill" style="background:rgba(99,102,241,0.2);border-color:rgba(129,140,248,0.45);color:#c7d2fe;">Doc Block: Software Docs</span>
         <span id="dkStudioComplianceBadge" class="pill" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#6ee7b7;">Compliance: OWASP / SOC2 / OpenAPI</span>
       </div>
+      <div id="dkStudioPackBar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <select id="dkStudioPackMode" aria-label="Input Mode" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
+          <option value="scratch">Mode: From Scratch</option>
+          <option value="upload">Mode: Upload CSV / MD</option>
+          <option value="sync">Mode: Sync Code / URL</option>
+        </select>
+        <select id="dkStudioPackSelect" aria-label="Industry Document Pack" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;max-width:240px;"></select>
+        <input id="dkStudioPackFile" type="file" accept=".csv,.json,.md,.mdx,.txt" class="hidden" aria-label="Upload CSV or Markdown" style="font-size:11px;color:#cbd5e1;max-width:170px;" />
+        <button type="button" id="dkBtnGenBlockPack" class="btn btn-sm btn-emerald">Generate Pack</button>
+      </div>
       <div id="dkStudioUrlScanner" class="hidden" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <input id="dkStudioProductUrl" type="url" placeholder="https://yourproduct.com" aria-label="Product URL for Policies" style="padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;min-width:210px;font-size:11.5px;" />
         <select id="dkStudioPolicyRegion" aria-label="Policy Compliance Region" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
@@ -1186,7 +1196,8 @@
             statusEl.innerHTML = `Drafted for ${data.brand}: ` +
               `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/06-privacy-data-policy.mdx" style="padding:2px 7px;font-size:10.5px;">Privacy (06)</button> ` +
               `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/07-security-auth-compliance.mdx" style="padding:2px 7px;font-size:10.5px;">Security (07)</button> ` +
-              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/08-product-user-guide.mdx" style="padding:2px 7px;font-size:10.5px;">Catalog (08)</button>`;
+              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/08-product-user-guide.mdx" style="padding:2px 7px;font-size:10.5px;">Catalog (08)</button> ` +
+              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/14-terms-dpa-aup.mdx" style="padding:2px 7px;font-size:10.5px;">Terms/DPA (14)</button>`;
             statusEl.querySelectorAll('.dk-draft-load').forEach((b) => {
               b.addEventListener('click', () => {
                 const txt = drafts[b.dataset.key];
@@ -1202,6 +1213,46 @@
         }
       });
     })();
+  </script>
+  <script type="module">
+    import { BLOCK_DOC_PACKS, buildBlockPackMdx } from '/shared/block-doc-packs.mjs';
+    const q = new URLSearchParams(window.location.search);
+    const activeBlock = (q.get('docBlock') || 'software').toLowerCase();
+    const packSel = document.getElementById('dkStudioPackSelect');
+    const modeSel = document.getElementById('dkStudioPackMode');
+    const fileInp = document.getElementById('dkStudioPackFile');
+    const packs = BLOCK_DOC_PACKS[activeBlock] || BLOCK_DOC_PACKS.custom;
+    if (packSel) {
+      packSel.innerHTML = packs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('');
+    }
+    modeSel?.addEventListener('change', () => {
+      if (fileInp) fileInp.classList.toggle('hidden', modeSel.value !== 'upload');
+    });
+    document.getElementById('dkBtnGenBlockPack')?.addEventListener('click', async () => {
+      const mode = modeSel?.value || 'scratch';
+      const packId = packSel?.value || packs[0]?.id || 'adr';
+      const industry = document.getElementById('presetSelect')?.value || q.get('preset') || 'all-purpose';
+      const productUrl = document.getElementById('dkStudioProductUrl')?.value || q.get('productUrl') || '';
+      const clientName = q.get('ws') || 'DocKernel Workspace';
+      let uploadedContent = '';
+      if (mode === 'upload' && fileInp?.files?.[0]) {
+        uploadedContent = await fileInp.files[0].text();
+      }
+      const res = buildBlockPackMdx({
+        docBlock: activeBlock,
+        packId,
+        mode,
+        industry,
+        clientName,
+        productUrl,
+        uploadedContent,
+      });
+      const editor = document.getElementById('editorArea');
+      if (editor && res?.mdx) {
+        editor.value = res.mdx;
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
   </script>
   <script src="/widget.js" data-role="developer"></script>
 </body>

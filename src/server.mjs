@@ -41,6 +41,7 @@ import {
 } from '../cloudflare/routes/enquiries.mjs';
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
+import { buildBlockPackMdx } from './shared/block-doc-packs.mjs';
 import { write4kDiagramToDisk } from './engine/visual-disk.mjs';
 import {
   getDashboardState,
@@ -507,6 +508,11 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         await fs.mkdir(path.dirname(guidesPath), { recursive: true });
         await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
         return sendJson(res, 200, { ok: true, guide: gStore[wsSlug] });
+      }
+
+      if (pathname === '/api/studio/generate-pack' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, buildBlockPackMdx(body));
       }
 
       if (pathname === '/api/studio/inspect-url' && req.method === 'POST') {

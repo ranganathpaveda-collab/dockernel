@@ -455,7 +455,7 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
 
   let pageTitle = `${brand} Product & Platform`;
   let metaDesc = `Official product catalog and compliance documentation for ${brand}.`;
-  let signals = { hasAuth: true, hasEmailForm: true, hasPayments: false, hasCookies: true };
+  let signals = { hasAuth: true, hasEmailForm: true, hasPayments: false, hasCookies: true, hasJsonLdProduct: false };
   let fetched = false;
 
   try {
@@ -479,6 +479,7 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
         hasEmailForm: /type=["']email["']|newsletter|contact|enquiry/i.test(html),
         hasPayments: /stripe|razorpay|checkout|pricing|billing|cart/i.test(html),
         hasCookies: /cookie|consent|analytics|gtag/i.test(html),
+        hasJsonLdProduct: /schema\.org\/Product|application\/ld\+json/i.test(html),
       };
     }
   } catch {
@@ -492,11 +493,13 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
     'GDPR, India DPDP Act, and CCPA/CPRA';
 
   const today = new Date().toISOString().slice(0, 10);
-  const privacyMdx = `---\ntitle: "${brand} Privacy & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Processing\n\n${brand} processes only the minimum operational data required to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session and identity tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}\n\n## Retention & User Rights\n\nUsers may request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Related Navigation\n\n- [Security & SLA Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n`;
+  const privacyMdx = `---\ntitle: "${brand} Privacy, Cookie & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Cookie Consent\n\n${brand} processes only the minimum operational data required to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session and identity tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}\n\n## Retention & User Rights\n\nUsers may request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Related Navigation\n\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
-  const securityMdx = `---\ntitle: "${brand} Security, SLA & Compliance"\nguideId: "07-security-auth-compliance"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Security, Procurement & Customers"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Target URL | ${safeUrl} |\n| Payments Detected | ${signals.hasPayments ? 'Yes (PCI-DSS tokenized)' : 'No direct card storage'} |\n\n## Security Controls & Encryption\n\nAll traffic to ${safeUrl} enforces TLS 1.2+ HTTPS transport encryption and strict SSRF/CSP boundaries.\n\n## Incident Response & SLA\n\nReport security vulnerabilities directly through the verified contact portal for rapid triage.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
+  const securityMdx = `---\ntitle: "${brand} Security, SLA & Refund Policy"\nguideId: "07-security-auth-compliance"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Security, Procurement & Customers"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Target URL | ${safeUrl} |\n| Payments Detected | ${signals.hasPayments ? 'Yes (PCI-DSS tokenized)' : 'No direct card storage'} |\n\n## Security Controls & Encryption\n\nAll traffic to ${safeUrl} enforces TLS 1.2+ HTTPS transport encryption and strict SSRF/CSP boundaries.\n\n## Uptime SLA, Cancellation & Refund Policy\n\n- **Target Availability:** 99.9% monthly uptime.\n- **Refunds & Cancellations:** Customers may cancel anytime before renewal and request prorated review via support.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
-  const catalogMdx = `---\ntitle: "${brand} Product Catalog & Guide"\nguideId: "08-product-user-guide"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers & Onboarding Teams"\npresets: ["ecommerce", "all-purpose"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Catalog Title | ${pageTitle} |\n| Live URL | ${safeUrl} |\n\n## Product Overview\n\n${metaDesc}\n\n## Key Capabilities & Workflows\n\n1. Open ${safeUrl} to browse ${brand} offerings.\n2. Review [Privacy & Data Policy](./06-privacy-data-policy.mdx) and [Security & SLA](./07-security-auth-compliance.mdx).\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
+  const catalogMdx = `---\ntitle: "${brand} Product Catalog & Guide"\nguideId: "08-product-user-guide"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers & Onboarding Teams"\npresets: ["ecommerce", "all-purpose"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Catalog Title | ${pageTitle} |\n| Live URL | ${safeUrl} |\n| Schema.org Product | ${signals.hasJsonLdProduct ? 'Detected' : 'Standard Web Catalog'} |\n\n## Product Overview\n\n${metaDesc}\n\n## Key Capabilities & Workflows\n\n1. Open ${safeUrl} to browse ${brand} offerings.\n2. Review [Privacy & Data Policy](./06-privacy-data-policy.mdx) and [Terms, DPA & AUP](./14-terms-dpa-aup.mdx).\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
+
+  const termsDpaMdx = `---\ntitle: "${brand} Terms, DPA, AUP & Accessibility"\nguideId: "14-terms-dpa-aup"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Procurement"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} & WCAG 2.1 AA |\n\n## Terms of Service & Acceptable Use (AUP)\n\nUse of ${pageTitle} requires compliance with applicable law and prohibits abusive scraping, SSRF, or unauthorized access.\n\n## Data Processing Addendum (DPA) & Accessibility\n\n${brand} processes customer data strictly on documented instructions under ${regionClauses} and targets WCAG 2.1 AA accessibility.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n`;
 
   return {
     status: 200,
@@ -513,6 +516,7 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
         'docs/06-privacy-data-policy.mdx': privacyMdx,
         'docs/07-security-auth-compliance.mdx': securityMdx,
         'docs/08-product-user-guide.mdx': catalogMdx,
+        'docs/14-terms-dpa-aup.mdx': termsDpaMdx,
       },
     },
   };

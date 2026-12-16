@@ -484,12 +484,22 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.click('#dkBtnInspectProductUrl');
     await page.waitForFunction(() => {
       const ed = document.getElementById('editorArea');
-      return ed && ed.value && ed.value.includes('Privacy & Data Policy');
+      return ed && ed.value && ed.value.includes('Privacy, Cookie & Data Policy');
     });
     await page.click('.dk-draft-load[data-key="docs/08-product-user-guide.mdx"]');
     await page.waitForFunction(() => {
       const ed = document.getElementById('editorArea');
       return ed && ed.value && ed.value.includes('Product Catalog & Guide');
+    });
+    await page.click('.dk-draft-load[data-key="docs/14-terms-dpa-aup.mdx"]');
+    await page.waitForFunction(() => {
+      const ed = document.getElementById('editorArea');
+      return ed && ed.value && ed.value.includes('Acceptable Use');
+    });
+    await page.click('#dkBtnGenBlockPack');
+    await page.waitForFunction(() => {
+      const ed = document.getElementById('editorArea');
+      return ed && ed.value && ed.value.includes('Cookie, Consent & Accessibility');
     });
 
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);

@@ -13,6 +13,7 @@ import {
   inspectProductUrlForPolicies,
 } from '../cloudflare/routes/enquiries.mjs';
 import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
+import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
 
 function makeMockKv() {
   const store = new Map();
@@ -386,4 +387,40 @@ test('inspectProductUrlForPolicies enforces SSRF, extracts metadata, and require
   });
   assert.equal(clientInspect.allowed, false);
   assert.equal(clientInspect.status, 403);
+});
+
+test('buildBlockPackMdx generates all 4 blocks across scratch and upload CSV/MD modes + RBAC', () => {
+  const sw = buildBlockPackMdx({ docBlock: 'software', packId: 'adr', mode: 'scratch', industry: 'saas-api', clientName: 'TechRight' });
+  assert.equal(sw.ok, true);
+  assert.ok(sw.mdx.includes('Architecture Decision Record'));
+
+  const hw = buildBlockPackMdx({ docBlock: 'hardware', packId: 'fat-sat', mode: 'scratch', industry: 'manufacturing-iot', clientName: 'RoboCorp' });
+  assert.ok(hw.mdx.includes('Factory & Site Acceptance Test'));
+
+  const csvUpload = buildBlockPackMdx({
+    docBlock: 'catalog-policies',
+    packId: 'sku-catalog',
+    mode: 'upload',
+    uploadedContent: 'sku,name,price,description\nDK-1,DocKernel Pro,$99,Local-first studio',
+  });
+  assert.ok(csvUpload.mdx.includes('`DK-1`'));
+  assert.ok(csvUpload.mdx.includes('DocKernel Pro'));
+
+  const mdUpload = buildBlockPackMdx({
+    docBlock: 'custom',
+    packId: 'incident-rca',
+    mode: 'upload',
+    uploadedContent: 'In order to recover, data is automatically generated.',
+  });
+  assert.ok(mdUpload.mdx.includes('<!-- USER_CONTENT_START -->'));
+  assert.ok(mdUpload.mdx.includes('generates automatically'));
+
+  const clientPack = evaluateWorkspaceRbac({
+    method: 'POST',
+    pathname: '/api/studio/generate-pack',
+    request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+    state: { plan: 'scale', rbac: { roles: { 'client@corp.com': 'Client' } } },
+  });
+  assert.equal(clientPack.allowed, false);
+  assert.equal(clientPack.status, 403);
 });
