@@ -458,6 +458,32 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       return el && el.textContent && el.textContent.includes('maya@acme.dev');
     });
 
+    // 16. /dashboard Client Onboarding, Client-Wise Cards & 4-Block Selector -> Universal Studio
+    await page.goto(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dkDocTypeGrid .dk-4block-card');
+    assert.equal(await page.locator('#dkDocTypeGrid .dk-4block-card').count(), 4);
+    await page.click('#dkBtnQuickAddClient');
+    await page.waitForSelector('#obStep2:not(.hidden)');
+    await page.fill('#obNewClientName', 'TechRight');
+    await page.fill('#obNewClientTaxId', '29ABCDE1234F1Z5');
+    await page.fill('#obNewClientUrl', 'https://techright.example.com');
+    await page.selectOption('#obNewClientDocBlock', 'software');
+    await page.click('#btnObAddClient');
+    await page.click('#btnObFinishStep2');
+    await page.waitForFunction(() => {
+      const el = document.getElementById('dkClientCardsRow');
+      return el && el.textContent && el.textContent.includes('TechRight');
+    });
+    await page.fill('#dkCatalogUrlInput', 'https://techright.example.com');
+    await page.click('#dkBtnGenPolicies');
+    await page.waitForSelector('#dkStudioContextBar:not(.hidden)');
+    await page.waitForSelector('#dkStudioUrlScanner:not(.hidden)');
+    await page.click('#dkBtnInspectProductUrl');
+    await page.waitForFunction(() => {
+      const ed = document.getElementById('editorArea');
+      return ed && ed.value && ed.value.includes('Privacy & Data Policy');
+    });
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

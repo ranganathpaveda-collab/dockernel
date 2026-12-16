@@ -439,3 +439,81 @@ export async function listOutreachMessages({ kvGetJson, env = {} }) {
   const list = (await kvGetJson(env, 'outreach:index', [])) || [];
   return { status: 200, payload: { ok: true, messages: list } };
 }
+
+/**
+ * SSRF-safe URL Policy & Product Catalog Inspector for Block 3 (Catalogs & URL Policies).
+ */
+export async function inspectProductUrlForPolicies({ productUrl, region = 'all', clientName = '' } = {}) {
+  const check = validateHttpsBaseUrl(productUrl);
+  if (!check.ok) {
+    return { status: 400, payload: { ok: false, code: 'INVALID_PRODUCT_URL', error: check.error || 'Provide a valid public HTTPS product URL.' } };
+  }
+  const safeUrl = check.baseUrl;
+  const host = new URL(safeUrl).hostname;
+  const brand = cleanStr(clientName || host.replace(/^www\./, '').split('.')[0] || 'Product', 80);
+  const reg = String(region || 'all').toLowerCase();
+
+  let pageTitle = `${brand} Product & Platform`;
+  let metaDesc = `Official product catalog and compliance documentation for ${brand}.`;
+  let signals = { hasAuth: true, hasEmailForm: true, hasPayments: false, hasCookies: true };
+  let fetched = false;
+
+  try {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+    const res = await fetch(safeUrl, {
+      method: 'GET',
+      headers: { 'User-Agent': 'DocKernel-Policy-Inspector/2.5' },
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+    if (timer) clearTimeout(timer);
+    if (res.ok) {
+      const html = (await res.text()).slice(0, 120000);
+      fetched = true;
+      const tMatch = html.match(/<title[^>]*>([^<]{1,140})<\/title>/i);
+      if (tMatch?.[1]) pageTitle = cleanStr(tMatch[1].replace(/\s+/g, ' '), 120);
+      const dMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{1,240})["']/i);
+      if (dMatch?.[1]) metaDesc = cleanStr(dMatch[1].replace(/\s+/g, ' '), 200);
+      signals = {
+        hasAuth: /login|sign in|password|oauth|sso/i.test(html),
+        hasEmailForm: /type=["']email["']|newsletter|contact|enquiry/i.test(html),
+        hasPayments: /stripe|razorpay|checkout|pricing|billing|cart/i.test(html),
+        hasCookies: /cookie|consent|analytics|gtag/i.test(html),
+      };
+    }
+  } catch {
+    // Offline or blocked origin falls back cleanly to hostname-seeded policy drafts
+  }
+
+  const regionClauses =
+    reg === 'dpdp' ? 'India Digital Personal Data Protection (DPDP) Act' :
+    reg === 'gdpr' ? 'EU General Data Protection Regulation (GDPR)' :
+    reg === 'ccpa' ? 'California Consumer Privacy Act (CCPA/CPRA)' :
+    'GDPR, India DPDP Act, and CCPA/CPRA';
+
+  const today = new Date().toISOString().slice(0, 10);
+  const privacyMdx = `---\ntitle: "${brand} Privacy & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Processing\n\n${brand} processes only the minimum operational data required to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session and identity tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}\n\n## Retention & User Rights\n\nUsers may request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Related Navigation\n\n- [Security & SLA Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n`;
+
+  const securityMdx = `---\ntitle: "${brand} Security, SLA & Compliance"\nguideId: "07-security-auth-compliance"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Security, Procurement & Customers"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Target URL | ${safeUrl} |\n| Payments Detected | ${signals.hasPayments ? 'Yes (PCI-DSS tokenized)' : 'No direct card storage'} |\n\n## Security Controls & Encryption\n\nAll traffic to ${safeUrl} enforces TLS 1.2+ HTTPS transport encryption and strict SSRF/CSP boundaries.\n\n## Incident Response & SLA\n\nReport security vulnerabilities directly through the verified contact portal for rapid triage.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
+
+  const catalogMdx = `---\ntitle: "${brand} Product Catalog & Guide"\nguideId: "08-product-user-guide"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers & Onboarding Teams"\npresets: ["ecommerce", "all-purpose"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Catalog Title | ${pageTitle} |\n| Live URL | ${safeUrl} |\n\n## Product Overview\n\n${metaDesc}\n\n## Key Capabilities & Workflows\n\n1. Open ${safeUrl} to browse ${brand} offerings.\n2. Review [Privacy & Data Policy](./06-privacy-data-policy.mdx) and [Security & SLA](./07-security-auth-compliance.mdx).\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
+
+  return {
+    status: 200,
+    payload: {
+      ok: true,
+      url: safeUrl,
+      brand,
+      pageTitle,
+      metaDesc,
+      region: reg,
+      fetched,
+      signals,
+      drafts: {
+        'docs/06-privacy-data-policy.mdx': privacyMdx,
+        'docs/07-security-auth-compliance.mdx': securityMdx,
+        'docs/08-product-user-guide.mdx': catalogMdx,
+      },
+    },
+  };
+}

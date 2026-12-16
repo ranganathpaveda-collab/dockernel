@@ -37,6 +37,7 @@ import {
   getAdminMailboxSettings,
   sendOutreachEmail,
   listOutreachMessages,
+  inspectProductUrlForPolicies,
 } from '../cloudflare/routes/enquiries.mjs';
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
@@ -506,6 +507,16 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         await fs.mkdir(path.dirname(guidesPath), { recursive: true });
         await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
         return sendJson(res, 200, { ok: true, guide: gStore[wsSlug] });
+      }
+
+      if (pathname === '/api/studio/inspect-url' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const out = await inspectProductUrlForPolicies({
+          productUrl: body.productUrl || body.url || '',
+          region: body.region || 'all',
+          clientName: body.clientName || '',
+        });
+        return sendJson(res, out.status, out.payload);
       }
 
       if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && req.method === 'POST') {

@@ -10,6 +10,7 @@ import {
   getAdminMailboxSettings,
   sendOutreachEmail,
   listOutreachMessages,
+  inspectProductUrlForPolicies,
 } from '../cloudflare/routes/enquiries.mjs';
 import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
 
@@ -349,4 +350,40 @@ test('Outreach email validates inputs, dispatches via Resend, and enforces RBAC'
     state: scaleState,
   });
   assert.equal(adminOutreach.allowed, true);
+});
+
+test('inspectProductUrlForPolicies enforces SSRF, extracts metadata, and requires Writer+ RBAC', async () => {
+  const ssrf = await inspectProductUrlForPolicies({ productUrl: 'http://localhost:8080/admin' });
+  assert.equal(ssrf.status, 400);
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      '<html><head><title>TechRight Cloud</title><meta name="description" content="API platform"></head><body><form><input type="email"/></form></body></html>',
+      { status: 200 },
+    );
+  try {
+    const ok = await inspectProductUrlForPolicies({
+      productUrl: 'https://techright.example.com',
+      region: 'dpdp',
+      clientName: 'TechRight',
+    });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.payload.ok, true);
+    assert.equal(ok.payload.pageTitle, 'TechRight Cloud');
+    assert.ok(ok.payload.drafts['docs/06-privacy-data-policy.mdx'].includes('DPDP'));
+    assert.ok(ok.payload.drafts['docs/07-security-auth-compliance.mdx'].includes('TechRight'));
+    assert.ok(ok.payload.drafts['docs/08-product-user-guide.mdx'].includes('TechRight Cloud'));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  const clientInspect = evaluateWorkspaceRbac({
+    method: 'POST',
+    pathname: '/api/studio/inspect-url',
+    request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+    state: { plan: 'scale', rbac: { roles: { 'client@corp.com': 'Client' } } },
+  });
+  assert.equal(clientInspect.allowed, false);
+  assert.equal(clientInspect.status, 403);
 });

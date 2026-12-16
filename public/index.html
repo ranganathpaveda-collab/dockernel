@@ -168,6 +168,24 @@
       <button type="button" id="btnNextPipelineStep" class="btn btn-emerald btn-sm">Next Step &rarr;</button>
     </div>
 
+    <div id="dkStudioContextBar" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(165,243,252,0.18);background:rgba(8,14,32,0.86);font-size:12px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="dkStudioBlockBadge" class="pill" style="background:rgba(99,102,241,0.2);border-color:rgba(129,140,248,0.45);color:#c7d2fe;">Doc Block: Software Docs</span>
+        <span id="dkStudioComplianceBadge" class="pill" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#6ee7b7;">Compliance: OWASP / SOC2 / OpenAPI</span>
+      </div>
+      <div id="dkStudioUrlScanner" class="hidden" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <input id="dkStudioProductUrl" type="url" placeholder="https://yourproduct.com" aria-label="Product URL for Policies" style="padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;min-width:210px;font-size:11.5px;" />
+        <select id="dkStudioPolicyRegion" aria-label="Policy Compliance Region" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
+          <option value="all">All Regions (GDPR + DPDP + CCPA)</option>
+          <option value="gdpr">EU GDPR</option>
+          <option value="dpdp">India DPDP Act</option>
+          <option value="ccpa">US CCPA/CPRA</option>
+        </select>
+        <button type="button" id="dkBtnInspectProductUrl" class="btn btn-sm btn-primary">Scan URL &amp; Draft Policies</button>
+        <span id="dkUrlInspectStatus" style="font-size:11px;color:#94a3b8;"></span>
+      </div>
+    </div>
+
     <div class="pipeline-gate-bar">
       <div class="pipeline-gate-group">
         <strong style="color:var(--text);">Review &amp; Platform Sync:</strong>
@@ -1091,6 +1109,85 @@
   <script src="/step-workspace.js"></script>
   <script src="/studio-drawings.js"></script>
   <script src="/studio-roadmap.js"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(window.location.search);
+      const docBlock = (q.get('docBlock') || '').toLowerCase();
+      const preset = q.get('preset') || '';
+      const productType = q.get('productType') || '';
+      const productUrl = q.get('productUrl') || '';
+      const tier = (q.get('tier') || localStorage.getItem('dk_plan_tier') || '').toUpperCase();
+      const seats = q.get('seats') || localStorage.getItem('dk_seat_count') || '';
+      const ws = q.get('ws') || '';
+
+      const COMPLIANCE_MAP = {
+        software: { label: 'Software Docs', compliance: 'Compliance: OWASP / SOC2 / OpenAPI + [VERIFIED LIVE]', style: 'developer-first' },
+        hardware: { label: 'Hardware Docs', compliance: 'Compliance: ISO / OSHA LOTO + 13-Hardware-Safety-SOP', style: 'step-by-step' },
+        'catalog-policies': { label: 'Product Catalogs & URL Policies', compliance: 'Compliance: GDPR / DPDP / CCPA + Catalog Guide', style: 'executive-brief' },
+        custom: { label: 'Other / Custom Docs', compliance: 'Compliance: Regulated 2-Signer + Custom Rubric', style: 'regulated-audit' },
+      };
+
+      const presetSel = document.getElementById('presetSelect');
+      if (preset && presetSel && Array.from(presetSel.options).some((o) => o.value === preset)) {
+        presetSel.value = preset;
+        presetSel.dispatchEvent(new Event('change'));
+      }
+
+      const bar = document.getElementById('dkStudioContextBar');
+      const cfg = COMPLIANCE_MAP[docBlock];
+      if (bar && (cfg || productUrl || ws)) {
+        bar.classList.remove('hidden');
+        const bEl = document.getElementById('dkStudioBlockBadge');
+        const cEl = document.getElementById('dkStudioComplianceBadge');
+        const ctxEl = document.getElementById('dkClientContextPill');
+        if (bEl && cfg) bEl.textContent = `${cfg.label}${tier ? ` • ${tier}` : ''}${seats ? ` (${seats} seats)` : ''}`;
+        if (cEl && cfg) cEl.textContent = cfg.compliance;
+        if (ctxEl && (productType || preset)) ctxEl.textContent = `${productType || 'software'} • ${preset || 'saas-api'}`;
+
+        const styleSel = document.getElementById('writingStyleSelect');
+        if (styleSel && cfg?.style) styleSel.value = cfg.style;
+      }
+
+      const urlWrap = document.getElementById('dkStudioUrlScanner');
+      const urlInp = document.getElementById('dkStudioProductUrl');
+      if (urlWrap && (docBlock === 'catalog-policies' || productUrl)) {
+        urlWrap.classList.remove('hidden');
+        if (urlInp && productUrl) urlInp.value = productUrl;
+      }
+
+      document.getElementById('dkBtnInspectProductUrl')?.addEventListener('click', async () => {
+        const targetUrl = String(urlInp?.value || '').trim();
+        const region = String(document.getElementById('dkStudioPolicyRegion')?.value || 'all');
+        const statusEl = document.getElementById('dkUrlInspectStatus');
+        if (!targetUrl) {
+          if (statusEl) statusEl.textContent = 'Enter a https:// product URL.';
+          return;
+        }
+        if (statusEl) statusEl.textContent = 'Scanning URL...';
+        try {
+          const res = await fetch('/api/studio/inspect-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ wsSlug: ws || 'default', productUrl: targetUrl, region, clientName: ws || '' }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.ok) {
+            if (statusEl) statusEl.textContent = data?.error || 'Scan failed';
+            return;
+          }
+          const editor = document.getElementById('editorArea');
+          const firstDraft = data.drafts?.['docs/06-privacy-data-policy.mdx'] || '';
+          if (editor && firstDraft) {
+            editor.value = firstDraft;
+            editor.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          if (statusEl) statusEl.textContent = `Drafted Privacy, Security & Catalog for ${data.brand}`;
+        } catch {
+          if (statusEl) statusEl.textContent = 'Network error scanning URL.';
+        }
+      });
+    })();
+  </script>
   <script src="/widget.js" data-role="developer"></script>
 </body>
 </html>

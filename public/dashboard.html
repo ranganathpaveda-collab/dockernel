@@ -15,6 +15,22 @@
   <meta property="og:image" content="https://www.techwrittech.com/assets/guide-step-dashboard.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"DocKernel Governance Dashboard","url":"https://www.techwrittech.com/dashboard","applicationCategory":"BusinessApplication"}</script>
   <link rel="stylesheet" href="/dashboard.css" />
+  <style>
+    .dk-crystal-hub { display: flex; flex-direction: column; gap: 16px; margin: 18px 0 22px; }
+    .dk-onboard-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px; border-radius: 16px; background: linear-gradient(145deg, rgba(16, 26, 54, 0.9), rgba(7, 11, 24, 0.96)); border: 1px solid rgba(165, 243, 252, 0.28); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35); }
+    .dk-client-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    .dk-client-card { border-radius: 16px; padding: 16px; background: rgba(11, 18, 36, 0.92); border: 1px solid rgba(99, 102, 241, 0.32); display: flex; flex-direction: column; gap: 10px; transition: transform 0.18s ease, border-color 0.18s ease; }
+    .dk-client-card:hover { transform: translateY(-2px); border-color: rgba(165, 243, 252, 0.65); }
+    .dk-4block-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .dk-4block-card { border-radius: 18px; padding: 18px; background: linear-gradient(155deg, rgba(17, 27, 56, 0.92), rgba(6, 10, 22, 0.96)); border: 1px solid rgba(165, 243, 252, 0.28); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38); }
+    .dk-4block-card:hover { border-color: rgba(56, 189, 248, 0.72); }
+    .dk-4block-head { display: flex; align-items: center; gap: 12px; }
+    .dk-4block-icon { width: 46px; height: 46px; border-radius: 12px; object-fit: cover; border: 1px solid rgba(165, 243, 252, 0.45); flex-shrink: 0; }
+    .dk-chip-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; }
+    .dk-mini-pill { padding: 3px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; font-weight: 700; font-size: 11px; }
+    @media (max-width: 1100px) { .dk-4block-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .dk-4block-grid { grid-template-columns: 1fr; } }
+  </style>
   <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
   <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
   <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
@@ -110,6 +126,119 @@
         <input id="releaseVersionInput" type="text" class="dk-input-sm" placeholder="v2.4.1" value="v2.4.1" aria-label="Release version" />
         <button id="btnPublishRelease" class="dk-btn-emerald">Publish Release</button>
         <button id="btnRefreshDash" class="dk-btn-ghost">Refresh</button>
+      </div>
+    </section>
+
+    <!-- Role-Aware Onboarding, Client-Wise Cards & 4-Block 5D Crystal Doc-Type Selector -->
+    <section class="dk-crystal-hub" aria-label="Role Onboarding, Clients and Doc-Type Selector">
+      <div id="dkRoleOnboardBanner" class="dk-onboard-strip">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="dkRoleBadgePill" class="dk-mini-pill">Role: Technical Lead</span>
+            <span id="dkPlanSeatsPill" class="dk-mini-pill" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.4);color:#6ee7b7;">Plan: Pro ($99/seat) &bull; 5 Seats</span>
+          </div>
+          <strong style="font-size:15px;">1. Select or Onboard Client &rarr; 2. Pick Doc Block &amp; Industry &rarr; 3. Launch Universal 10-Step Studio</strong>
+          <span id="dkRoleGuidanceText" style="font-size:12px;color:#94a3b8;">Click any client card below to open Studio with that client&rsquo;s doc compliance, custom URL, and integrations pre-loaded.</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="dkBtnQuickAddClient" class="dk-btn-emerald">+ Onboard Client</button>
+          <button type="button" id="dkBtnAddSeats" class="dk-btn-ghost-sm">+ Add Seats / Roles</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;font-size:16px;">Your Clients (Click to Open Context-Aware Studio)</h2>
+          <span style="font-size:12px;color:#94a3b8;">Each client preserves isolated integrations, Tax/GST billing, and doc compliance.</span>
+        </div>
+        <div id="dkClientCardsRow" class="dk-client-grid"></div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;font-size:16px;">Select Documentation Type &amp; Industry (5D Crystal Studio Launcher)</h2>
+          <span style="font-size:12px;color:#94a3b8;">All 4 blocks run through the Universal 10-Step Studio with block-specific compliance rules.</span>
+        </div>
+        <div id="dkDocTypeGrid" class="dk-4block-grid">
+          <article class="dk-4block-card" data-doc-block="software">
+            <div>
+              <div class="dk-4block-head">
+                <img src="/assets/5k/crystal-5d-icon-code.jpg" alt="Software Docs" class="dk-4block-icon" />
+                <div>
+                  <strong style="font-size:15px;display:block;">1. Software Docs</strong>
+                  <span style="font-size:11.5px;color:#94a3b8;">APIs, SDKs, Auth &amp; RFCs</span>
+                </div>
+              </div>
+              <p style="font-size:12px;color:#cbd5e1;margin:10px 0 8px;line-height:1.45;">OpenAPI sync, <code>[VERIFIED LIVE]</code> HTTP/CLI proofs, OWASP/SOC2 compliance &amp; <code>llms.txt</code>.</p>
+              <select id="dkSwIndustry" class="dk-input" aria-label="Software Industry">
+                <option value="saas-api">SaaS &amp; Cloud API</option>
+                <option value="fintech">FinTech &amp; Payments</option>
+                <option value="healthtech">HealthTech &amp; Clinical</option>
+                <option value="enterprise-it">Enterprise IT</option>
+              </select>
+            </div>
+            <button type="button" id="dkBtnLaunchSw" class="dk-btn-primary-full" style="margin-top:4px;">Open Software Studio &rarr;</button>
+          </article>
+
+          <article class="dk-4block-card" data-doc-block="hardware">
+            <div>
+              <div class="dk-4block-head">
+                <img src="/assets/5k/crystal-5d-icon-hardware.jpg" alt="Hardware Docs" class="dk-4block-icon" />
+                <div>
+                  <strong style="font-size:15px;display:block;">2. Hardware Docs</strong>
+                  <span style="font-size:11.5px;color:#94a3b8;">KiCad, BOM, Firmware &amp; SOP</span>
+                </div>
+              </div>
+              <p style="font-size:12px;color:#cbd5e1;margin:10px 0 8px;line-height:1.45;"><code>13-hardware-safety-sop</code>, ISO/OSHA LOTO checklists, calibration, Field QR &amp; A4 PDF.</p>
+              <select id="dkHwIndustry" class="dk-input" aria-label="Hardware Industry">
+                <option value="manufacturing-iot">Manufacturing &amp; IoT</option>
+                <option value="regulated-sop">Robotics &amp; Regulated SOP</option>
+              </select>
+            </div>
+            <button type="button" id="dkBtnLaunchHw" class="dk-btn-emerald" style="width:100%;margin-top:4px;">Open Hardware Studio &rarr;</button>
+          </article>
+
+          <article class="dk-4block-card" data-doc-block="catalog-policies">
+            <div>
+              <div class="dk-4block-head">
+                <img src="/assets/5k/crystal-5d-icon-portal.jpg" alt="Product Catalogs and Policies" class="dk-4block-icon" />
+                <div>
+                  <strong style="font-size:15px;display:block;">3. Product Catalogs &amp; Policies</strong>
+                  <span style="font-size:11.5px;color:#94a3b8;">URL &rarr; All Policies &amp; Catalog</span>
+                </div>
+              </div>
+              <p style="font-size:12px;color:#cbd5e1;margin:10px 0 8px;line-height:1.45;">Paste your product link to auto-generate Privacy, Terms, Security/GDPR/DPDP &amp; Catalog.</p>
+              <input id="dkCatalogUrlInput" type="url" class="dk-input" placeholder="https://yourproduct.com" aria-label="Product URL for policies" style="margin-bottom:6px;" />
+              <select id="dkCatIndustry" class="dk-input" aria-label="Catalog Industry">
+                <option value="ecommerce">E-Commerce / Product Catalog</option>
+                <option value="saas-api">B2B SaaS Catalog</option>
+                <option value="all-purpose">All-Purpose Platform</option>
+              </select>
+            </div>
+            <button type="button" id="dkBtnGenPolicies" class="dk-btn-accent-sm" style="width:100%;padding:9px 12px;">Generate All Policies &rarr;</button>
+          </article>
+
+          <article class="dk-4block-card" data-doc-block="custom">
+            <div>
+              <div class="dk-4block-head">
+                <img src="/assets/5k/crystal-5d-icon-proof.jpg" alt="Other Custom Docs" class="dk-4block-icon" />
+                <div>
+                  <strong style="font-size:15px;display:block;">4. Other / Custom Docs</strong>
+                  <span style="font-size:11.5px;color:#94a3b8;">Hybrid, FinTech, HealthTech, SOP</span>
+                </div>
+              </div>
+              <p style="font-size:12px;color:#cbd5e1;margin:10px 0 8px;line-height:1.45;">Custom SOPs, 2-signer compliance gates, AI Copilot &amp; 8+ language translation.</p>
+              <select id="dkCustomPresetSelect" class="dk-input" aria-label="Custom Industry Preset">
+                <option value="all-purpose">All-Purpose / Custom</option>
+                <option value="fintech">FinTech (PCI-DSS / RBI)</option>
+                <option value="healthtech">HealthTech (HIPAA / BAA)</option>
+                <option value="regulated-sop">Regulated SOP (2-Signer)</option>
+                <option value="enterprise-it">Enterprise IT / Runbooks</option>
+              </select>
+            </div>
+            <button type="button" id="dkBtnLaunchCustom" class="dk-btn-ghost" style="width:100%;margin-top:4px;">Launch Custom Studio &rarr;</button>
+          </article>
+        </div>
       </div>
     </section>
 
@@ -759,8 +888,23 @@
               <input id="obWorkspaceName" type="text" class="dk-input" placeholder="Acme Cloud Corp" required />
             </div>
             <div>
-              <label class="dk-label" for="obGstin">Optional GSTIN (for Tax Claims)</label>
-              <input id="obGstin" type="text" class="dk-input" placeholder="33AAACD1234E1Z5" maxlength="15" />
+              <label class="dk-label" for="obGstin">Optional GSTIN / Tax ID</label>
+              <input id="obGstin" type="text" class="dk-input" placeholder="33AAACD1234E1Z5" maxlength="20" />
+            </div>
+          </div>
+          <div class="dk-row-2" style="margin-top:8px;">
+            <div>
+              <label class="dk-label" for="obTierSelect">Pricing Tier (Seat Basis)</label>
+              <select id="obTierSelect" class="dk-input">
+                <option value="starter">Starter ($39 / seat / mo)</option>
+                <option value="pro" selected>Pro ($99 / seat / mo)</option>
+                <option value="scale">Scale ($249 / seat / mo — RBAC + SSO)</option>
+              </select>
+            </div>
+            <div>
+              <label class="dk-label" for="obSeatCount">Number of Seats (Unlimited)</label>
+              <input id="obSeatCount" type="number" min="1" step="1" value="5" class="dk-input" />
+              <div id="obSeatPricePreview" style="font-size:11px;color:#6ee7b7;margin-top:4px;">5 seats &times; $99 = $495/mo</div>
             </div>
           </div>
           <button type="submit" id="btnFinishOnboarding" class="dk-btn-primary-full">Next: Add Clients &amp; Team Roles &rarr;</button>
@@ -770,21 +914,40 @@
       <div id="obStep2" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
         <div class="dk-row-2">
           <div style="padding:12px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.5);">
-            <h3 style="margin:0 0 8px;font-size:14px;">Add Client Workspace (Anytime)</h3>
+            <h3 style="margin:0 0 8px;font-size:14px;">Onboard Client (Name, Tax/GST, URL, Doc Type)</h3>
             <div style="display:flex;flex-direction:column;gap:8px;">
-              <input id="obNewClientName" type="text" class="dk-input" placeholder="Client Name (e.g. Acme FinTech)" />
-              <select id="obNewClientIndustry" class="dk-input">
-                <option value="saas-api">SaaS &amp; Developer APIs</option>
-                <option value="fintech">FinTech &amp; Payments</option>
-                <option value="healthtech">HealthTech &amp; Clinical</option>
-                <option value="all-purpose">All-Purpose</option>
-              </select>
-              <button type="button" id="btnObAddClient" class="dk-btn-accent-sm">+ Add Client Workspace</button>
+              <input id="obNewClientName" type="text" class="dk-input" placeholder="Client Name (e.g. TechRight)" />
+              <div class="dk-row-2">
+                <input id="obNewClientTaxId" type="text" class="dk-input" placeholder="Tax / GST / VAT ID" />
+                <input id="obNewClientUrl" type="url" class="dk-input" placeholder="https://client-product.com" />
+              </div>
+              <div class="dk-row-2">
+                <select id="obNewClientDocBlock" class="dk-input" aria-label="Client Doc Type Block">
+                  <option value="software">Software Docs</option>
+                  <option value="hardware">Hardware Docs</option>
+                  <option value="catalog-policies">Product Catalogs &amp; Policies</option>
+                  <option value="custom">Other / Custom Docs</option>
+                </select>
+                <select id="obNewClientIndustry" class="dk-input" aria-label="Client Industry Type">
+                  <option value="saas-api">SaaS &amp; Software Service</option>
+                  <option value="fintech">FinTech &amp; Payments</option>
+                  <option value="healthtech">HealthTech &amp; Clinical</option>
+                  <option value="manufacturing-iot">Manufacturing &amp; IoT</option>
+                  <option value="ecommerce">E-Commerce / Catalog</option>
+                  <option value="regulated-sop">Regulated SOP</option>
+                  <option value="enterprise-it">Enterprise IT</option>
+                  <option value="all-purpose">All-Purpose</option>
+                </select>
+              </div>
+              <button type="button" id="btnObAddClient" class="dk-btn-accent-sm">+ Onboard Client Workspace</button>
             </div>
             <div id="obAddedClientsList" style="margin-top:8px;font-size:12px;color:#94a3b8;"></div>
           </div>
           <div style="padding:12px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.5);">
-            <h3 style="margin:0 0 8px;font-size:14px;">Add Team Role / Member (Anytime)</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;">
+              <h3 style="margin:0;font-size:14px;">Add Unlimited Team Roles / Seats</h3>
+              <span id="obSeatUsageBadge" class="dk-mini-pill">0 / 5 seats</span>
+            </div>
             <div style="display:flex;flex-direction:column;gap:8px;">
               <select id="obNewRoleName" class="dk-input">
                 <option value="Technical Writer">Technical Writer (Working / Author)</option>
@@ -1215,6 +1378,208 @@
         }));
         window.location.reload();
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      const TIER_PRICE = { starter: 39, pro: 99, scale: 249 };
+      const BLOCK_PRODUCT_TYPE = {
+        software: 'software',
+        hardware: 'hardware',
+        'catalog-policies': 'hybrid',
+        custom: 'hybrid',
+      };
+      const BLOCK_LABELS = {
+        software: 'Software Docs',
+        hardware: 'Hardware Docs',
+        'catalog-policies': 'Product Catalogs & Policies',
+        custom: 'Other / Custom Docs',
+      };
+
+      function getClients() {
+        try {
+          const list = JSON.parse(localStorage.getItem('dk_onboarded_clients') || '[]');
+          if (Array.isArray(list) && list.length) return list;
+        } catch {}
+        return [
+          {
+            slug: 'default',
+            name: 'Default Workspace',
+            taxId: '',
+            customUrl: 'https://techwrittech.com',
+            docBlock: 'software',
+            industry: 'saas-api',
+          },
+        ];
+      }
+
+      function saveClients(list) {
+        try { localStorage.setItem('dk_onboarded_clients', JSON.stringify(list)); } catch {}
+      }
+
+      function getPlanSeats() {
+        try {
+          const sess = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
+          const tier = String(localStorage.getItem('dk_plan_tier') || sess.plan || 'pro').toLowerCase();
+          const seats = Math.max(1, Number(localStorage.getItem('dk_seat_count') || sess.seats || 5));
+          return { tier: TIER_PRICE[tier] ? tier : 'pro', seats, role: sess.role || 'Technical Lead' };
+        } catch {
+          return { tier: 'pro', seats: 5, role: 'Technical Lead' };
+        }
+      }
+
+      function buildStudioUrl({ ws = 'default', docBlock = 'software', preset = 'saas-api', productUrl = '', taxId = '' }) {
+        const { tier, seats } = getPlanSeats();
+        const pt = BLOCK_PRODUCT_TYPE[docBlock] || 'software';
+        const q = new URLSearchParams({ ws, docBlock, productType: pt, preset, tier, seats: String(seats) });
+        if (productUrl) q.set('productUrl', productUrl);
+        if (taxId) q.set('taxId', taxId);
+        return `/studio?${q.toString()}`;
+      }
+
+      function renderBanner() {
+        const { tier, seats, role } = getPlanSeats();
+        const price = TIER_PRICE[tier] || 99;
+        const roleEl = document.getElementById('dkRoleBadgePill');
+        const planEl = document.getElementById('dkPlanSeatsPill');
+        if (roleEl) roleEl.textContent = `Role: ${role}`;
+        if (planEl) planEl.textContent = `Plan: ${tier.toUpperCase()} ($${price}/seat) • ${seats} Seats`;
+        const seatUsage = document.getElementById('obSeatUsageBadge');
+        if (seatUsage) {
+          let membersCount = 0;
+          try { membersCount = JSON.parse(localStorage.getItem('dk_added_roles') || '[]').length; } catch {}
+          seatUsage.textContent = `${membersCount} / ${seats} seats`;
+        }
+      }
+
+      function renderClients() {
+        const wrap = document.getElementById('dkClientCardsRow');
+        if (!wrap) return;
+        const clients = getClients();
+        wrap.innerHTML = clients.map((c) => {
+          const studioHref = buildStudioUrl({
+            ws: c.slug,
+            docBlock: c.docBlock || 'software',
+            preset: c.industry || 'saas-api',
+            productUrl: c.customUrl || '',
+            taxId: c.taxId || '',
+          });
+          const blockLabel = BLOCK_LABELS[c.docBlock] || 'Software Docs';
+          const isHw = c.docBlock === 'hardware';
+          return `
+            <article class="dk-client-card" data-client-slug="${c.slug}">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div>
+                  <strong style="font-size:15px;display:block;">${c.name}</strong>
+                  <span style="font-size:11.5px;color:#94a3b8;">${blockLabel} &bull; ${c.industry || 'saas-api'}</span>
+                </div>
+                <span class="dk-mini-pill">${String(c.docBlock || 'software').toUpperCase()}</span>
+              </div>
+              <div style="font-size:11.5px;color:#cbd5e1;display:flex;flex-direction:column;gap:2px;">
+                ${c.taxId ? `<span>Tax / GST: <code>${c.taxId}</code></span>` : ''}
+                ${c.customUrl ? `<span>Link: <code>${c.customUrl}</code></span>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;">
+                <a href="${studioHref}" class="dk-btn-primary-full" style="width:auto;padding:7px 12px;font-size:12px;text-decoration:none;">Open ${c.name} Studio &rarr;</a>
+                <a href="/w/${encodeURIComponent(c.slug)}/portal" class="dk-btn-ghost-sm" style="text-decoration:none;">Portal</a>
+                <a href="/guides/${encodeURIComponent(c.slug)}" class="dk-btn-ghost-sm" style="text-decoration:none;">${isHw ? 'Field SOP & QR' : '5K Guide'}</a>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      const tierSel = document.getElementById('obTierSelect');
+      const seatInp = document.getElementById('obSeatCount');
+      const syncTierPreview = () => {
+        const t = String(tierSel?.value || 'pro').toLowerCase();
+        const s = Math.max(1, Number(seatInp?.value || 5));
+        const p = TIER_PRICE[t] || 99;
+        localStorage.setItem('dk_plan_tier', t);
+        localStorage.setItem('dk_seat_count', String(s));
+        const prev = document.getElementById('obSeatPricePreview');
+        if (prev) prev.textContent = `${s} seats × $${p} = $${s * p}/mo`;
+        renderBanner();
+        renderClients();
+      };
+      tierSel?.addEventListener('change', syncTierPreview);
+      seatInp?.addEventListener('input', syncTierPreview);
+
+      document.getElementById('btnObAddClient')?.addEventListener('click', () => {
+        const name = String(document.getElementById('obNewClientName')?.value || '').trim();
+        if (!name) return;
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+        const taxId = String(document.getElementById('obNewClientTaxId')?.value || '').trim();
+        const customUrl = String(document.getElementById('obNewClientUrl')?.value || '').trim();
+        const docBlock = String(document.getElementById('obNewClientDocBlock')?.value || 'software');
+        const industry = String(document.getElementById('obNewClientIndustry')?.value || 'saas-api');
+        const list = getClients().filter((c) => c.slug !== slug);
+        list.unshift({ slug, name, taxId, customUrl, docBlock, industry });
+        saveClients(list);
+        renderClients();
+        // Auto-fill client name & Tax/GST into Billing form if present
+        const invClient = document.getElementById('invClientName');
+        if (invClient && !invClient.value) invClient.value = name;
+        const gstInp = document.getElementById('gstinInput');
+        if (gstInp && taxId && !gstInp.value) gstInp.value = taxId;
+      });
+
+      document.getElementById('btnObAddRole')?.addEventListener('click', () => {
+        const role = String(document.getElementById('obNewRoleName')?.value || 'Technical Writer');
+        const email = String(document.getElementById('obNewRoleEmail')?.value || '').trim();
+        let added = [];
+        try { added = JSON.parse(localStorage.getItem('dk_added_roles') || '[]'); } catch {}
+        added.push({ role, email, addedAt: new Date().toISOString() });
+        localStorage.setItem('dk_added_roles', JSON.stringify(added));
+        const { seats } = getPlanSeats();
+        if (added.length > seats) {
+          localStorage.setItem('dk_seat_count', String(added.length));
+          if (seatInp) seatInp.value = String(added.length);
+        }
+        renderBanner();
+      });
+
+      document.getElementById('dkBtnQuickAddClient')?.addEventListener('click', () => {
+        document.getElementById('onboardingModal')?.classList.remove('hidden');
+        document.getElementById('obStep1')?.classList.add('hidden');
+        document.getElementById('obStep2')?.classList.remove('hidden');
+      });
+
+      document.getElementById('dkBtnAddSeats')?.addEventListener('click', () => {
+        document.getElementById('onboardingModal')?.classList.remove('hidden');
+        document.getElementById('obStep1')?.classList.remove('hidden');
+        document.getElementById('obStep2')?.classList.add('hidden');
+        seatInp?.focus();
+      });
+
+      const activeClientSlug = () => getClients()[0]?.slug || 'default';
+      document.getElementById('dkBtnLaunchSw')?.addEventListener('click', () => {
+        const preset = document.getElementById('dkSwIndustry')?.value || 'saas-api';
+        window.location.href = buildStudioUrl({ ws: activeClientSlug(), docBlock: 'software', preset });
+      });
+      document.getElementById('dkBtnLaunchHw')?.addEventListener('click', () => {
+        const preset = document.getElementById('dkHwIndustry')?.value || 'manufacturing-iot';
+        window.location.href = buildStudioUrl({ ws: activeClientSlug(), docBlock: 'hardware', preset });
+      });
+      document.getElementById('dkBtnGenPolicies')?.addEventListener('click', () => {
+        const urlInput = document.getElementById('dkCatalogUrlInput');
+        const productUrl = String(urlInput?.value || '').trim();
+        if (productUrl && !/^https?:\/\/.+/i.test(productUrl)) {
+          urlInput?.setCustomValidity('Enter a valid http:// or https:// product URL.');
+          urlInput?.reportValidity();
+          return;
+        }
+        urlInput?.setCustomValidity('');
+        const preset = document.getElementById('dkCatIndustry')?.value || 'ecommerce';
+        window.location.href = buildStudioUrl({ ws: activeClientSlug(), docBlock: 'catalog-policies', preset, productUrl });
+      });
+      document.getElementById('dkBtnLaunchCustom')?.addEventListener('click', () => {
+        const preset = document.getElementById('dkCustomPresetSelect')?.value || 'all-purpose';
+        window.location.href = buildStudioUrl({ ws: activeClientSlug(), docBlock: 'custom', preset });
+      });
+
+      renderBanner();
+      renderClients();
     })();
   </script>
   <script src="/widget.js" data-role="reviewer"></script>

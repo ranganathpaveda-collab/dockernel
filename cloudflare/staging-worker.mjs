@@ -21,6 +21,7 @@ import {
   getAdminMailboxSettings,
   sendOutreachEmail,
   listOutreachMessages,
+  inspectProductUrlForPolicies,
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
@@ -1869,6 +1870,19 @@ export default {
       return jsonRes({ ok: true, guide });
     }
 
+    if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await inspectProductUrlForPolicies({
+        productUrl: body.productUrl || body.url || '',
+        region: body.region || 'all',
+        clientName: body.clientName || '',
+      });
+      return jsonRes(out.payload, out.status);
+    }
+
     if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2076,6 +2090,19 @@ export default {
       });
       await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
       return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await inspectProductUrlForPolicies({
+        productUrl: body.productUrl || body.url || '',
+        region: body.region || 'all',
+        clientName: body.clientName || '',
+      });
+      return jsonRes(out.payload, out.status);
     }
 
     if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && request.method === 'POST') {

@@ -77,6 +77,7 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     (pathname === '/api/workspace/product-guide/sync' && m === 'POST') ||
     (pathname === '/api/studio/render-4k-visual' && m === 'POST') ||
     (pathname === '/api/studio/generate-visual' && m === 'POST') ||
+    (pathname === '/api/studio/inspect-url' && m === 'POST') ||
     pathname === '/api/workspace/generate' ||
     pathname === '/api/workspace/restore' ||
     pathname === '/api/workspace/style' ||
