@@ -419,6 +419,11 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     assert.match(insertedMdx, /<!-- DOCKERNEL_ASSET:studio-/);
     assert.match(insertedMdx, /!\[Custom 4K Architecture Blueprint\]\(assets\/4k\//);
     await page.goto(`${baseUrl}${guideHref}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#gvSlideNextBtn');
+    await page.click('#gvSlideNextBtn');
+    assert.match((await page.locator('#gvSlideCounter').textContent()) || '', /^Slide 2 \/ 5/);
+    await page.click('#gvSlidePlayBtn');
+    assert.match((await page.locator('#gvSlidePlayBtn').textContent()) || '', /Play Slideshow/);
     await page.waitForSelector('#gvFeaturesGrid .gv-card');
     assert.ok((await page.locator('#gvFeaturesGrid .gv-card').count()) >= 5);
     await page.click('.gv-step-cb');
