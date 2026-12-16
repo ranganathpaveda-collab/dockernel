@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
+import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -48,4 +49,40 @@ test('Editorial Scoring Rubric: passing, wordy, and missing-sections fixtures', 
     fs.rmSync(jsonOut, { force: true });
     fs.rmSync(mdOut, { force: true });
   }
+});
+
+test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules align', () => {
+  assert.equal(GUIDE_CATALOG.length, 13, 'GUIDE_CATALOG must define all 13 guides');
+
+  const appJs = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  for (const entry of GUIDE_CATALOG) {
+    assert.ok(
+      appJs.includes(`id: '${entry.id}'`),
+      `public/app.js DK_DEFAULT_CATALOG must include guide id "${entry.id}"`
+    );
+    for (const req of entry.requiredSections) {
+      assert.ok(
+        appJs.includes(`'${req}'`),
+        `public/app.js DK_DEFAULT_CATALOG must include required section "${req}" for ${entry.id}`
+      );
+    }
+
+    // Complete MDX passes with 0 missing sections
+    const headings = entry.requiredSections
+      .map((s) => `## ${s}\n\nDocKernel checks ${s.toLowerCase()} rules for this workspace. Run the CLI command to verify your setup.`)
+      .join('\n\n');
+    const completeMdx = `---\ntitle: "${entry.title}"\nguideId: "${entry.id}"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n# ${entry.title}\n\n${headings}\n`;
+    const passRes = scoreMarkdownDoc(entry.fileName, completeMdx);
+    assert.deepEqual(passRes.missingSections, [], `Expected 0 missing sections for ${entry.fileName}`);
+    assert.ok(passRes.totalScore >= 90, `Expected >= 90 for ${entry.fileName}, got ${passRes.totalScore}`);
+
+    // Minimal MDX flags every required section
+    const emptyMdx = `---\ntitle: "${entry.title}"\nguideId: "${entry.id}"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n# Empty Draft\n\nShort summary.\n`;
+    const missRes = scoreMarkdownDoc(entry.fileName, emptyMdx);
+    assert.deepEqual(missRes.missingSections, entry.requiredSections, `Expected all required sections flagged for ${entry.fileName}`);
+  }
+
+  const hwSop = GUIDE_CATALOG.find((g) => g.id === 'hardware-safety');
+  assert.ok(hwSop?.presets.includes('manufacturing-iot'));
+  assert.ok(hwSop?.presets.includes('regulated-sop'));
 });
