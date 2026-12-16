@@ -453,6 +453,59 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, rec);
       }
 
+      if (pathname === '/api/workspace/portal-bundle' && req.method === 'GET') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const requestedVer = (reqUrl.searchParams.get('version') || '').trim();
+        if (requestedVer && /[\\/]|\.\./.test(requestedVer)) {
+          return sendJson(res, 400, { ok: false, code: 'INVALID_VERSION', error: 'Invalid release version tag.' });
+        }
+        const defaultReleases = [
+          { version: 'v2.4.0', status: 'published', releasedAt: new Date(Date.now() - 86400000).toISOString(), notes: 'Latest verified release' },
+          { version: 'v2.3.1', status: 'published', releasedAt: new Date(Date.now() - 604800000).toISOString(), notes: 'Security & Compliance Pack' },
+          { version: 'v2.2.0', status: 'archived', releasedAt: new Date(Date.now() - 1209600000).toISOString(), notes: 'Archived initial release' },
+        ];
+        const docsContent = {};
+        const docsDir = path.join(defaultRootDir, 'docs');
+        const targetDir = requestedVer ? path.join(docsDir, 'releases', requestedVer) : docsDir;
+        try {
+          const entries = await fs.readdir(targetDir, { withFileTypes: true });
+          for (const e of entries) {
+            if (e.isFile() && /\.(md|mdx)$/i.test(e.name)) {
+              docsContent[`docs/${e.name}`] = await fs.readFile(path.join(targetDir, e.name), 'utf8');
+            }
+          }
+        } catch {}
+        if (Object.keys(docsContent).length === 0) {
+          try {
+            const entries = await fs.readdir(docsDir, { withFileTypes: true });
+            for (const e of entries) {
+              if (e.isFile() && /\.(md|mdx)$/i.test(e.name)) {
+                docsContent[`docs/${e.name}`] = await fs.readFile(path.join(docsDir, e.name), 'utf8');
+              }
+            }
+          } catch {}
+        }
+        const relMeta = requestedVer ? defaultReleases.find((r) => r.version === requestedVer) : null;
+        if (requestedVer && !relMeta && Object.keys(docsContent).length === 0) {
+          return sendJson(res, 404, { ok: false, code: 'VERSION_NOT_FOUND', error: `Release ${requestedVer} not found.` });
+        }
+        const activeVersion = requestedVer || defaultReleases[0].version;
+        const workingDocs = Object.keys(docsContent).map((relPath) => ({
+          relPath,
+          title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          status: relMeta?.status || 'published',
+          version: activeVersion,
+        }));
+        return sendJson(res, 200, {
+          ok: true,
+          wsSlug,
+          currentVersion: activeVersion,
+          releases: defaultReleases,
+          workingDocs,
+          docsContent,
+        });
+      }
+
       if (pathname === '/api/workspace/client-profile') {
         const wsSlug = reqUrl.searchParams.get('ws') || 'default';
         const profilesPath = path.join(defaultRootDir, '.docos', 'client-profiles.json');

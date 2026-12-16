@@ -173,6 +173,10 @@
             <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="improvement">Request Improvement</button>
           </div>
         </div>
+        <div id="portalArchivedBanner" class="hidden" role="status" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);font-size:12px;color:#fde68a;">
+          <span id="portalArchivedText">You are viewing an older or archived release snapshot.</span>
+          <button type="button" id="btnSwitchLatestVersion" class="dk-btn-ghost-sm">Switch to latest</button>
+        </div>
         <div id="portalDocTabs" class="dk-role-chips" style="margin-bottom:10px;"></div>
 
         <!-- Role-Wise Intelligent Action Bar (Studio + Client Governance, works in Full-Screen too) -->
@@ -445,10 +449,33 @@
         }
       });
 
+      let latestVer = 'v2.4.0';
+      let releasesList = [];
+
+      function syncArchivedBanner(ver) {
+        const banner = $('portalArchivedBanner');
+        if (!banner) return;
+        const match = releasesList.find((r) => r.version === ver);
+        const isOlderOrArchived = Boolean(ver && latestVer && (ver !== latestVer || match?.status === 'archived'));
+        banner.classList.toggle('hidden', !isOlderOrArchived);
+        if (isOlderOrArchived && $('portalArchivedText')) {
+          $('portalArchivedText').textContent = `Viewing ${match?.status === 'archived' ? 'archived' : 'older'} release ${ver} (latest is ${latestVer}).`;
+        }
+      }
+
+      $('btnSwitchLatestVersion')?.addEventListener('click', () => {
+        const sel = $('portalVersionSelect');
+        if (sel && latestVer) {
+          sel.value = latestVer;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+
       $('portalVersionSelect')?.addEventListener('change', async (e) => {
         currentVer = e.target.value;
         $('portalVersionBadge').textContent = 'RELEASE ' + currentVer;
         $('portalKpiVersion').textContent = currentVer;
+        syncArchivedBanner(currentVer);
         try {
           const bundle = await api('/api/workspace/portal-bundle?ws=' + encodeURIComponent(currentWsSlug) + '&version=' + encodeURIComponent(currentVer));
           if (bundle?.docsContent) {
@@ -485,11 +512,15 @@
         $('portalKpiVersion').textContent = currentVer;
 
         const releases = bundle.releases || dash.releases || [];
+        releasesList = releases;
+        latestVer = releases[0]?.version || currentVer;
         if (releases.length && $('portalVersionSelect')) {
           $('portalVersionSelect').innerHTML = releases.map((r, i) =>
             `<option value="${esc(r.version)}">${esc(r.version)}${i === 0 ? ' (Latest)' : ''} — ${esc(r.status)}</option>`
           ).join('');
+          $('portalVersionSelect').value = currentVer;
         }
+        syncArchivedBanner(currentVer);
 
         if (bundle.accepted?.version) {
           $('portalKpiAccept').textContent = `Accepted (${bundle.accepted.version})`;

@@ -1162,6 +1162,9 @@ export default {
     if (pathname === '/api/workspace/portal-bundle' && request.method === 'GET') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       const requestedVer = (url.searchParams.get('version') || '').trim();
+      if (requestedVer && /[\\/]|\.\./.test(requestedVer)) {
+        return jsonRes({ ok: false, code: 'INVALID_VERSION', error: 'Invalid release version tag.' }, 400);
+      }
       const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
       const kvPortalCfg = await kvGetJson(env, `ws:${wsSlug}:portal_config`, null);
       const kvVideos = await kvGetJson(env, `ws:${wsSlug}:videos`, []);
@@ -1169,6 +1172,15 @@ export default {
       const kvRequests = await kvGetJson(env, `ws:${wsSlug}:portal_requests`, []);
       const kvReleases = (await kvGetJson(env, `ws:${wsSlug}:releases`, null)) || DEFAULT_PORTAL_RELEASES;
       const versionSnap = requestedVer ? await kvGetJson(env, `ws:${wsSlug}:release:${requestedVer}`, null) : null;
+      const releaseMeta = requestedVer ? kvReleases.find((r) => r.version === requestedVer) : null;
+      if (requestedVer) {
+        if (versionSnap?.status === 'revoked' || releaseMeta?.status === 'revoked') {
+          return jsonRes({ ok: false, code: 'RELEASE_REVOKED', error: `Release ${requestedVer} has been revoked.` }, 403);
+        }
+        if (!versionSnap && !releaseMeta) {
+          return jsonRes({ ok: false, code: 'VERSION_NOT_FOUND', error: `Release ${requestedVer} not found.` }, 404);
+        }
+      }
       const activeVersion = requestedVer || kvReleases[0]?.version || 'v2.4.0';
       const activeDocs = (versionSnap && versionSnap.docs) ? versionSnap.docs : (state.docs || DEMO_FILES);
       const docEntries = Object.keys(activeDocs).map((relPath) => ({

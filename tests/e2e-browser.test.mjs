@@ -344,9 +344,20 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.click('#btnSaveGst');
     await page.waitForFunction(() => document.body.innerText.includes('GSTIN & tax claim profile saved!'));
 
-    // 12. White-Label Client Portal (/portal)
+    // 12. White-Label Client Portal (/portal) + Portal Version Switcher
     await page.goto(`${baseUrl}/portal`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#portalOrgTitle');
+    await page.waitForFunction(() => (document.getElementById('portalVersionSelect')?.options.length || 0) >= 2);
+    await page.selectOption('#portalVersionSelect', 'v2.2.0');
+    await page.waitForSelector('#portalArchivedBanner:not(.hidden)');
+    assert.match((await page.locator('#portalArchivedText').textContent()) || '', /archived release v2\.2\.0/i);
+    await page.click('#btnSwitchLatestVersion');
+    await page.waitForFunction(() =>
+      document.getElementById('portalArchivedBanner')?.classList.contains('hidden') &&
+      document.getElementById('portalVersionSelect')?.value === 'v2.4.0'
+    );
+    const badVerRes = await fetch(`${baseUrl}/api/workspace/portal-bundle?ws=default&version=../bad`);
+    assert.equal(badVerRes.status, 400);
     await page.click('#btnAcceptPortal');
     await page.waitForFunction(() => document.body.innerText.includes('accepted!'));
 
