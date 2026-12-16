@@ -169,6 +169,11 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.waitForFunction(() =>
       /Score:\s*(9\d|100)\/100/.test(document.getElementById('dk-score-label')?.textContent || '')
     );
+    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), true, 'Undo scaffold button should appear after insertion');
+    await page.click('#dk-undo-scaffold-btn');
+    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), false, 'Undo scaffold button should hide after undo');
+    assert.doesNotMatch(await page.locator('#editorArea').inputValue(), /## Stakeholder RACI Matrix/);
+    await page.fill('#editorArea', originalOverview);
 
     await page.click('#releaseBtn');
     await page.waitForFunction(() =>

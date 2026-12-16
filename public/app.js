@@ -1737,6 +1737,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  document.getElementById('dk-undo-scaffold-btn')?.addEventListener('click', () => {
+    undoLastInsertedScaffold();
+  });
+
+  (els.editorArea || document.getElementById('editorArea'))?.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && DK_LAST_SCAFFOLD_SNAPSHOT.active) {
+      e.preventDefault();
+      undoLastInsertedScaffold();
+    }
+  });
+
   const closeExport = () => document.getElementById('exportReadinessModal')?.classList.add('hidden');
   document.getElementById('closeExportModalBtn')?.addEventListener('click', closeExport);
   document.getElementById('cancelExportBtn')?.addEventListener('click', closeExport);
@@ -2002,6 +2013,73 @@ function buildMissingSectionStarterBlock(sectionName = '', guideSlugOrName = '',
   return `${baseBlock.trimEnd()}\n`;
 }
 
+const DK_LAST_SCAFFOLD_SNAPSHOT = {
+  active: false,
+  fileName: '',
+  previousValue: '',
+  insertedStart: 0,
+  insertedEnd: 0,
+  selectionStart: 0,
+  selectionEnd: 0,
+  scrollTop: 0,
+  sectionName: '',
+};
+
+function syncUndoScaffoldButton(labelText = '') {
+  const btn = document.getElementById('dk-undo-scaffold-btn');
+  if (!btn) return;
+
+  if (!DK_LAST_SCAFFOLD_SNAPSHOT.active) {
+    btn.setAttribute('hidden', '');
+    btn.textContent = 'Undo last scaffold';
+    return;
+  }
+
+  const sectionLabel = labelText || DK_LAST_SCAFFOLD_SNAPSHOT.sectionName;
+  btn.textContent = sectionLabel ? `Undo "${sectionLabel}" scaffold` : 'Undo last scaffold';
+  btn.removeAttribute('hidden');
+}
+
+function clearLastScaffoldSnapshot() {
+  DK_LAST_SCAFFOLD_SNAPSHOT.active = false;
+  DK_LAST_SCAFFOLD_SNAPSHOT.previousValue = '';
+  syncUndoScaffoldButton();
+}
+
+function undoLastInsertedScaffold() {
+  const editor = els.editorArea || document.getElementById('editorArea');
+  if (!editor || !DK_LAST_SCAFFOLD_SNAPSHOT.active) return false;
+
+  const snap = { ...DK_LAST_SCAFFOLD_SNAPSHOT };
+  clearLastScaffoldSnapshot();
+
+  const currentVal = editor.value || '';
+  const insertedSlice = currentVal.slice(snap.insertedStart, snap.insertedEnd);
+
+  if (currentVal.length === snap.previousValue.length + (snap.insertedEnd - snap.insertedStart) && insertedSlice.length > 0) {
+    editor.value = currentVal.slice(0, snap.insertedStart) + currentVal.slice(snap.insertedEnd);
+  } else {
+    editor.value = snap.previousValue;
+  }
+
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  editor.dispatchEvent(new Event('change', { bubbles: true }));
+
+  const restorePos = Math.min(editor.value.length, snap.selectionStart);
+  editor.focus({ preventScroll: true });
+  if (typeof editor.setSelectionRange === 'function') {
+    editor.setSelectionRange(restorePos, restorePos);
+  }
+  editor.scrollTop = snap.scrollTop;
+
+  if (typeof updateLiveEditorialScorecard === 'function') {
+    const activeFile = els.activeFileLabel?.textContent?.trim() || snap.fileName;
+    updateLiveEditorialScorecard(activeFile, editor.value);
+  }
+
+  return true;
+}
+
 function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
   const editor = els.editorArea || document.getElementById('editorArea');
   if (!editor) return;
@@ -2032,9 +2110,15 @@ function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
 
   let insertedLength = 0;
   if (insertStarter && normalizedTarget && !matchedHeading) {
+    const preInsertValue = text;
+    const preSelectionStart = typeof editor.selectionStart === 'number' ? editor.selectionStart : targetIndex;
+    const preSelectionEnd = typeof editor.selectionEnd === 'number' ? editor.selectionEnd : targetIndex;
+    const preScrollTop = editor.scrollTop || 0;
+    const activeFile = els.activeFileLabel?.textContent?.trim() || '';
+
     const activeGuideSlug =
       options.guideSlug ||
-      els.activeFileLabel?.textContent?.trim() ||
+      activeFile ||
       '01-overview';
     const activePreset =
       options.preset ||
@@ -2056,6 +2140,18 @@ function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
     text = `${before}${payload}${after}`;
     editor.value = text;
     insertedLength = payload.length;
+
+    DK_LAST_SCAFFOLD_SNAPSHOT.active = true;
+    DK_LAST_SCAFFOLD_SNAPSHOT.fileName = activeFile;
+    DK_LAST_SCAFFOLD_SNAPSHOT.previousValue = preInsertValue;
+    DK_LAST_SCAFFOLD_SNAPSHOT.insertedStart = targetIndex;
+    DK_LAST_SCAFFOLD_SNAPSHOT.insertedEnd = targetIndex + payload.length;
+    DK_LAST_SCAFFOLD_SNAPSHOT.selectionStart = preSelectionStart;
+    DK_LAST_SCAFFOLD_SNAPSHOT.selectionEnd = preSelectionEnd;
+    DK_LAST_SCAFFOLD_SNAPSHOT.scrollTop = preScrollTop;
+    DK_LAST_SCAFFOLD_SNAPSHOT.sectionName = String(missingSectionName || '').trim();
+
+    syncUndoScaffoldButton(DK_LAST_SCAFFOLD_SNAPSHOT.sectionName);
 
     editor.dispatchEvent(new Event('input', { bubbles: true }));
     editor.dispatchEvent(new Event('change', { bubbles: true }));
