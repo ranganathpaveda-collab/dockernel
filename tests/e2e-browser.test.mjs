@@ -525,6 +525,23 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const portalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     assert.equal(portalOverflow, true);
 
+    // 18. Role-Specific Work Studio (/studio) across Technical Writer, Reviewer, and Client
+    await page.goto(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dkRoleStudioBar');
+    await page.selectOption('#dkStudioRoleSelect', 'Technical Writer');
+    await page.waitForFunction(() => {
+      const b = document.getElementById('dkActiveRoleBadge');
+      return b && b.textContent && b.textContent.includes('Technical Writer');
+    });
+    await page.click('#dkRoleCapsBtn');
+    await page.waitForSelector('#dkRoleCapsDrawer:not(.hidden)');
+    await page.selectOption('#dkStudioRoleSelect', 'Client');
+    await page.waitForFunction(() => {
+      const b = document.getElementById('dkActiveRoleBadge');
+      const scanBtn = document.getElementById('scanBtn');
+      return b && b.textContent && b.textContent.includes('Client') && scanBtn && scanBtn.disabled === true;
+    });
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

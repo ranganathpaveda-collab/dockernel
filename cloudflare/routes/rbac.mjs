@@ -219,3 +219,73 @@ export function evaluateWorkspaceRbac({ pathname, method, request, body = {}, st
 
   return { allowed: true, enforced: true, role, source, requiredRoles };
 }
+
+export const ALL_CAPABILITIES = [
+  'workspace.read',
+  'workspace.write',
+  'roles.manage',
+  'billing.manage',
+  'secrets.manage',
+  'guide.edit',
+  'guide.sync',
+  'verification.run',
+  'visual.render',
+  'release.signoff',
+  'release.publish',
+  'enquiry.read',
+  'enquiry.reply',
+  'client.notes.write',
+];
+
+export const ROLE_CAPABILITIES = {
+  Admin: new Set(ALL_CAPABILITIES),
+  'Technical Lead': new Set([
+    'workspace.read', 'workspace.write', 'guide.edit', 'guide.sync',
+    'verification.run', 'visual.render', 'release.signoff', 'release.publish',
+    'enquiry.read', 'enquiry.reply', 'client.notes.write',
+  ]),
+  'Technical Writer': new Set([
+    'workspace.read', 'workspace.write', 'guide.edit', 'guide.sync',
+    'verification.run', 'visual.render', 'client.notes.write',
+  ]),
+  Reviewer: new Set([
+    'workspace.read', 'verification.run', 'release.signoff',
+    'enquiry.read', 'enquiry.reply', 'client.notes.write',
+  ]),
+  Client: new Set([
+    'workspace.read', 'client.notes.write',
+  ]),
+};
+
+export const STUDIO_LAYOUT_PRESETS = {
+  Admin: { id: 'governance', title: 'Workspace & Governance Studio' },
+  'Technical Lead': { id: 'architecture', title: 'Architecture, Verification & Release Studio' },
+  'Technical Writer': { id: 'authoring', title: 'Authoring, Multilingual & 4K Visual Studio' },
+  Reviewer: { id: 'qa', title: 'QA, Compliance & Sign-Off Studio' },
+  Client: { id: 'client-review', title: 'Client-Scoped Review & Studio View' },
+};
+
+export function getRoleCapabilities(rawRole = 'Technical Lead') {
+  const role = normalizeRole(rawRole) || 'Client';
+  const caps = Array.from(ROLE_CAPABILITIES[role] || ROLE_CAPABILITIES.Client);
+  return {
+    role,
+    studioPreset: STUDIO_LAYOUT_PRESETS[role] || STUDIO_LAYOUT_PRESETS.Client,
+    capabilities: caps,
+  };
+}
+
+export function requireRoleCapability(rawRole, capability) {
+  const role = normalizeRole(rawRole) || 'Client';
+  const allowed = ROLE_CAPABILITIES[role]?.has(capability) === true;
+  if (!allowed) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'RBAC_FORBIDDEN',
+      capability,
+      role,
+    };
+  }
+  return { ok: true, role, capability };
+}

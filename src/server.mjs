@@ -44,6 +44,7 @@ import {
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
 import { buildBlockPackMdx } from './shared/block-doc-packs.mjs';
+import { normalizeStrictWsSlug, getRoleCapabilities } from '../cloudflare/routes/rbac.mjs';
 import { write4kDiagramToDisk } from './engine/visual-disk.mjs';
 import {
   getDashboardState,
@@ -680,6 +681,13 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
           workingDocs,
           docsContent,
         });
+      }
+
+      if (pathname === '/api/workspace/role-capabilities' && req.method === 'GET') {
+        const wsCheck = normalizeStrictWsSlug(reqUrl.searchParams.get('ws') || 'default');
+        if (!wsCheck.ok) return sendJson(res, 400, { ok: false, code: wsCheck.code, error: wsCheck.error });
+        const rawRole = reqUrl.searchParams.get('role') || req.headers['x-dockernel-role'] || 'Technical Lead';
+        return sendJson(res, 200, { ok: true, wsSlug: wsCheck.wsSlug, ...getRoleCapabilities(rawRole) });
       }
 
       if (pathname === '/api/workspace/client-notes') {

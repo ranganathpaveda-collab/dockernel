@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { validateHttpsBaseUrl, verifyPublicDnsResolution } from '../cloudflare/routes/tickets.mjs';
-import { evaluateWorkspaceRbac, normalizeStrictWsSlug } from '../cloudflare/routes/rbac.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities, requireRoleCapability } from '../cloudflare/routes/rbac.mjs';
 import { sanitizeClientProfileForResponse } from '../cloudflare/routes/client-profile.mjs';
 import {
   inspectProductUrlForPolicies,
@@ -205,4 +205,29 @@ test('Client notes API sanitizes HTML, redacts tokens, and allows Client RBAC', 
     state: { plan: 'scale', rbac: { roles: { 'client@corp.com': 'Client' } } },
   });
   assert.equal(rbacClient.allowed, true);
+});
+
+test('Role capability matrix & /api/workspace/role-capabilities enforce permissions and strict wsSlug', async () => {
+  const adminCaps = getRoleCapabilities('Admin');
+  assert.equal(adminCaps.role, 'Admin');
+  assert.ok(adminCaps.capabilities.includes('roles.manage'));
+  assert.ok(adminCaps.capabilities.includes('billing.manage'));
+
+  const clientCaps = getRoleCapabilities('Client');
+  assert.equal(clientCaps.role, 'Client');
+  assert.equal(clientCaps.capabilities.includes('roles.manage'), false);
+  assert.equal(clientCaps.capabilities.includes('client.notes.write'), true);
+
+  assert.equal(requireRoleCapability('Client', 'billing.manage').status, 403);
+  assert.equal(requireRoleCapability('Reviewer', 'secrets.manage').status, 403);
+  assert.equal(requireRoleCapability('Technical Writer', 'guide.edit').ok, true);
+
+  const badRes = await worker.fetch(new Request('https://techwrittech.com/api/workspace/role-capabilities?ws=../bad'), {});
+  assert.equal(badRes.status, 400);
+
+  const okRes = await worker.fetch(new Request('https://techwrittech.com/api/workspace/role-capabilities?ws=techright&role=Reviewer'), {});
+  assert.equal(okRes.status, 200);
+  const body = await okRes.json();
+  assert.equal(body.role, 'Reviewer');
+  assert.equal(body.studioPreset.id, 'qa');
 });

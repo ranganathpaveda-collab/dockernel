@@ -168,6 +168,22 @@
       <button type="button" id="btnNextPipelineStep" class="btn btn-emerald btn-sm">Next Step &rarr;</button>
     </div>
 
+    <div id="dkRoleStudioBar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(99,102,241,0.22);background:rgba(12,19,40,0.92);font-size:12px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="dkActiveRoleBadge" class="pill" style="background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.45);color:#bae6fd;font-weight:700;">Role: Technical Lead &bull; Architecture, Verification &amp; Release Studio</span>
+        <select id="dkStudioRoleSelect" aria-label="Studio Role View" style="padding:3px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
+          <option value="Admin">Role: Admin (Governance)</option>
+          <option value="Technical Lead" selected>Role: Technical Lead</option>
+          <option value="Technical Writer">Role: Technical Writer</option>
+          <option value="Reviewer">Role: Reviewer (QA)</option>
+          <option value="Client">Role: Client (Scoped)</option>
+        </select>
+        <button type="button" id="dkRoleCapsBtn" class="btn btn-sm" style="font-size:11px;">Capabilities</button>
+      </div>
+      <div id="dkRolePriorityActions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#94a3b8;"></div>
+    </div>
+    <div id="dkRoleCapsDrawer" class="hidden" style="padding:8px 14px;background:rgba(5,8,20,0.96);border-top:1px solid rgba(148,163,184,0.16);font-size:11.5px;color:#cbd5e1;"></div>
+
     <div id="dkStudioContextBar" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(165,243,252,0.18);background:rgba(8,14,32,0.86);font-size:12px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span id="dkStudioBlockBadge" class="pill" style="background:rgba(99,102,241,0.2);border-color:rgba(129,140,248,0.45);color:#c7d2fe;">Doc Block: Software Docs</span>
@@ -1253,6 +1269,86 @@
         editor.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
+
+    // Role-Specific Work Studio Controller
+    const roleSel = document.getElementById('dkStudioRoleSelect');
+    const roleBadge = document.getElementById('dkActiveRoleBadge');
+    const capsDrawer = document.getElementById('dkRoleCapsDrawer');
+    const prioWrap = document.getElementById('dkRolePriorityActions');
+
+    const ROLE_PROFILES = {
+      Admin: {
+        title: 'Workspace & Governance Studio',
+        actions: '<a href="/dashboard" class="btn btn-sm" style="text-decoration:none;">Dashboard &amp; Seats</a> <a href="/admin" class="btn btn-sm" style="text-decoration:none;">Admin Inbox</a>',
+        locks: [],
+      },
+      'Technical Lead': {
+        title: 'Architecture, Verification & Release Studio',
+        actions: '<span>Priority: Repo Sync &bull; [VERIFIED LIVE] Probes &bull; Release</span>',
+        locks: [],
+      },
+      'Technical Writer': {
+        title: 'Authoring, Multilingual & 4K Visual Studio',
+        actions: '<span>Priority: 10-Step Authoring &bull; 3-Mode Packs &bull; AI Copilot</span>',
+        locks: ['releaseBtn', 'settingsBtn'],
+      },
+      Reviewer: {
+        title: 'QA, Compliance & Sign-Off Studio',
+        actions: '<span>Priority: 100/100 Scorecard &bull; Diff Review &bull; Sign-Off</span>',
+        locks: ['scanBtn', 'generateBtn', 'releaseBtn', 'settingsBtn', 'dkBtnGenBlockPack'],
+      },
+      Client: {
+        title: 'Client-Scoped Review & Studio View',
+        actions: '<a href="/portal" class="btn btn-sm btn-emerald" style="text-decoration:none;">Open Client Portal &rarr;</a>',
+        locks: ['scanBtn', 'generateBtn', 'releaseBtn', 'settingsBtn', 'dkBtnGenBlockPack', 'dkBtnInspectProductUrl'],
+      },
+    };
+
+    async function applyStudioRole(rawRole) {
+      const ws = q.get('ws') || 'default';
+      let role = ROLE_PROFILES[rawRole] ? rawRole : 'Technical Lead';
+      let caps = [];
+      let title = ROLE_PROFILES[role].title;
+      try {
+        const d = await fetch(`/api/workspace/role-capabilities?ws=${encodeURIComponent(ws)}&role=${encodeURIComponent(role)}`).then((r) => r.json());
+        if (d?.ok) {
+          role = d.role || role;
+          caps = d.capabilities || [];
+          title = d.studioPreset?.title || title;
+        }
+      } catch {}
+
+      const prof = ROLE_PROFILES[role] || ROLE_PROFILES['Technical Lead'];
+      if (roleSel) roleSel.value = role;
+      if (roleBadge) roleBadge.textContent = `Role: ${role} • ${title}`;
+      const topRoleLbl = document.getElementById('studioRoleLabel');
+      if (topRoleLbl) topRoleLbl.textContent = `Role: ${role}`;
+      if (prioWrap) prioWrap.innerHTML = prof.actions;
+
+      const allLockable = ['scanBtn', 'generateBtn', 'releaseBtn', 'settingsBtn', 'dkBtnGenBlockPack', 'dkBtnInspectProductUrl'];
+      allLockable.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const locked = prof.locks.includes(id);
+        el.disabled = locked;
+        el.classList.toggle('hidden', locked && role === 'Client');
+      });
+
+      if (capsDrawer) {
+        const capList = caps.length ? caps : ['workspace.read'];
+        capsDrawer.innerHTML = `<strong>Active Capabilities (${role}):</strong> ${capList.map((c) => `<code>${c}</code>`).join(' &bull; ')}`;
+      }
+    }
+
+    document.getElementById('dkRoleCapsBtn')?.addEventListener('click', () => {
+      capsDrawer?.classList.toggle('hidden');
+    });
+    roleSel?.addEventListener('change', () => applyStudioRole(roleSel.value));
+
+    const initialRole = q.get('role') || (() => {
+      try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}').role; } catch { return ''; }
+    })() || 'Technical Lead';
+    applyStudioRole(initialRole);
   </script>
   <script src="/widget.js" data-role="developer"></script>
 </body>

@@ -5,7 +5,7 @@
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
 import { dispatchIntegrationTicket } from './routes/tickets.mjs';
-import { evaluateWorkspaceRbac, normalizeStrictWsSlug } from './routes/rbac.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities } from './routes/rbac.mjs';
 import {
   getDefaultClientProfile,
   sanitizeClientProfileForResponse,
@@ -1827,6 +1827,13 @@ export default {
       return jsonRes(rec);
     }
 
+    if (pathname === '/api/workspace/role-capabilities' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const rawRole = url.searchParams.get('role') || request.headers.get('x-dockernel-role') || 'Technical Lead';
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...getRoleCapabilities(rawRole) }, 200, true);
+    }
+
     if (pathname === '/api/workspace/client-notes') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       if (request.method === 'GET') {
@@ -2082,6 +2089,13 @@ export default {
       list.unshift(rec);
       await kvPutJson(env, `ws:${wsSlug}:invites`, list.slice(0, 50));
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/role-capabilities' && request.method === 'GET') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const rawRole = url.searchParams.get('role') || request.headers.get('x-dockernel-role') || 'Technical Lead';
+      return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...getRoleCapabilities(rawRole) }, 200, true);
     }
 
     if (pathname === '/api/workspace/client-notes') {
