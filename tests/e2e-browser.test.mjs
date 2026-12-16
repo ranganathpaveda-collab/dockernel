@@ -89,6 +89,21 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const svgCount = await page.locator('#previewPane svg').count();
     assert.ok(svgCount >= 1, 'Offline Mermaid SVG diagram should render in preview');
 
+    // Verify 5D Crystal Live Editorial Scorecard Badge & Breakdown Drawer
+    await page.waitForFunction(() =>
+      /Score:\s*\d+\/100/.test(document.getElementById('dk-score-label')?.textContent || '')
+    );
+    const scoreText = await page.locator('#dk-score-label').textContent();
+    assert.match(scoreText || '', /Score:\s*(9\d|100)\/100/);
+    assert.equal(await page.locator('#dk-score-panel').isVisible(), false);
+    await page.click('#dk-score-badge');
+    assert.equal(await page.locator('#dk-score-panel').isVisible(), true);
+    assert.equal(await page.locator('#dk-score-badge').getAttribute('aria-expanded'), 'true');
+    const checklistCount = await page.locator('#dk-section-checklist li').count();
+    assert.ok(checklistCount >= 3, 'Section checklist should render required headings');
+    await page.click('#dk-score-badge');
+    assert.equal(await page.locator('#dk-score-panel').isVisible(), false);
+
     // 3. Search Bar
     await page.fill('#searchInput', 'billing');
     await page.waitForSelector('#searchResults:not(.hidden) li');
