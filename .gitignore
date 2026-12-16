@@ -5,4 +5,5 @@ cloudflare/tmp/
 .env
 .env.*
 docs-score-report.json
+docs-score-summary.md
 vale-report.json

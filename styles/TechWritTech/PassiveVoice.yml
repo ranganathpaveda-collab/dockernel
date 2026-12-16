@@ -4,3 +4,4 @@ level: warning
 ignorecase: true
 tokens:
   - '\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b'
+  - '\bcan be found\b'

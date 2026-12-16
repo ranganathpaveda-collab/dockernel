@@ -251,7 +251,15 @@ ${topModules || '_No source modules discovered yet._'}
 - **API Latency SLO:** P95 < 250ms for read endpoints; P95 < 600ms for checkout/mutation endpoints.
 - **Runtime & Storage:** ${langList} runtime with TLS 1.3 transport and encrypted persistent storage.
 
-## 6. Industry Domain Architecture (${preset.label})
+## 6. Stakeholder RACI Matrix
+
+| Activity | Technical Writer | Engineering Lead | Compliance Reviewer | Client / Ops |
+| :--- | :---: | :---: | :---: | :---: |
+| **API & Architecture Sync** | **R** | **A** | **C** | **I** |
+| **Compliance & PII Sign-Off** | **C** | **C** | **A / R** | **I** |
+| **Production Portal Release** | **R** | **A** | **C** | **I** |
+
+## 7. Industry Domain Architecture (${preset.label})
 
 - **Focus Pillars:** ${preset.sections.join(' · ')}
 ${(INDUSTRY_DOMAIN_PROFILES[presetKey] || INDUSTRY_DOMAIN_PROFILES['all-purpose']).overviewBody}
@@ -331,6 +339,18 @@ ${exampleBlocks || '_No API routes detected to generate cURL examples._'}
 ## Live Verification
 
 Use the **Live Product Runner** in the right pane (or \`tech-doc-os verify <url>\`) to execute real HTTP checks and attach verified response payloads here.
+
+## Webhook Retry Payload Schema
+
+\`\`\`json
+{
+  "eventId": "evt_01J9X8K2M",
+  "eventType": "invoice.paid",
+  "attempt": 1,
+  "signatureHeader": "X-Signature-256",
+  "backoffSchedule": ["1m", "5m", "30m", "2h"]
+}
+\`\`\`
 `;
 }
 
@@ -369,6 +389,12 @@ ${tableList}
 | \`/api/health\` non-200 | 2 consecutive failures | Trigger P1 on-call alert & auto-rollback |
 | HTTP 5xx error rate | > 1% over 5 minutes | Inspect logs & pause rollout |
 | P95 API latency | > 800ms | Scale worker/DB pool & profile slow queries |
+
+## On-Call Runbook & Escalation Tree
+
+1. **Level 1 (Primary On-Call):** Verify \`/api/health\`, inspect recent error logs, and confirm database pool connectivity.
+2. **Level 2 (Platform Lead):** Execute \`dockernel rollback\` or revert the latest release tag if error rate exceeds 2%.
+3. **Level 3 (Security / Compliance Officer):** Engage immediately on suspected PII exposure or unauthorized access.
 
 ## Industry-Specific Operations (${preset.label})
 
@@ -737,6 +763,11 @@ generatedBy: "DocKernel"
 
 # Product & End-User Guide
 
+## Getting Started
+
+1. Open DocKernel Studio (\`npx dockernel studio .\`) or sign in at \`https://studio.techwrittech.com\`.
+2. Select your starting mode (**Start from Scratch**, **Import Existing Docs**, or **Code-Grounded Sync**).
+
 ## 1. Product Capabilities & Screens
 
 ${uiFiles || '_No UI screen files detected; run Playwright UI Crawler to capture live app flows._'}
@@ -774,13 +805,18 @@ generatedBy: "DocKernel"
 
 # Editorial & Terminology Style Guide
 
-## 1. Voice & Tone Principles
+## 1. Voice, Tone & Grammar
 
 - Write in **active voice** (*"DocKernel scans routes"* instead of *"Routes are scanned"*).
 - Use **imperative mood** for procedural steps (*"Run \`npx dockernel scan .\`"*).
-- State exact HTTP status codes, file paths, and CLI flags instead of vague qualifiers.
+- Address readers directly in **second-person** (\`you\`) for actionable workflows.
 
-## 2. Capitalization & Formatting Rules
+## 2. Terminology & Approved Glossary
+
+- Define acronyms on first use (e.g., **Role-Based Access Control (RBAC)**, **Digital Personal Data Protection (DPDP)**).
+- Use consistent product naming (**${scan.projectName}**).
+
+## 3. Capitalization & Mechanics
 
 | Element | Standard Rule | Example |
 | :--- | :--- | :--- |
@@ -788,15 +824,14 @@ generatedBy: "DocKernel"
 | **UI Labels** | **Bold** matching exact button text | Click **Approve Plan** |
 | **Code / Paths** | Inline backticks for paths & flags | \`docs/01-overview.mdx\`, \`--dry-run\` |
 
-## 3. Terminology & Acronym Glossary
+## 4. Formatting & UI Element Rules
 
-- Define acronyms on first use (e.g., **Role-Based Access Control (RBAC)**, **Digital Personal Data Protection (DPDP)**).
-- Use consistent product naming (**${scan.projectName}**).
+- Keep procedural lists numbered (\`1.\`, \`2.\`, \`3.\`) and feature inventories bulleted.
 
-## 4. Media & Diagram Standards
+## 5. Visual, Diagram & Accessibility Standards
 
 - Render architecture flows as **Mermaid** diagrams alongside annotated \`docs/assets/\` screenshots.
-- Provide descriptive \`alt\` text for every image.
+- Provide descriptive \`alt\` text for every image and preserve \`H1 -> H2 -> H3\` heading hierarchy.
 `;
 }
 
@@ -813,19 +848,28 @@ generatedBy: "DocKernel"
 
 Define the technical scope for **${scan.projectName}** (${preset.label}) covering **${(scan.routes || []).length}** endpoint(s) and **${(scan.tables || []).length}** data model(s).
 
-## 2. Proposed Architecture & Decision
+## 2. Proposed Decision & System Design
 
 - Separate local static analysis from edge delivery so proprietary source code stays on disk.
 - Enforce compliance linting and review gates before every production release.
 
-## 3. Alternatives & Trade-Offs
+## 3. Functional & Non-Functional Requirements
+
+- **Functional:** Generate all 13 industry guides, API proofs, and export artifacts deterministically.
+- **Non-Functional:** P95 scan latency < 2s via incremental SHA-256 caching; zero raw secret persistence.
+
+## 4. Alternatives Considered & Trade-Offs
 
 | Option | Pros | Cons | Decision |
 | :--- | :--- | :--- | :--- |
 | **Local-First + Edge Portal** | Zero raw code stored on server; air-gap ready | Requires CLI/IDE sync step | **Selected** |
 | **Full Cloud Repo Clone** | Zero local install | Exposes source code & secrets | Rejected |
 
-## 4. Deployment & Rollback Plan
+## 5. Security & Data-Flow Impact
+
+- Exclude \`.env*\`, \`*.pem\`, and \`*.key\` files before AST/regex extraction; redact PII prior to portal export.
+
+## 6. Rollout, Testing & Rollback Plan
 
 1. Run \`npm test\` and \`dockernel lint .\` before tagging a release.
 2. Snapshot artifacts in \`docs/releases/<version>/\` for 1-click rollback.
@@ -840,38 +884,48 @@ generatedBy: "DocKernel"
 
 # Hardware Safety, Calibration & Field SOP
 
-## 1. Personal Protective Equipment (PPE) & Pre-Checks
+## 1. Safety Hazard Definitions
 
-- Wear ESD wrist straps and safety glasses before servicing gateway hardware.
-- Verify input voltage and grounding continuity prior to powering on edge nodes.
+> [!WARNING]
+> **DANGER:** High-voltage DC bus present inside power enclosures. **WARNING:** Isolate power before servicing. **CAUTION:** Wear ESD protection when handling boards.
 
-## 2. Lockout / Tagout (LOTO) Procedure
+## 2. Required PPE & Lockout/Tagout (LOTO) Procedure
 
-1. Isolate main AC/DC power breaker and apply a personal lockout tag.
-2. Confirm zero residual voltage with a calibrated multimeter.
-3. Log maintenance start in the field telemetry ledger.
+1. Wear ESD wrist straps and safety glasses before servicing gateway hardware.
+2. Isolate main AC/DC power breaker and apply a personal lockout tag.
+3. Confirm zero residual voltage with a calibrated multimeter.
 
-## 3. Field Calibration & Firmware Recovery
+## 3. Field Calibration & Pre-Check Steps
+
+- Verify input voltage, grounding continuity, and gateway telemetry heartbeat before commissioning.
+
+## 4. Firmware Recovery & Fail-Safe Rollback
 
 1. Connect via serial/USB maintenance port and run \`dockernel verify\` on the local gateway health endpoint.
 2. Flash signed firmware image; if boot fails, hold recovery pin for 5 seconds to restore factory golden image.
+
+## 5. Compliance & Audit Sign-Off Log
+
+| Technician | Device ID | LOTO Verified | Calibration Status | Timestamp |
+| :--- | :--- | :---: | :---: | :--- |
+| _Field Engineer_ | \`gw-01\` | Pass | Calibrated | YYYY-MM-DD |
 `;
 }
 
 export const GUIDE_CATALOG = [
-  { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview' },
-  { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference' },
-  { id: 'operations', fileName: 'docs/03-operations-guide.mdx', title: 'Operations & Runbook' },
-  { id: 'installation', fileName: 'docs/04-installation-guide.mdx', title: 'Installation Guide' },
-  { id: 'troubleshooting', fileName: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide' },
-  { id: 'privacy', fileName: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance Policy' },
-  { id: 'security', fileName: 'docs/07-security-auth-compliance.mdx', title: 'Security, Auth & Compliance' },
-  { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide' },
-  { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs' },
-  { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration' },
-  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide' },
-  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec' },
-  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP' },
+  { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview', audience: 'Developers, Architects, Leads', presets: ['all'], requiredSections: ['Architecture Overview', 'System Requirements', 'Glossary', 'RACI'] },
+  { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference', audience: 'Backend & Integration Developers', presets: ['all'], requiredSections: ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'] },
+  { id: 'operations', fileName: 'docs/03-operations-guide.mdx', title: 'Operations & Runbook', audience: 'SRE, DevOps, Operations', presets: ['all'], requiredSections: ['Standard Operating', 'Backup', 'Monitoring', 'On-Call'] },
+  { id: 'installation', fileName: 'docs/04-installation-guide.mdx', title: 'Installation Guide', audience: 'Developers, DevOps Engineers', presets: ['all'], requiredSections: ['Prerequisites', 'Install', 'Verification', 'Rollback'] },
+  { id: 'troubleshooting', fileName: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', audience: 'Support, SRE, Developers', presets: ['all'], requiredSections: ['Error Code', 'Diagnostic', 'FAQ'] },
+  { id: 'privacy', fileName: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance Policy', audience: 'Legal, Compliance, DPO', presets: ['all'], requiredSections: ['Data', 'Retention', 'Compliance'] },
+  { id: 'security', fileName: 'docs/07-security-auth-compliance.mdx', title: 'Security, Auth & Compliance', audience: 'Security Auditors, Architects', presets: ['all'], requiredSections: ['Authentication', 'Access Control', 'Compliance'] },
+  { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide', audience: 'End Users, Clients, Product Managers', presets: ['all'], requiredSections: ['Getting Started', 'Capabilities', 'Workflows', 'Limits'] },
+  { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs', audience: 'New Developers', presets: ['all'], requiredSections: ['Token', 'Quickstart', 'Verification'] },
+  { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
+  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
+  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
+  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
 ];
 
 export function mergePreservingUserBlocks(existingMdx, nextMdx) {
@@ -979,11 +1033,19 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
 
   const todayStamp = new Date().toISOString().slice(0, 10);
   const presetLabel = (INDUSTRY_PRESETS[preset] || INDUSTRY_PRESETS['all-purpose']).label;
+  const catalogMap = Object.fromEntries(GUIDE_CATALOG.map((g) => [g.id, g]));
   for (let idx = 0; idx < generatedFiles.length; idx++) {
     const f = generatedFiles[idx];
+    const cat = catalogMap[f.id] || {};
+    if (/^---\s*\n/.test(f.content)) {
+      f.content = f.content.replace(
+        /^---\s*\n/,
+        `---\nguideId: "${f.id}"\nversion: "v2.5.0"\nlastUpdated: "${todayStamp}"\naudience: "${cat.audience || 'Developers & Operations'}"\npresets: ${JSON.stringify(cat.presets || ['all'])}\n`
+      );
+    }
     const prevGuide = idx > 0 ? generatedFiles[idx - 1].relPath : null;
     const nextGuide = idx < generatedFiles.length - 1 ? generatedFiles[idx + 1].relPath : null;
-    const metaLine = `\n> **Document Control:** Preset: \`${presetLabel}\` · Last Verified: \`${todayStamp}\` · Guide ${idx + 1} of ${generatedFiles.length}\n`;
+    const metaLine = `\n> **Document Control:** Preset: \`${presetLabel}\` · Version: \`v2.5.0\` · Last Verified: \`${todayStamp}\` · Guide ${idx + 1} of ${generatedFiles.length}\n`;
     f.content = f.content.replace(/(^# .+\n)/m, `$1${metaLine}`);
     const navFooter = `\n\n---\n\n**Related Navigation:** ${prevGuide ? `Previous: \`${prevGuide}\` · ` : ''}Index: \`docs/01-overview.mdx\`${nextGuide ? ` · Next: \`${nextGuide}\`` : ''}\n`;
     if (!f.content.includes('**Related Navigation:**')) {

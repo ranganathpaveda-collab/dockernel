@@ -1,0 +1,24 @@
+---
+title: "Architecture & Product Overview"
+guideId: "overview"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+---
+
+# DocKernel Overview
+
+## Architecture Overview
+
+DocKernel scans your source code locally. It extracts API routes, database tables, and environment variables. You generate verified guides without uploading secrets.
+
+## System Requirements & SLA Targets
+
+Run Node 20 or newer. Production endpoints maintain 99.9% monthly uptime with sub-250ms read latency.
+
+## Glossary & Key Concepts
+
+A workspace isolates one organization and its credentials. An idempotency key prevents duplicate writes during retries.
+
+## Stakeholder RACI Matrix
+
+Technical writers draft guides. Engineering leads approve architecture changes. Compliance reviewers sign off before release.

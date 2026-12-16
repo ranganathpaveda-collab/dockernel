@@ -7,4 +7,5 @@ tokens:
   - '\bFIXME\b'
   - '\bTBD\b'
   - 'coming soon'
+  - 'lorem ipsum'
   - '\{\{[^}]+\}\}'

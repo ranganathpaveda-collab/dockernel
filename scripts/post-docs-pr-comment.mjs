@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 
-const MARKER = '<!-- dockernel-docs-quality-report -->';
+const MARKER = '<!-- techwrittech-docs-score -->';
 
 async function main() {
   const token = process.env.GITHUB_TOKEN || '';

@@ -3,25 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
 
-const SECTION_REQUIREMENTS_BY_ID = {
-  overview: ['Architecture Overview', 'System Requirements', 'Glossary'],
-  'api-reference': ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'],
-  operations: ['Standard Operating', 'Backup', 'Monitoring'],
-  installation: ['Prerequisites', 'Install', 'Verification'],
-  troubleshooting: ['Error Code', 'Diagnostic', 'FAQ'],
-  privacy: ['Data', 'Retention', 'Compliance'],
-  security: ['Authentication', 'Access Control', 'Compliance'],
-  'product-guide': ['Capabilities', 'Workflows', 'Limits'],
-  quickstart: ['Token', 'Quickstart', 'Verification'],
-  changelog: ['Release', 'Breaking Changes', 'Checklist'],
-  'editorial-style': ['Voice', 'Terminology', 'Formatting'],
-  'architecture-rfc': ['Context', 'Decision', 'Alternatives', 'Rollback'],
-  'hardware-safety': ['PPE', 'Lockout', 'Calibration'],
-};
-
 const CATALOG_BY_SLUG = Object.fromEntries(
   GUIDE_CATALOG.map((g) => [path.basename(g.fileName, path.extname(g.fileName)), g])
 );
+
+const REQUIRED_FRONTMATTER_KEYS = ['title', 'guideId', 'version', 'lastUpdated'];
 
 function stripCodeAndFrontmatter(raw) {
   return raw
@@ -59,9 +45,9 @@ function computeStyleAndCompliance(content, valeAlerts = null) {
     }
   } else {
     const proseOnly = stripCodeAndFrontmatter(content);
-    const placeholders = proseOnly.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|\{\{[^}]+\}\}/gi) || [];
-    const passives = proseOnly.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b/gi) || [];
-    const wordy = proseOnly.match(/\b(?:in order to|due to the fact that|at this point in time|prior to)\b/gi) || [];
+    const placeholders = proseOnly.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|lorem ipsum|\{\{[^}]+\}\}/gi) || [];
+    const passives = proseOnly.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b|\bcan be found\b/gi) || [];
+    const wordy = proseOnly.match(/\b(?:in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
     valeSummary = { errors: placeholders.length, warnings: passives.length, suggestions: wordy.length };
     styleScore -= placeholders.length * 10 + passives.length * 2 + wordy.length * 1;
   }
@@ -74,15 +60,22 @@ function computeStyleAndCompliance(content, valeAlerts = null) {
 }
 
 export function scoreMarkdownDoc(filePath, content, options = {}) {
-  const base = path.basename(filePath, path.extname(filePath));
-  const catalogEntry = CATALOG_BY_SLUG[base] || null;
-  const required = (catalogEntry && SECTION_REQUIREMENTS_BY_ID[catalogEntry.id]) || ['Overview', 'Usage'];
+  const rawBase = path.basename(filePath, path.extname(filePath));
+  const normalizedSlug = rawBase.replace(/\.(passing|wordy|missing-sections)$/i, '');
+  const catalogEntry = CATALOG_BY_SLUG[rawBase] || CATALOG_BY_SLUG[normalizedSlug] || null;
+  const required = (catalogEntry && catalogEntry.requiredSections) || ['Overview', 'Usage'];
 
   const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
   const matchedSections = required.filter((req) =>
     headings.some((h) => h.toLowerCase().includes(req.toLowerCase()))
   );
-  const sectionScore = Math.round((matchedSections.length / required.length) * 25);
+
+  const fmMatch = content.match(/^---\s*\n([\s\S]*?)\n---/m);
+  const fmBlock = fmMatch ? fmMatch[1] : '';
+  const matchedFm = REQUIRED_FRONTMATTER_KEYS.filter((k) => new RegExp(`^${k}:`, 'm').test(fmBlock));
+  const sectionPts = Math.round((matchedSections.length / required.length) * 20);
+  const fmPts = Math.round((matchedFm.length / REQUIRED_FRONTMATTER_KEYS.length) * 5);
+  const sectionScore = sectionPts + fmPts;
 
   const prose = stripCodeAndFrontmatter(content)
     .replace(/^#+\s+.*$/gm, ' ')
@@ -108,14 +101,16 @@ export function scoreMarkdownDoc(filePath, content, options = {}) {
 
   const { styleScore, complianceScore, valeSummary } = computeStyleAndCompliance(content, options.valeAlerts);
   const totalScore = Math.min(100, styleScore + readabilityScore + sectionScore + complianceScore);
-  const status = totalScore >= 90 ? 'PASS' : totalScore >= (options.minScore ?? 75) ? 'WARN' : 'FAIL';
+  const minScore = options.minScore ?? 75;
+  const status = totalScore >= 90 ? 'PASS' : totalScore >= minScore ? 'WARN' : 'FAIL';
 
   return {
     file: filePath,
-    guideId: catalogEntry?.id || base,
-    title: catalogEntry?.title || base,
+    guideId: catalogEntry?.id || normalizedSlug,
+    title: catalogEntry?.title || normalizedSlug,
     sectionScore,
     missingSections: required.filter((r) => !matchedSections.includes(r)),
+    missingFrontmatter: REQUIRED_FRONTMATTER_KEYS.filter((k) => !matchedFm.includes(k)),
     readabilityScore,
     styleScore,
     complianceScore,
@@ -146,11 +141,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     const i = args.indexOf(flag);
     return i !== -1 ? args[i + 1] : null;
   };
-  const targetDir = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--min-score' && args[args.indexOf(a) - 1] !== '--vale-json' && args[args.indexOf(a) - 1] !== '--out') || 'docs';
+  const valueFlags = new Set(['--min-score', '--vale-json', '--json', '--markdown', '--out']);
+  const targetDir = args.find((a, idx) => !a.startsWith('--') && !valueFlags.has(args[idx - 1])) || 'docs';
   const minScore = Number(getArg('--min-score') ?? process.env.DOCS_MIN_SCORE ?? 75);
   const valeJsonPath = getArg('--vale-json');
-  const outPath = getArg('--out') || 'docs-score-report.json';
-  const jsonOnly = args.includes('--json');
+  const jsonOutPath = getArg('--json') || getArg('--out') || 'docs-score-report.json';
+  const mdOutPath = getArg('--markdown') || 'docs-score-summary.md';
 
   let valeMap = {};
   if (valeJsonPath && fs.existsSync(valeJsonPath)) {
@@ -172,13 +168,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
 
   const markdownSummary = formatMarkdownTable(results, minScore);
   const report = { minScore, generatedAt: new Date().toISOString(), results, markdownSummary };
-  fs.writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8');
-
-  if (jsonOnly) {
-    console.log(JSON.stringify(report, null, 2));
-  } else {
-    console.log(markdownSummary);
-  }
+  fs.writeFileSync(jsonOutPath, JSON.stringify(report, null, 2), 'utf8');
+  fs.writeFileSync(mdOutPath, markdownSummary, 'utf8');
+  console.log(markdownSummary);
 
   if (results.some((r) => r.totalScore < minScore)) {
     process.exitCode = 1;

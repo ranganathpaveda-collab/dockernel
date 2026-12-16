@@ -1,0 +1,24 @@
+---
+title: "API & Endpoint Reference"
+guideId: "api-reference"
+version: "v2.5.0"
+lastUpdated: "2026-12-16"
+---
+
+# API & Endpoint Reference
+
+## Authentication & Request Headers
+
+In order to access the API at this point in time, a Bearer token must be configured by your administrator and can be found inside the dashboard settings prior to sending any production requests to the gateway.
+
+## Endpoint Inventory
+
+Due to the fact that multiple services are integrated into this platform, every route is automatically generated and all user edits are preserved whenever a new synchronization cycle is executed by the background worker process in the event that drift occurs.
+
+## Standard HTTP Error Code Catalog
+
+Error codes are stored in the catalog and will be deployed across all edge regions once the verification pipeline finishes checking every response schema.
+
+## Pagination, Filtering & Rate Limits
+
+Rate limits are enforced per workspace token so that heavy traffic bursts do not degrade service availability for other tenants.

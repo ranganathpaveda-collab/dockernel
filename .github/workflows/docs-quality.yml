@@ -51,7 +51,7 @@ jobs:
         env:
           DOCS_MIN_SCORE: "75"
         run: |
-          node scripts/score-docs.mjs docs --vale-json vale-report.json --out docs-score-report.json
+          node scripts/score-docs.mjs docs --vale-json vale-report.json --json docs-score-report.json --markdown docs-score-summary.md
 
       - name: Post sticky PR comment
         if: ${{ github.event_name == 'pull_request' && always() }}
