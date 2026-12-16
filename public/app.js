@@ -1866,6 +1866,7 @@ const DK_DEFAULT_CATALOG = [
   { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
   { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
   { id: 'hardware-safety', fileName: 'docs/13-hardware-safety-sop.mdx', aliases: ['docs/11-hardware-safety-sop.mdx', '11-hardware-safety-sop'], title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+  { id: 'terms-dpa-aup', fileName: 'docs/14-terms-dpa-aup.mdx', title: 'Terms, DPA, AUP & Accessibility', audience: 'Customers, Legal & Procurement', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Terms', 'Acceptable Use', 'Data Processing', 'Accessibility'] },
 ];
 
 let dkGuideCatalog = DK_DEFAULT_CATALOG;

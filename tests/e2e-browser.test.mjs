@@ -499,7 +499,7 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.click('#dkBtnGenBlockPack');
     await page.waitForFunction(() => {
       const ed = document.getElementById('editorArea');
-      return ed && ed.value && ed.value.includes('Cookie, Consent & Accessibility');
+      return ed && ed.value && ed.value.includes('essential session cookies only');
     });
 
     // 17. Client-Scoped Studio Mode on /portal.html

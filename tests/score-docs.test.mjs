@@ -52,8 +52,8 @@ test('Editorial Scoring Rubric: passing, wordy, and missing-sections fixtures', 
   }
 });
 
-test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules align', () => {
-  assert.equal(GUIDE_CATALOG.length, 13, 'GUIDE_CATALOG must define all 13 guides');
+test('GUIDE_CATALOG & Studio Scorecard Parity: all 14 guides and preset rules align', () => {
+  assert.equal(GUIDE_CATALOG.length, 14, 'GUIDE_CATALOG must define all 14 guides');
 
   const appJs = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
   for (const entry of GUIDE_CATALOG) {

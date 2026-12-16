@@ -14,7 +14,8 @@ import {
   inspectProductUrlForPolicies,
 } from '../cloudflare/routes/enquiries.mjs';
 import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
-import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
+import { BLOCK_DOC_PACKS, buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
+import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
 
 function makeMockKv() {
   const store = new Map();
@@ -479,6 +480,64 @@ test('Outreach suppression list and OUTREACH_DAILY_LIMIT guardrails block opt-ou
     });
     assert.equal(s3.status, 429);
     assert.equal(s3.payload.error, 'OUTREACH_DAILY_LIMIT_EXCEEDED');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('All 15 BLOCK_DOC_PACKS and 4 inspectProductUrlForPolicies drafts score 100/100 under evaluateEditorialRubric', async () => {
+  for (const [docBlock, packs] of Object.entries(BLOCK_DOC_PACKS)) {
+    for (const pack of packs) {
+      const draft = buildBlockPackMdx({
+        docBlock,
+        packId: pack.id,
+        industry: 'saas-api',
+        clientName: 'Acme Corp',
+      });
+      assert.equal(draft.ok, true);
+      const score = evaluateEditorialRubric(`${draft.guideId}.mdx`, draft.mdx);
+      assert.equal(
+        score.totalScore,
+        100,
+        `Expected 100/100 for ${docBlock}/${pack.id} (${draft.guideId}), got ${score.totalScore} (missing: ${score.missingSections.join(', ')})`
+      );
+      assert.deepEqual(score.missingSections, []);
+    }
+  }
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('cloudflare-dns.com/dns-query')) {
+      return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/dns-json' },
+      });
+    }
+    return new Response(
+      '<html><head><title>Acme Cloud</title><meta name="description" content="Acme Cloud helps teams ship APIs faster."></head><body><form><input type="email"></form></body></html>',
+      { status: 200, headers: { 'content-type': 'text/html' } }
+    );
+  };
+  try {
+    const inspected = await inspectProductUrlForPolicies({
+      productUrl: 'https://example.com',
+      region: 'all',
+      clientName: 'Acme Cloud',
+    });
+    assert.equal(inspected.status, 200);
+    assert.equal(inspected.payload.ok, true);
+    const entries = Object.entries(inspected.payload.drafts);
+    assert.equal(entries.length, 4);
+    for (const [fileName, mdx] of entries) {
+      const score = evaluateEditorialRubric(fileName, mdx);
+      assert.equal(
+        score.totalScore,
+        100,
+        `Expected 100/100 for URL draft ${fileName}, got ${score.totalScore} (missing: ${score.missingSections.join(', ')})`
+      );
+      assert.deepEqual(score.missingSections, []);
+    }
   } finally {
     globalThis.fetch = origFetch;
   }
