@@ -58,7 +58,7 @@ export function renderDeterministic4kSvg({
           <text x="0" y="16" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="36" font-weight="800">${idx + 1}</text>
         </g>
         <text x="${cx}" y="${boxY + 315}" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="44" font-weight="800">${escXml(label).slice(0, 26)}</text>
-        <text x="${cx}" y="${boxY + 390}" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">${escXml(kind.toUpperCase())} &bull; 5D CRYSTAL</text>
+        <text x="${cx}" y="${boxY + 390}" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">${escXml(kind.toUpperCase())} &#8226; 5D CRYSTAL</text>
       </g>${arrow}`;
   }).join('');
 

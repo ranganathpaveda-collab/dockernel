@@ -53,7 +53,7 @@
           <text x="0" y="16" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="36" font-weight="800">1</text>
         </g>
         <text x="615" y="1095" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="44" font-weight="800">CAD / BOM / Firmware</text>
-        <text x="615" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &bull; 5D CRYSTAL</text>
+        <text x="615" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &#8226; 5D CRYSTAL</text>
       </g><line x1="990" y1="1050" x2="1092" y2="1050" stroke="url(#crystalBeam)" stroke-width="10" stroke-linecap="round"/><polygon points="1110,1050 1076,1030 1076,1070" fill="#f59e0b"/>
       <g>
         <rect x="1110" y="780" width="750" height="540" rx="42" fill="url(#glassCard)" stroke="url(#crystalRim)" stroke-width="5"/>
@@ -64,7 +64,7 @@
           <text x="0" y="16" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="36" font-weight="800">2</text>
         </g>
         <text x="1485" y="1095" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="44" font-weight="800">13-Hardware Safety SOP</text>
-        <text x="1485" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &bull; 5D CRYSTAL</text>
+        <text x="1485" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &#8226; 5D CRYSTAL</text>
       </g><line x1="1860" y1="1050" x2="1962" y2="1050" stroke="url(#crystalBeam)" stroke-width="10" stroke-linecap="round"/><polygon points="1980,1050 1946,1030 1946,1070" fill="#f59e0b"/>
       <g>
         <rect x="1980" y="780" width="750" height="540" rx="42" fill="url(#glassCard)" stroke="url(#crystalRim)" stroke-width="5"/>
@@ -75,7 +75,7 @@
           <text x="0" y="16" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="36" font-weight="800">3</text>
         </g>
         <text x="2355" y="1095" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="44" font-weight="800">LOTO &amp; Calibration</text>
-        <text x="2355" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &bull; 5D CRYSTAL</text>
+        <text x="2355" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &#8226; 5D CRYSTAL</text>
       </g><line x1="2730" y1="1050" x2="2832" y2="1050" stroke="url(#crystalBeam)" stroke-width="10" stroke-linecap="round"/><polygon points="2850,1050 2816,1030 2816,1070" fill="#f59e0b"/>
       <g>
         <rect x="2850" y="780" width="750" height="540" rx="42" fill="url(#glassCard)" stroke="url(#crystalRim)" stroke-width="5"/>
@@ -86,7 +86,7 @@
           <text x="0" y="16" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,sans-serif" font-size="36" font-weight="800">4</text>
         </g>
         <text x="3225" y="1095" text-anchor="middle" fill="#f8fafc" font-family="system-ui,-apple-system,sans-serif" font-size="44" font-weight="800">A4 Field PDF &amp; Portal</text>
-        <text x="3225" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &bull; 5D CRYSTAL</text>
+        <text x="3225" y="1170" text-anchor="middle" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="28" letter-spacing="3">HARDWARE &#8226; 5D CRYSTAL</text>
       </g>
   <text x="240" y="1880" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="32">DocKernel OS • 5120×2880 5K 5D Crystal Blueprint • Zero-Custody Local Pipeline</text>
 </svg>
