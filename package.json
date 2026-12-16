@@ -19,7 +19,7 @@
     "studio": "node ./src/cli.mjs studio",
     "scan": "node ./src/cli.mjs scan",
     "generate": "node ./src/cli.mjs generate",
-    "test": "node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs ./tests/integrations-tickets.test.mjs",
+    "test": "node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs ./tests/integrations-tickets.test.mjs ./tests/portal-version-and-rbac.test.mjs",
     "score:docs": "node ./scripts/score-docs.mjs docs",
     "lint:docs": "node ./scripts/score-docs.mjs",
     "release": "node ./scripts/release.mjs"

@@ -1,0 +1,191 @@
+/**
+ * Scale-Tier Server-Side RBAC Policy Engine for DocKernel Edge Worker.
+ * Canonical roles: Admin, Technical Lead, Technical Writer, Reviewer, Client.
+ */
+
+export const CANONICAL_ROLES = [
+  'Admin',
+  'Technical Lead',
+  'Technical Writer',
+  'Reviewer',
+  'Client',
+];
+
+const ROLE_ALIASES = new Map([
+  ['admin', 'Admin'],
+  ['owner', 'Admin'],
+  ['technical lead', 'Technical Lead'],
+  ['tech lead', 'Technical Lead'],
+  ['lead', 'Technical Lead'],
+  ['technical writer', 'Technical Writer'],
+  ['writer', 'Technical Writer'],
+  ['editor', 'Technical Writer'],
+  ['reviewer', 'Reviewer'],
+  ['qa', 'Reviewer'],
+  ['client', 'Client'],
+  ['viewer', 'Client'],
+]);
+
+const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
+
+/**
+ * Normalize a role string or alias to one of the 5 canonical roles.
+ * Returns null if empty or unrecognized.
+ */
+export function normalizeRole(rawRole) {
+  const key = String(rawRole || '').trim().toLowerCase();
+  if (!key) return null;
+  return ROLE_ALIASES.get(key) || null;
+}
+
+/**
+ * Endpoint -> allowed canonical roles map.
+ * Returns null for endpoints that do not require role-gated RBAC.
+ */
+export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
+  const m = String(method || 'GET').toUpperCase();
+
+  // Admin-only workspace governance, tokens, SSO, custom domains, invites
+  if (
+    pathname === '/api/workspace/invite' ||
+    pathname === '/api/workspace/invite/revoke' ||
+    pathname === '/api/workspace/custom-domain/verify' ||
+    (pathname === '/api/workspace/sso' && m === 'POST') ||
+    (pathname === '/api/workspace/tokens' && (m === 'POST' || m === 'DELETE')) ||
+    (pathname === '/api/workspace/policy' && m === 'POST')
+  ) {
+    return ['Admin'];
+  }
+
+  // Release & deliverable lifecycle governance
+  if (
+    pathname === '/api/workspace/release' ||
+    pathname === '/api/workspace/revoke' ||
+    pathname === '/api/workspace/rollback' ||
+    pathname === '/api/workspace/deliverable/republish' ||
+    pathname === '/api/workspace/deliverable/rollback' ||
+    pathname === '/api/workspace/deliverable/revoke'
+  ) {
+    return ['Admin', 'Technical Lead'];
+  }
+
+  // Authoring & workspace state mutation
+  if (
+    (pathname === '/api/workspace/file' && m === 'POST') ||
+    (pathname === '/api/workspace/state' && m === 'POST') ||
+    pathname === '/api/workspace/generate' ||
+    pathname === '/api/workspace/restore' ||
+    pathname === '/api/workspace/style' ||
+    pathname === '/api/workspace/translate'
+  ) {
+    return ['Admin', 'Technical Lead', 'Technical Writer'];
+  }
+
+  // Review & multi-signer approval
+  if (
+    (pathname === '/api/workspace/review' && m === 'POST') ||
+    pathname === '/api/workspace/approve-chain'
+  ) {
+    return ['Admin', 'Technical Lead', 'Reviewer'];
+  }
+
+  // Client portal actions & ticket dispatch
+  if (
+    pathname === '/api/workspace/deliverable/accept' ||
+    pathname === '/api/workspace/feedback' ||
+    pathname === '/api/workspace/change-request' ||
+    pathname === '/api/integrations/tickets'
+  ) {
+    return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Client'];
+  }
+
+  return null;
+}
+
+/**
+ * Resolve caller role from explicit header, body, or workspace member map.
+ */
+export function resolveCallerRole({ request, body = {}, state = {}, members = [] } = {}) {
+  const headerRole = request?.headers?.get('x-dockernel-role') || request?.headers?.get('x-workspace-role');
+  const explicit = normalizeRole(headerRole || body?.callerRole || body?.actorRole);
+  if (explicit) return { role: explicit, source: 'header_or_body' };
+
+  const email = String(
+    request?.headers?.get('x-dockernel-email') ||
+    request?.headers?.get('x-admin-email') ||
+    body?.email ||
+    ''
+  ).trim().toLowerCase();
+
+  if (email && FULL_ACCESS_EMAILS.has(email)) {
+    return { role: 'Admin', source: 'owner_email' };
+  }
+
+  if (email && state?.rbac?.roles && typeof state.rbac.roles === 'object') {
+    const mapped = normalizeRole(state.rbac.roles[email]);
+    if (mapped) return { role: mapped, source: 'ws_state.rbac' };
+  }
+
+  if (email && Array.isArray(members)) {
+    const member = members.find((m) => String(m?.email || '').trim().toLowerCase() === email && m?.status !== 'revoked');
+    const mapped = normalizeRole(member?.role);
+    if (mapped) return { role: mapped, source: 'ws_members' };
+  }
+
+  return { role: null, source: 'anonymous' };
+}
+
+/**
+ * Evaluate Scale-tier server-side RBAC for a request.
+ * Enforces strictly when:
+ * - Workspace plan is `scale` AND (`state.enforceRbac !== false` when caller role/rbac is configured, or `state.enforceRbac === true`), OR
+ * - Caller explicitly supplies `x-dockernel-role` / `x-workspace-role` header.
+ */
+export function evaluateWorkspaceRbac({ pathname, method, request, body = {}, state = {}, members = [] }) {
+  const requiredRoles = getRequiredRolesForEndpoint(pathname, method);
+  if (!requiredRoles) {
+    return { allowed: true, enforced: false, role: null, requiredRoles: null };
+  }
+
+  const plan = String(state?.plan || 'trial').toLowerCase();
+  const hasExplicitRoleHeader = Boolean(
+    request?.headers?.get('x-dockernel-role') || request?.headers?.get('x-workspace-role')
+  );
+  const rbacConfigured = Boolean(
+    state?.enforceRbac === true ||
+    (plan === 'scale' && state?.rbac && Object.keys(state.rbac.roles || {}).length > 0)
+  );
+
+  if (!hasExplicitRoleHeader && !rbacConfigured) {
+    return { allowed: true, enforced: false, role: null, requiredRoles };
+  }
+
+  const { role, source } = resolveCallerRole({ request, body, state, members });
+
+  if (!role) {
+    return {
+      allowed: false,
+      enforced: true,
+      status: 403,
+      code: 'RBAC_ROLE_REQUIRED',
+      role: null,
+      requiredRoles,
+      error: `Scale-tier RBAC requires one of [${requiredRoles.join(', ')}] for ${pathname}.`,
+    };
+  }
+
+  if (!requiredRoles.includes(role)) {
+    return {
+      allowed: false,
+      enforced: true,
+      status: 403,
+      code: 'FORBIDDEN_ROLE',
+      role,
+      source,
+      requiredRoles,
+      error: `Role "${role}" is not permitted to access ${pathname}. Required: ${requiredRoles.join(', ')}.`,
+    };
+  }
+
+  return { allowed: true, enforced: true, role, source, requiredRoles };
+}

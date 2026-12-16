@@ -188,7 +188,62 @@ function renderStaticMarkdownToHtml(md) {
   return out.join('\n');
 }
 
-export function buildPortalHtml({ projectName, orgDisplayName, orgLogoSrc, orgName, navLinks, htmlSections, videoSectionHtml, accessCode }) {
+async function collectReleaseVersions(resolvedRoot, currentNavLinks, currentHtmlSections) {
+  const releasesDir = path.join(resolvedRoot, 'docs', 'releases');
+  let manifest = { currentVersion: null, releases: [] };
+  try {
+    manifest = JSON.parse(await fs.readFile(path.join(resolvedRoot, '.docos', 'releases.json'), 'utf8'));
+  } catch {}
+
+  let versionDirs = [];
+  try {
+    const entries = await fs.readdir(releasesDir, { withFileTypes: true });
+    versionDirs = entries.filter((e) => e.isDirectory()).map((e) => e.name).sort().reverse();
+  } catch {}
+
+  if (versionDirs.length === 0 && (!manifest.releases || manifest.releases.length === 0)) {
+    return null;
+  }
+
+  const versions = [];
+  const currentVer = manifest.currentVersion || versionDirs[0] || 'latest';
+  versions.push({
+    version: currentVer,
+    status: 'published',
+    navLinks: currentNavLinks,
+    htmlSections: currentHtmlSections,
+  });
+
+  for (const ver of versionDirs) {
+    if (ver === currentVer) continue;
+    const verDir = path.join(releasesDir, ver);
+    try {
+      const files = (await fs.readdir(verDir, { withFileTypes: true }))
+        .filter((e) => e.isFile() && /\.(md|mdx)$/i.test(e.name))
+        .map((e) => e.name)
+        .sort();
+      if (files.length === 0) continue;
+      const verNav = [];
+      const verSections = [];
+      for (const f of files) {
+        const md = await fs.readFile(path.join(verDir, f), 'utf8');
+        const anchorId = `${ver}-${f}`.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+        verNav.push(`<a href="#${anchorId}">${f}</a>`);
+        verSections.push(`<section id="${anchorId}" class="doc-section">${renderStaticMarkdownToHtml(md)}</section>`);
+      }
+      versions.push({ version: ver, status: 'archived', navLinks: verNav, htmlSections: verSections });
+    } catch {}
+  }
+
+  return versions.length > 0 ? { currentVersion: currentVer, versions } : null;
+}
+
+export function buildPortalHtml({ projectName, orgDisplayName, orgLogoSrc, orgName, navLinks, htmlSections, videoSectionHtml, accessCode, versionSnapshots }) {
+  const versionList = Array.isArray(versionSnapshots?.versions) ? versionSnapshots.versions : [];
+  const hasVersions = versionList.length > 0;
+  const safeVersionJson = hasVersions
+    ? JSON.stringify(versionSnapshots).replace(/<\/script/gi, '<\\/script')
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -243,8 +298,9 @@ export function buildPortalHtml({ projectName, orgDisplayName, orgLogoSrc, orgNa
       <h1>${orgDisplayName}</h1>
     </div>
     <div class="sub">Powered by DocKernel &bull; ${orgName}</div>
+    ${hasVersions ? `<div style="margin-bottom:0.85rem;"><label for="portalVersionSelect" style="display:block;font-size:0.7rem;color:#94a3b8;margin-bottom:4px;">Documentation Version</label><select id="portalVersionSelect" onchange="switchPortalVersion(this.value)" style="width:100%;padding:0.45rem 0.6rem;border-radius:8px;border:1px solid #243154;background:#070b18;color:#fff;font-size:0.82rem;">${versionList.map((v, i) => `<option value="${String(v.version).replace(/"/g, '&quot;')}">${String(v.version)}${i === 0 ? ' (Latest)' : ''}</option>`).join('')}</select></div>` : ''}
     <input id="filter" type="search" placeholder="Filter sections..." oninput="filterSections(this.value)" />
-    <nav>${navLinks.join('')}</nav>
+    <nav id="portalNav">${navLinks.join('')}</nav>
   </aside>
   <main>
     <div class="try-it">
@@ -256,7 +312,9 @@ export function buildPortalHtml({ projectName, orgDisplayName, orgLogoSrc, orgNa
       </div>
       <pre id="tryOut" style="display:none;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:6px;margin-top:8px;font-size:12px;"></pre>
     </div>
+    <div id="portalSectionsContainer">
     ${htmlSections.join('\n    ')}
+    </div>
     ${videoSectionHtml}
     <div class="doc-section" id="feedbackBox">
       <strong>Was this guide helpful?</strong>
@@ -308,6 +366,22 @@ export function buildPortalHtml({ projectName, orgDisplayName, orgLogoSrc, orgNa
       }
     }
   </script>
+  ${hasVersions ? `<script id="dk-version-data" type="application/json">${safeVersionJson}</script>
+  <script>
+    function switchPortalVersion(ver) {
+      try {
+        var raw = document.getElementById('dk-version-data');
+        if (!raw) return;
+        var data = JSON.parse(raw.textContent || '{}');
+        var match = (data.versions || []).find(function (v) { return v.version === ver; });
+        if (!match) return;
+        var navEl = document.getElementById('portalNav');
+        var container = document.getElementById('portalSectionsContainer');
+        if (navEl && Array.isArray(match.navLinks)) navEl.innerHTML = match.navLinks.join('');
+        if (container && Array.isArray(match.htmlSections)) container.innerHTML = match.htmlSections.join('\\n');
+      } catch (e) {}
+    }
+  </script>` : ''}
 </body>
 </html>`;
 }
@@ -540,6 +614,8 @@ export async function exportAllFormats(rootDir) {
     'utf8'
   );
 
+  const versionSnapshots = await collectReleaseVersions(resolvedRoot, navLinks, htmlSections);
+
   const portalHtml = buildPortalHtml({
     projectName,
     orgDisplayName,
@@ -549,6 +625,7 @@ export async function exportAllFormats(rootDir) {
     htmlSections,
     videoSectionHtml,
     accessCode,
+    versionSnapshots,
   });
 
   const portalPath = path.join(docsDir, 'export-portal.html');

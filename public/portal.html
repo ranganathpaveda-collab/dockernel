@@ -445,11 +445,27 @@
         }
       });
 
-      $('portalVersionSelect')?.addEventListener('change', (e) => {
+      $('portalVersionSelect')?.addEventListener('change', async (e) => {
         currentVer = e.target.value;
         $('portalVersionBadge').textContent = 'RELEASE ' + currentVer;
         $('portalKpiVersion').textContent = currentVer;
-        toast(`Switched preview to release ${currentVer}`);
+        try {
+          const bundle = await api('/api/workspace/portal-bundle?ws=' + encodeURIComponent(currentWsSlug) + '&version=' + encodeURIComponent(currentVer));
+          if (bundle?.docsContent) {
+            cachedDocs = bundle.docsContent;
+            const docs = bundle.workingDocs || Object.keys(cachedDocs).map((relPath) => ({ relPath, title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) }));
+            const nextRel = (activeRel && cachedDocs[activeRel]) ? activeRel : docs[0]?.relPath;
+            if ($('portalDocTabs') && docs.length) {
+              $('portalDocTabs').innerHTML = docs.map((d) =>
+                `<button type="button" class="dk-role-chip ${d.relPath === nextRel ? 'active' : ''} btn-pdoc" data-rel="${esc(d.relPath)}">${esc(d.title)}</button>`
+              ).join('');
+            }
+            if (nextRel) openDoc(nextRel);
+          }
+          toast(`Loaded release ${currentVer}`);
+        } catch (err) {
+          toast(`Switched preview to release ${currentVer}`);
+        }
       });
 
       async function init() {

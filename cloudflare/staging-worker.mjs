@@ -5,6 +5,7 @@
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
 import { dispatchIntegrationTicket } from './routes/tickets.mjs';
+import { evaluateWorkspaceRbac } from './routes/rbac.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -45,6 +46,53 @@ async function kvGetJson(env, key, fallback) {
 async function kvPutJson(env, key, val) {
   if (!env?.DOCKERNEL_KV) return;
   await env.DOCKERNEL_KV.put(key, JSON.stringify(val));
+}
+
+async function enforceRbacGate(env, request, wsSlug, pathname, body = {}) {
+  const state = (await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' })) || { plan: 'trial' };
+  const members = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
+  const check = evaluateWorkspaceRbac({
+    pathname,
+    method: request.method,
+    request,
+    body,
+    state,
+    members,
+  });
+  if (!check.allowed) {
+    return jsonRes({
+      ok: false,
+      code: check.code,
+      role: check.role,
+      requiredRoles: check.requiredRoles,
+      error: check.error,
+    }, check.status || 403, true);
+  }
+  return null;
+}
+
+const DEFAULT_PORTAL_RELEASES = [
+  { version: 'v2.4.0', status: 'published', releasedAt: new Date(Date.now() - 86400000).toISOString(), notes: 'Added Live API Proof + 4K Architecture Blueprints' },
+  { version: 'v2.3.1', status: 'published', releasedAt: new Date(Date.now() - 604800000).toISOString(), notes: 'Security & Regional Compliance Pack' },
+  { version: 'v2.2.0', status: 'archived', releasedAt: new Date(Date.now() - 1209600000).toISOString(), notes: 'Initial API & Installation Guides' },
+];
+
+async function saveReleaseSnapshot(env, wsSlug, version, status = 'published', notes = 'Published workspace release snapshot', docsOverride = null) {
+  const ver = String(version || 'v2.4.1').trim();
+  const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
+  const docsSnap = docsOverride || state.docs || DEMO_FILES;
+  await kvPutJson(env, `ws:${wsSlug}:release:${ver}`, {
+    version: ver,
+    status,
+    releasedAt: new Date().toISOString(),
+    notes,
+    docs: docsSnap,
+  });
+  const existing = (await kvGetJson(env, `ws:${wsSlug}:releases`, null)) || [...DEFAULT_PORTAL_RELEASES];
+  const filtered = existing.filter((r) => r.version !== ver);
+  const nextList = [{ version: ver, status, releasedAt: new Date().toISOString(), notes }, ...filtered].slice(0, 20);
+  await kvPutJson(env, `ws:${wsSlug}:releases`, nextList);
+  return nextList;
 }
 
 async function sha256Hex(text) {
@@ -584,6 +632,8 @@ export default {
       const body = await request.json().catch(() => ({}));
       const rel = body.relPath || 'docs/01-overview.mdx';
       const wsSlug = body.wsSlug || url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
       if (typeof body.content === 'string') {
         const cur = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: { ...DEMO_FILES }, plan: 'trial' });
         cur.docs = cur.docs || { ...DEMO_FILES };
@@ -1106,16 +1156,21 @@ export default {
 
     if (pathname === '/api/workspace/portal-bundle' && request.method === 'GET') {
       const wsSlug = url.searchParams.get('ws') || 'default';
+      const requestedVer = (url.searchParams.get('version') || '').trim();
       const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
       const kvPortalCfg = await kvGetJson(env, `ws:${wsSlug}:portal_config`, null);
       const kvVideos = await kvGetJson(env, `ws:${wsSlug}:videos`, []);
       const kvAccepted = await kvGetJson(env, `ws:${wsSlug}:accepted`, null);
       const kvRequests = await kvGetJson(env, `ws:${wsSlug}:portal_requests`, []);
-      const docEntries = Object.keys(state.docs || DEMO_FILES).map((relPath) => ({
+      const kvReleases = (await kvGetJson(env, `ws:${wsSlug}:releases`, null)) || DEFAULT_PORTAL_RELEASES;
+      const versionSnap = requestedVer ? await kvGetJson(env, `ws:${wsSlug}:release:${requestedVer}`, null) : null;
+      const activeVersion = requestedVer || kvReleases[0]?.version || 'v2.4.0';
+      const activeDocs = (versionSnap && versionSnap.docs) ? versionSnap.docs : (state.docs || DEMO_FILES);
+      const docEntries = Object.keys(activeDocs).map((relPath) => ({
         relPath,
         title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        status: 'published',
-        version: 'v2.4.0',
+        status: versionSnap?.status || 'published',
+        version: activeVersion,
       }));
       return jsonRes({
         ok: true,
@@ -1124,14 +1179,10 @@ export default {
           orgName: wsSlug === 'default' ? 'DocKernel Client Portal' : `${wsSlug} Client Portal`,
           watermarkText: (state.plan === 'trial' || state.plan === 'free') ? 'TRIAL PREVIEW â€” UPGRADE TO REMOVE WATERMARK' : 'VERIFIED CLIENT DELIVERY',
         },
-        currentVersion: 'v2.4.0',
-        releases: [
-          { version: 'v2.4.0', status: 'published', releasedAt: new Date(Date.now() - 86400000).toISOString(), notes: 'Added Live API Proof + 4K Architecture Blueprints' },
-          { version: 'v2.3.1', status: 'published', releasedAt: new Date(Date.now() - 604800000).toISOString(), notes: 'Security & Regional Compliance Pack' },
-          { version: 'v2.2.0', status: 'archived', releasedAt: new Date(Date.now() - 1209600000).toISOString(), notes: 'Initial API & Installation Guides' },
-        ],
+        currentVersion: activeVersion,
+        releases: kvReleases,
         workingDocs: docEntries,
-        docsContent: state.docs || DEMO_FILES,
+        docsContent: activeDocs,
         videoGuides: kvVideos || [],
         accepted: kvAccepted,
         requests: kvRequests || [],
@@ -1433,6 +1484,8 @@ export default {
     if (pathname === '/api/workspace/custom-domain/verify' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = body.wsSlug || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
       const st = await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' });
       const planRank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 }[(st?.plan || 'trial').toLowerCase()] || 0;
       const actorEmail = String(body.email || '').trim().toLowerCase();
@@ -1508,6 +1561,8 @@ export default {
       }
       if (request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+        if (rbacErr) return rbacErr;
         const targetWs = body.wsSlug || wsSlug;
         const st = await kvGetJson(env, `ws_state:${targetWs}`, { plan: 'trial' });
         const planRank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 }[(st?.plan || 'trial').toLowerCase()] || 0;
@@ -1579,6 +1634,8 @@ export default {
     ) {
       const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
       const wsSlug = body.wsSlug || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
       if (pathname === '/api/workspace/deliverable/accept' && request.method === 'POST') {
         const rec = { status: 'accepted', version: body.version || 'v2.4.0', acceptedAt: new Date().toISOString() };
         await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
@@ -1596,12 +1653,14 @@ export default {
           return it;
         });
         await kvPutJson(env, `ws:${wsSlug}:portal_requests`, updated);
+        await saveReleaseSnapshot(env, wsSlug, nextVer, 'published', body.notes || `Republished ${nextVer}`);
         const rec = { status: 'republished', version: nextVer, republishedAt: new Date().toISOString() };
         await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
         return jsonRes({ ok: true, valid: true, ...rec, resolvedCount, requests: updated });
       }
       if (pathname === '/api/workspace/deliverable/rollback' && request.method === 'POST') {
         const targetVer = body.version || 'v2.4.0';
+        await saveReleaseSnapshot(env, wsSlug, targetVer, 'published', `Rolled back to ${targetVer}`);
         const rec = { status: 'rolled_back', version: targetVer, rolledBackAt: new Date().toISOString() };
         await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
         return jsonRes({ ok: true, valid: true, ...rec });
@@ -1757,6 +1816,8 @@ export default {
       const body = await request.json().catch(() => ({}));
       const role = body.role || 'Client';
       const wsSlug = body.workspaceSlug || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
       const list = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
       const state = (await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' })) || { plan: 'trial' };
       const curPlan = String(state.plan || 'trial').toLowerCase();
@@ -1793,6 +1854,8 @@ export default {
     if (pathname === '/api/workspace/invite/revoke' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = body.workspaceSlug || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
       const target = body.inviteId || body.token;
       const list = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
       const found = list.find((i) => i.id === target || i.token === target);
@@ -1832,7 +1895,17 @@ export default {
 
     if ((pathname === '/api/workspace/release' || pathname === '/api/workspace/revoke' || pathname === '/api/workspace/rollback' || pathname === '/api/workspace/track-view') && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      return jsonRes({ ok: true, version: body.version || 'v2.4.1', status: pathname.includes('revoke') ? 'revoked' : 'published' });
+      const wsSlug = body.wsSlug || url.searchParams.get('ws') || 'default';
+      if (pathname !== '/api/workspace/track-view') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+        if (rbacErr) return rbacErr;
+      }
+      const ver = body.version || 'v2.4.1';
+      const status = pathname.includes('revoke') ? 'revoked' : 'published';
+      if (pathname === '/api/workspace/release' || pathname === '/api/workspace/rollback') {
+        await saveReleaseSnapshot(env, wsSlug, ver, status, body.notes || `Workspace ${pathname.split('/').pop()} (${ver})`);
+      }
+      return jsonRes({ ok: true, version: ver, status });
     }
 
     if (pathname === '/api/workspace/copilot' && request.method === 'POST') {
@@ -2166,6 +2239,8 @@ export default {
       if (request.method === 'POST') {
         const body = await request.json().catch(() => ({}));
         const org = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, org, pathname, body);
+        if (rbacErr) return rbacErr;
         const email = String(body.email || '').trim().toLowerCase();
         const isFull = FULL_ACCESS_EMAILS.has(email);
         const wsState = await kvGetJson(env, `ws_state:${org}`, { plan: 'starter' });
@@ -2238,6 +2313,8 @@ export default {
           }
         }
         const body = await request.json().catch(() => ({}));
+        const rbacErr = await enforceRbacGate(env, request, targetOrg, pathname, body);
+        if (rbacErr) return rbacErr;
         const cur = await kvGetJson(env, `ws_state:${targetOrg}`, { docs: { ...DEMO_FILES }, plan: 'starter' });
         cur.docs = cur.docs || { ...DEMO_FILES };
         if (body.relPath && typeof body.content === 'string') {
@@ -2249,6 +2326,8 @@ export default {
           }
         }
         if (body.plan) cur.plan = body.plan;
+        if (typeof body.enforceRbac === 'boolean') cur.enforceRbac = body.enforceRbac;
+        if (body.rbac && typeof body.rbac === 'object') cur.rbac = body.rbac;
         cur.updatedAt = new Date().toISOString();
         await kvPutJson(env, `ws_state:${targetOrg}`, cur);
         return jsonRes({ ok: true, org: targetOrg, plan: authCheck.tokenRec?.plan || cur.plan, updatedAt: cur.updatedAt, docCount: Object.keys(cur.docs || {}).length });
