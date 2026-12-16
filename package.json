@@ -36,5 +36,9 @@
     "verification",
     "studio"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ranganathpaveda-collab/dockernel.git"
+  }
 }
