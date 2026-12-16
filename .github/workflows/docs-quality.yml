@@ -49,8 +49,9 @@ jobs:
         id: score
         continue-on-error: true
         env:
-          DOCS_MIN_SCORE: "75"
+          DOCS_MIN_SCORE: ${{ github.event_name == 'pull_request' && '75' || '90' }}
         run: |
+          echo "Using DOCS_MIN_SCORE=$DOCS_MIN_SCORE for event ${{ github.event_name }}"
           node scripts/score-docs.mjs docs --vale-json vale-report.json --json docs-score-report.json --markdown docs-score-summary.md
 
       - name: Post sticky PR comment
@@ -63,7 +64,7 @@ jobs:
       - name: Enforce score threshold
         if: ${{ steps.score.outcome == 'failure' }}
         run: |
-          echo "Editorial score fell below threshold (75/100)."
+          echo "Editorial score fell below threshold (${{ github.event_name == 'pull_request' && '75' || '90' }}/100)."
           exit 1
 
       - name: Run repository lint and compliance checks
