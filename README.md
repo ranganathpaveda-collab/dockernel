@@ -1,36 +1,33 @@
 # DocKernel (`dockernel`)
 
-> **"The local-first documentation engine that proves your product works."**
+> **"Docs that prove they work."** — Local-first **Mintlify alternative** & **ReadMe alternative** with **`llms.txt`**, **Playwright UI docs**, **OpenAPI PDF**, and **MCP**.
 
-A **standalone, local-first documentation engine and 3-pane Studio workspace** built in staging, completely decoupled from Avana Nanban for future integration.
+![DocKernel 10-Step Studio](https://www.techwrittech.com/assets/studio-showcase-3-live-dark.png)
 
 ## Key Capabilities
+- **100% Local-First & Private:** Runs on `localhost:4321`, excludes `.env*`, `*.pem`, `*.key`, and writes standard `.mdx`, `.json`, and `llms.txt` files directly to disk.
+- **Incremental SHA-256 Scanner & Multi-Framework Extraction:** Discovers Express, NestJS, Next.js, FastAPI, Go, Prisma/SQL tables, OpenAPI schemas, env vars, PII fields, and tracks drift in `.docos/index.json`.
+- **Hybrid AI + Deterministic Engine:** Offline zero-LLM analyzer, local Ollama, Cloud AI Copilot, or BYOK (OpenAI / Anthropic / Gemini) with Citation RAG.
+- **Live Proof & Playwright UI Docs:** Executes real HTTP/CLI checks and multi-step Playwright UI walkthroughs to attach `[VERIFIED LIVE]` proof blocks.
+- **Complete Exports:** Branded **OpenAPI PDF** (A4 with clickable index), `.DOCX`, Interactive Try-It Portal, `llms.txt`, `llms-full.txt`, and `mcp-manifest.json`.
 
-- **100% Local-First & Private:** Runs on `localhost:4321`, reads your local project folder, and writes standard `.mdx`, `.json`, and `llms.txt` files directly to disk.
-- **Multi-Source Scanner & Drift Map:** Discovers source modules, API routes (`GET`/`POST`/etc.), OpenAPI/SQL schemas, and tracks SHA-256 drift against generated docs in `.docos/index.json`.
-- **Hybrid AI Engine:**
-  - `deterministic` (zero-LLM offline structural generator — works out of the box)
-  - `ollama` (100% offline local LLM via `http://localhost:11434`)
-  - `byok` (OpenAI / Anthropic / Gemini via local API key)
-- **Live Product Runner:** Executes real HTTP/API checks against your local or staging server, capturing status, latency, and JSON response snapshots to attach **Verified** proof blocks to docs.
-- **3-Pane Studio UI:**
-  1. Left: Source Coverage & Drift Map
-  2. Center: MDX & Mermaid Diagram Editor (saves directly to disk)
-  3. Right: Live Rendered Preview + Live Product Runner Inspector
-
-## Quick Start
+## Quick Start (`$0`)
 
 ```bash
-cd staging/technical-documentation-os
+# Launch the 3-Pane Studio UI
+npx dockernel studio .
 
-# Launch the 3-Pane Studio UI (defaults to current or specified folder)
-node ./src/cli.mjs studio C:\path\to\your\project
+# Scan repository & check drift
+npx dockernel scan .
 
-# CLI commands
-node ./src/cli.mjs scan C:\path\to\your\project
-node ./src/cli.mjs generate C:\path\to\your\project
-node ./src/cli.mjs verify http://localhost:3000/api/health
-
-# Run tests
-npm test
+# Generate all 10 guides & export PDF / DOCX / llms.txt
+npx dockernel generate .
+npx dockernel lint .
 ```
+
+![DocKernel Architecture](https://www.techwrittech.com/assets/architecture-overview.jpg)
+
+## IDE Extensions & Links
+- **VS Code Marketplace:** https://marketplace.visualstudio.com/items?itemName=techwrittech.dockernel-vscode
+- **Cursor / Open VSX:** https://open-vsx.org/extension/techwrittech/dockernel-vscode
+- **Web Studio:** https://techwrittech.com
