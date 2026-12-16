@@ -435,6 +435,9 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.waitForSelector('#dk4kLightbox:not(.hidden)');
     assert.match((await page.locator('#gvLightboxTitle').textContent()) || '', /3840×2160 4K/);
     await page.click('#gvLightboxClose');
+    await page.click('#gvQrBtn');
+    await page.waitForSelector('#dkQrModal:not(.hidden)');
+    await page.click('#gvQrCloseBtn');
     const gvOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     assert.equal(gvOverflow, true);
 
@@ -482,6 +485,11 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.waitForFunction(() => {
       const ed = document.getElementById('editorArea');
       return ed && ed.value && ed.value.includes('Privacy & Data Policy');
+    });
+    await page.click('.dk-draft-load[data-key="docs/08-product-user-guide.mdx"]');
+    await page.waitForFunction(() => {
+      const ed = document.getElementById('editorArea');
+      return ed && ed.value && ed.value.includes('Product Catalog & Guide');
     });
 
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);

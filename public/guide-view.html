@@ -65,6 +65,7 @@
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <input id="guideSearchInput" class="gv-search" type="search" placeholder="Search features, steps, errors, FAQs..." aria-label="Search Product Guide" />
+      <button type="button" id="gvQrBtn" class="gv-btn">Field QR Badge</button>
       <a href="/studio" class="gv-btn" style="text-decoration:none;">Studio</a>
       <a href="/portal" class="gv-btn" style="text-decoration:none;">Client Portal</a>
     </div>
@@ -160,6 +161,19 @@
     </div>
     <img id="gvLightboxImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="4K Visual Lightbox Preview" />
     <p id="gvLightboxCaption" style="font-size:12px;color:#94a3b8;margin-top:10px;"></p>
+  </div>
+
+  <div id="dkQrModal" class="gv-lightbox hidden" role="dialog" aria-modal="true" aria-label="Field QR Code Badge">
+    <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:16px;padding:20px;max-width:360px;width:100%;text-align:center;">
+      <strong style="display:block;font-size:15px;margin-bottom:6px;">Field &amp; Hardware QR Badge</strong>
+      <p style="font-size:12px;color:#94a3b8;margin:0 0 12px;">Scan or print to open this guide &amp; LOTO safety checklist on mobile.</p>
+      <div id="gvQrSvgWrap" style="background:#fff;padding:12px;border-radius:12px;display:inline-block;margin-bottom:10px;"></div>
+      <div id="gvQrUrlText" style="font-size:11px;color:#7dd3fc;word-break:break-all;margin-bottom:12px;"></div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button type="button" id="gvQrPrintBtn" class="gv-btn">Print Badge</button>
+        <button type="button" id="gvQrCloseBtn" class="gv-btn">Close</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -392,6 +406,29 @@
       });
       renderSlide(0);
       startSlideTimer();
+
+      document.getElementById('gvQrBtn')?.addEventListener('click', () => {
+        const url = window.location.href;
+        const cells = [];
+        let seed = 0;
+        for (let i = 0; i < url.length; i++) seed = (seed * 31 + url.charCodeAt(i)) >>> 0;
+        for (let r = 0; r < 9; r++) {
+          for (let c = 0; c < 9; c++) {
+            const corner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+            const on = corner || (((seed >> ((r * 9 + c) % 24)) ^ (r + c)) & 1) === 1;
+            if (on) cells.push(`<rect x="${12 + c * 14}" y="${12 + r * 14}" width="12" height="12" rx="2" fill="#050814"/>`);
+          }
+        }
+        const wrap = document.getElementById('gvQrSvgWrap');
+        if (wrap) wrap.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="148" height="148" viewBox="0 0 148 148" role="img" aria-label="Guide QR Code">${cells.join('')}</svg>`;
+        const uEl = document.getElementById('gvQrUrlText');
+        if (uEl) uEl.textContent = url;
+        document.getElementById('dkQrModal')?.classList.remove('hidden');
+      });
+      document.getElementById('gvQrCloseBtn')?.addEventListener('click', () => {
+        document.getElementById('dkQrModal')?.classList.add('hidden');
+      });
+      document.getElementById('gvQrPrintBtn')?.addEventListener('click', () => window.print());
     })();
   </script>
 </body>

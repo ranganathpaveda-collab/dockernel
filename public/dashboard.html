@@ -1517,11 +1517,19 @@
         list.unshift({ slug, name, taxId, customUrl, docBlock, industry });
         saveClients(list);
         renderClients();
-        // Auto-fill client name & Tax/GST into Billing form if present
-        const invClient = document.getElementById('invClientName');
-        if (invClient && !invClient.value) invClient.value = name;
+        // Auto-fill client name, Tax/GST & seat-based amount into Billing form
+        const { tier, seats } = getPlanSeats();
+        const seatTotal = seats * (TIER_PRICE[tier] || 99);
+        const cliName = document.getElementById('cliName');
+        if (cliName) cliName.value = name;
+        const cliTitle = document.getElementById('cliTitle');
+        if (cliTitle) cliTitle.value = `${name} — ${BLOCK_LABELS[docBlock] || 'Docs'} (${seats} seats)`;
+        const cliAmt = document.getElementById('cliAmount');
+        if (cliAmt) cliAmt.value = String(seatTotal);
+        const cliCurr = document.getElementById('cliCurrency');
+        if (cliCurr) cliCurr.value = 'USD';
         const gstInp = document.getElementById('gstinInput');
-        if (gstInp && taxId && !gstInp.value) gstInp.value = taxId;
+        if (gstInp && taxId) gstInp.value = taxId;
       });
 
       document.getElementById('btnObAddRole')?.addEventListener('click', () => {

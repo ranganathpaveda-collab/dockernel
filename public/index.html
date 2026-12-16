@@ -1176,12 +1176,27 @@
             return;
           }
           const editor = document.getElementById('editorArea');
-          const firstDraft = data.drafts?.['docs/06-privacy-data-policy.mdx'] || '';
+          const drafts = data.drafts || {};
+          const firstDraft = drafts['docs/06-privacy-data-policy.mdx'] || '';
           if (editor && firstDraft) {
             editor.value = firstDraft;
             editor.dispatchEvent(new Event('input', { bubbles: true }));
           }
-          if (statusEl) statusEl.textContent = `Drafted Privacy, Security & Catalog for ${data.brand}`;
+          if (statusEl) {
+            statusEl.innerHTML = `Drafted for ${data.brand}: ` +
+              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/06-privacy-data-policy.mdx" style="padding:2px 7px;font-size:10.5px;">Privacy (06)</button> ` +
+              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/07-security-auth-compliance.mdx" style="padding:2px 7px;font-size:10.5px;">Security (07)</button> ` +
+              `<button type="button" class="btn btn-sm dk-draft-load" data-key="docs/08-product-user-guide.mdx" style="padding:2px 7px;font-size:10.5px;">Catalog (08)</button>`;
+            statusEl.querySelectorAll('.dk-draft-load').forEach((b) => {
+              b.addEventListener('click', () => {
+                const txt = drafts[b.dataset.key];
+                if (editor && txt) {
+                  editor.value = txt;
+                  editor.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+              });
+            });
+          }
         } catch {
           if (statusEl) statusEl.textContent = 'Network error scanning URL.';
         }
