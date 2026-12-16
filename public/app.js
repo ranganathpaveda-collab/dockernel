@@ -1531,21 +1531,24 @@ els.insertProofBtn.addEventListener('click', () => {
   refreshHistoryBtn?.addEventListener('click', loadHistoryAndLogs);
 })();
 
-const DK_REQUIRED_SECTIONS = {
-  '01-overview': ['Document Control', 'Architecture Overview', 'Glossary', 'System Requirements'],
-  '02-api-reference': ['Document Control', 'Authentication', 'Endpoint Inventory', 'Error Catalog', 'Rate Limits'],
-  '03-operations-guide': ['Document Control', 'Data Models', 'Standard Operating', 'Backup', 'Monitoring'],
-  '04-installation-guide': ['Document Control', 'Prerequisites', 'Installation', 'Verification', 'Rollback'],
-  '05-troubleshooting': ['Document Control', 'Environment Variables', 'Error Codes', 'Diagnostic', 'FAQ'],
-  '06-privacy-data-policy': ['Document Control', 'PII', 'Retention', 'Compliance'],
-  '07-security-auth-compliance': ['Document Control', 'Authentication', 'RBAC', 'Compliance'],
-  '08-product-user-guide': ['Document Control', 'Getting Started', 'Workflows', 'Quotas'],
-  '09-quickstart-sdk-examples': ['Document Control', 'Token Setup', 'Quickstart', 'Verification'],
-  '10-changelog-migration': ['Document Control', 'Current Release', 'Breaking Changes', 'Rollback'],
-  '11-editorial-style-guide': ['Document Control', 'Voice', 'Terminology', 'Formatting'],
-  '11-hardware-safety-sop': ['Document Control', 'Safety', 'Lockout', 'Calibration', 'Firmware'],
-  '12-architecture-rfc': ['Document Control', 'Context', 'Decision', 'Alternatives', 'Rollback'],
-};
+const DK_DEFAULT_CATALOG = [
+  { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview', audience: 'Developers, Architects, Leads', presets: ['all'], requiredSections: ['Architecture Overview', 'System Requirements', 'Glossary', 'RACI'] },
+  { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference', audience: 'Backend & Integration Developers', presets: ['all'], requiredSections: ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'] },
+  { id: 'operations', fileName: 'docs/03-operations-guide.mdx', title: 'Operations & Runbook', audience: 'SRE, DevOps, Operations', presets: ['all'], requiredSections: ['Standard Operating', 'Backup', 'Monitoring', 'On-Call'] },
+  { id: 'installation', fileName: 'docs/04-installation-guide.mdx', title: 'Installation Guide', audience: 'Developers, DevOps Engineers', presets: ['all'], requiredSections: ['Prerequisites', 'Install', 'Verification', 'Rollback'] },
+  { id: 'troubleshooting', fileName: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', audience: 'Support, SRE, Developers', presets: ['all'], requiredSections: ['Error Code', 'Diagnostic', 'FAQ'] },
+  { id: 'privacy', fileName: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance Policy', audience: 'Legal, Compliance, DPO', presets: ['all'], requiredSections: ['Data', 'Retention', 'Compliance'] },
+  { id: 'security', fileName: 'docs/07-security-auth-compliance.mdx', title: 'Security, Auth & Compliance', audience: 'Security Auditors, Architects', presets: ['all'], requiredSections: ['Authentication', 'Access Control', 'Compliance'] },
+  { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide', audience: 'End Users, Clients, Product Managers', presets: ['all'], requiredSections: ['Getting Started', 'Capabilities', 'Workflows', 'Limits'] },
+  { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs', audience: 'New Developers', presets: ['all'], requiredSections: ['Token', 'Quickstart', 'Verification'] },
+  { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
+  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
+  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
+  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+];
+
+let dkGuideCatalog = DK_DEFAULT_CATALOG;
+const DK_REQUIRED_FM_KEYS = ['title', 'guideId', 'version', 'lastUpdated'];
 
 function countWordSyllables(word) {
   const clean = word.toLowerCase().replace(/[^a-z]/g, '');
@@ -1556,36 +1559,54 @@ function countWordSyllables(word) {
   return groups ? Math.max(1, groups.length) : 1;
 }
 
-function evaluateEditorialScore(guideSlug, rawMdx) {
-  const slug = String(guideSlug || '').replace(/^docs\//, '').replace(/\.(md|mdx)$/i, '');
-  const content = String(rawMdx || '');
+function findCatalogEntry(guideSlug, activePreset) {
+  const normalized = String(guideSlug || '').replace(/^docs\//, '').replace(/\.(md|mdx)$/i, '');
+  const matches = dkGuideCatalog.filter((g) => {
+    const base = String(g.fileName || '').replace(/^docs\//, '').replace(/\.(md|mdx)$/i, '');
+    return base === normalized || g.id === normalized;
+  });
+  if (!matches.length) return null;
+  if (activePreset) {
+    const presetMatch = matches.find((g) => Array.isArray(g.presets) && g.presets.includes(activePreset));
+    if (presetMatch) return presetMatch;
+  }
+  return matches[0];
+}
 
-  const hasFrontmatter = /^---\r?\n[\s\S]*?\r?\n---/.test(content);
+function evaluateEditorialScore(guideSlug, rawMdx, activePreset) {
+  const preset = activePreset || els.presetSelect?.value || 'all-purpose';
+  const content = String(rawMdx || '');
+  const catalogEntry = findCatalogEntry(guideSlug, preset);
+  const required = (catalogEntry && catalogEntry.requiredSections) || ['Overview', 'Usage'];
+
+  // 1. Metadata & placeholder tokens (aligned with scripts/score-docs.mjs)
+  const fmMatch = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/m);
+  const fmBlock = fmMatch ? fmMatch[1] : '';
+  const hasFrontmatter = /^---\s*\r?\n[\s\S]*?\ntitle:/m.test(content);
+  const matchedFm = DK_REQUIRED_FM_KEYS.filter((k) => new RegExp(`^${k}:`, 'm').test(fmBlock));
+
   const bodyWithoutCode = content
     .replace(/^---[\s\S]*?---\s*/m, '')
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]+`/g, ' ');
 
-  const placeholderMatches = bodyWithoutCode.match(/\b(TODO|FIXME|TBD|coming soon)\b|\{\{[^}]+\}\}/gi) || [];
-  let metaScore = 10;
-  if (!hasFrontmatter) metaScore -= 4;
-  metaScore -= Math.min(6, placeholderMatches.length * 3);
-  metaScore = Math.max(0, metaScore);
-
+  const placeholderMatches = bodyWithoutCode.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|lorem ipsum|\{\{[^}]+\}\}/gi) || [];
   const passiveMatches =
-    bodyWithoutCode.match(/\b(is|are|was|were|be|been)\s+(automatically\s+)?(generated|preserved|configured|deployed|handled|found)\b/gi) || [];
+    bodyWithoutCode.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b|\bcan be found\b/gi) || [];
   const wordyMatches =
-    bodyWithoutCode.match(/\b(in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
-  const styleDeductions = passiveMatches.length * 3 + wordyMatches.length * 2;
-  const styleScore = Math.max(0, 35 - styleDeductions);
+    bodyWithoutCode.match(/\b(?:in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
 
+  const styleDeductions = placeholderMatches.length * 10 + passiveMatches.length * 2 + wordyMatches.length * 1;
+  const styleScore = Math.max(0, 35 - styleDeductions);
+  const metaScore = placeholderMatches.length === 0 && hasFrontmatter ? 10 : placeholderMatches.length === 0 ? 5 : 0;
+
+  // 2. Readability (aligned with scripts/score-docs.mjs)
   const prose = bodyWithoutCode
     .replace(/^#+\s+.*$/gm, ' ')
-    .replace(/\|[^\n]+\|/g, ' ')
     .replace(/[*_>#-]/g, ' ')
     .trim();
 
-  const sentences = prose.split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 3);
+  const sentences = prose.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
   const words = prose.split(/\s+/).filter((w) => /[a-zA-Z0-9]/.test(w));
   const syllables = words.reduce((sum, w) => sum + countWordSyllables(w), 0);
 
@@ -1593,27 +1614,30 @@ function evaluateEditorialScore(guideSlug, rawMdx) {
   const fkGrade =
     sentences.length && words.length
       ? 0.39 * (words.length / sentences.length) + 11.8 * (syllables / words.length) - 15.59
-      : 8.0;
+      : 0;
 
   let readabilityScore = 30;
   if (avgSentenceLen > 22) readabilityScore -= 8;
   else if (avgSentenceLen > 18) readabilityScore -= 4;
-  if (fkGrade > 13 || fkGrade < 5) readabilityScore -= 8;
-  else if (fkGrade > 11.5) readabilityScore -= 4;
+  if (fkGrade > 13 || fkGrade < 6) readabilityScore -= 10;
+  else if (fkGrade > 11) readabilityScore -= 4;
   readabilityScore = Math.max(0, readabilityScore);
 
+  // 3. Section & Frontmatter Completeness (20 pts sections + 5 pts frontmatter = 25 pts)
   const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
-  const required = DK_REQUIRED_SECTIONS[slug] || ['Document Control', 'Overview'];
   const sectionResults = required.map((req) => ({
     name: req,
     present: headings.some((h) => h.toLowerCase().includes(req.toLowerCase())),
   }));
   const presentCount = sectionResults.filter((s) => s.present).length;
-  const sectionScore = Math.round((presentCount / required.length) * 25);
+  const sectionPts = Math.round((presentCount / required.length) * 20);
+  const fmPts = Math.round((matchedFm.length / DK_REQUIRED_FM_KEYS.length) * 5);
+  const sectionScore = sectionPts + fmPts;
 
-  const total = styleScore + readabilityScore + sectionScore + metaScore;
+  const total = Math.min(100, styleScore + readabilityScore + sectionScore + metaScore);
   return {
     total,
+    preset,
     styleScore,
     passiveCount: passiveMatches.length,
     wordyCount: wordyMatches.length,
@@ -1624,16 +1648,17 @@ function evaluateEditorialScore(guideSlug, rawMdx) {
     sectionResults,
     metaScore,
     hasFrontmatter,
+    missingFrontmatter: DK_REQUIRED_FM_KEYS.filter((k) => !matchedFm.includes(k)),
     placeholderCount: placeholderMatches.length,
   };
 }
 
-function updateLiveEditorialScorecard(guideSlug, rawMdx) {
+function updateLiveEditorialScorecard(guideSlug, rawMdx, activePreset) {
   const badge = document.getElementById('dk-score-badge');
   const panel = document.getElementById('dk-score-panel');
   if (!badge || !panel) return;
 
-  const res = evaluateEditorialScore(guideSlug, rawMdx);
+  const res = evaluateEditorialScore(guideSlug, rawMdx, activePreset);
   const statusClass = res.total >= 90 ? 'dk-score-pass' : res.total >= 75 ? 'dk-score-warn' : 'dk-score-fail';
   const statusTag = res.total >= 90 ? 'PASS' : res.total >= 75 ? 'WARN' : 'FAIL';
 
@@ -1657,14 +1682,14 @@ function updateLiveEditorialScorecard(guideSlug, rawMdx) {
   document.getElementById('dk-b-sections').style.width = `${(res.sectionScore / 25) * 100}%`;
   const missingCount = res.sectionResults.filter((s) => !s.present).length;
   document.getElementById('dk-d-sections').textContent =
-    missingCount === 0 ? 'All required headings present' : `${missingCount} required section(s) missing`;
+    missingCount === 0 ? `All required headings present (${res.preset})` : `${missingCount} required section(s) missing`;
 
   document.getElementById('dk-m-meta').textContent = `${res.metaScore}/10`;
   document.getElementById('dk-b-meta').style.width = `${(res.metaScore / 10) * 100}%`;
   document.getElementById('dk-d-meta').textContent =
-    res.hasFrontmatter && res.placeholderCount === 0
+    res.missingFrontmatter.length === 0 && res.placeholderCount === 0
       ? 'Frontmatter & tokens clean'
-      : `${res.hasFrontmatter ? 'Frontmatter OK' : 'Missing frontmatter'} · ${res.placeholderCount} token(s)`;
+      : `${res.missingFrontmatter.length ? 'Missing: ' + res.missingFrontmatter.join(', ') : 'Frontmatter OK'} · ${res.placeholderCount} token(s)`;
 
   const list = document.getElementById('dk-section-checklist');
   list.innerHTML = res.sectionResults
@@ -1676,6 +1701,24 @@ function updateLiveEditorialScorecard(guideSlug, rawMdx) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  fetch('/api/workspace/catalog')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.catalog) && data.catalog.length) {
+        dkGuideCatalog = data.catalog;
+        if (els.editorArea?.value) {
+          updateLiveEditorialScorecard(els.activeFileLabel?.textContent || '', els.editorArea.value);
+        }
+      }
+    })
+    .catch(() => {});
+
+  els.presetSelect?.addEventListener('change', () => {
+    if (els.editorArea?.value) {
+      updateLiveEditorialScorecard(els.activeFileLabel?.textContent || '', els.editorArea.value, els.presetSelect.value);
+    }
+  });
+
   const badge = document.getElementById('dk-score-badge');
   const panel = document.getElementById('dk-score-panel');
   const chevron = document.getElementById('dk-score-chevron');

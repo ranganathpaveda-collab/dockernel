@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkspace } from './engine/scanner.mjs';
 import { hybridSearchWorkspace } from './engine/vector-rag.mjs';
-import { generateDocumentation, patchDriftedDocs, getIndustryPresets } from './engine/generator.mjs';
+import { generateDocumentation, patchDriftedDocs, getIndustryPresets, GUIDE_CATALOG } from './engine/generator.mjs';
 import { verifyEndpoint } from './engine/runner.mjs';
 import { crawlUiWalkthrough } from './engine/ui-crawler.mjs';
 import { runCliVerification } from './engine/cli-runner.mjs';
@@ -133,6 +133,10 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, { presets: getIndustryPresets() });
       }
 
+      if (pathname === '/api/workspace/catalog' && req.method === 'GET') {
+        return sendJson(res, 200, { catalog: GUIDE_CATALOG });
+      }
+
       if (pathname === '/api/workspace/scan' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const targetDir = body.rootDir || defaultRootDir;
@@ -140,7 +144,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         const recommendation = await recommendGuides(scan, body.preset || 'all-purpose');
         const autoUpgradeStatus = await maybeRunBackgroundAutoUpgrade(targetDir, scan).catch(() => ({ autoUpgraded: false }));
         const finalScan = autoUpgradeStatus?.autoUpgraded ? await scanWorkspace(targetDir) : scan;
-        return sendJson(res, 200, { ...finalScan, recommendation, autoUpgradeStatus });
+        return sendJson(res, 200, { ...finalScan, recommendation, autoUpgradeStatus, guideCatalog: GUIDE_CATALOG });
       }
 
       if (pathname === '/api/workspace/recommend' && req.method === 'POST') {
