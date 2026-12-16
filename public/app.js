@@ -1837,20 +1837,29 @@ function openGuideInStudioEditor(fileName, content) {
   }
 }
 
-function scrollEditorToSectionTarget(missingSectionName = '') {
+function buildMissingSectionStarterBlock(sectionName = '') {
+  const cleanTitle = String(sectionName || '').trim() || 'Additional Details';
+  const headingTitle = /^#{1,6}\s+/.test(cleanTitle) ? cleanTitle : `## ${cleanTitle}`;
+  return `${headingTitle}\n\nDocument the key requirements, procedures, and verification checks for ${cleanTitle.replace(/^#+\s*/, '')} here.\n`;
+}
+
+function scrollEditorToSectionTarget(missingSectionName = '', options = {}) {
   const editor = els.editorArea || document.getElementById('editorArea');
   if (!editor) return;
 
-  const text = editor.value || '';
+  const { insertStarter = true } = options;
+  let text = editor.value || '';
   const normalizedTarget = String(missingSectionName || '').trim().toLowerCase();
 
   let targetIndex = -1;
+  let matchedHeading = false;
   if (normalizedTarget) {
     const lines = text.split('\n');
     let offset = 0;
     for (const line of lines) {
       if (/^#{1,4}\s+/.test(line) && line.toLowerCase().includes(normalizedTarget)) {
         targetIndex = offset;
+        matchedHeading = true;
         break;
       }
       offset += line.length + 1;
@@ -1862,15 +1871,35 @@ function scrollEditorToSectionTarget(missingSectionName = '') {
     targetIndex = relNavMatch && typeof relNavMatch.index === 'number' ? relNavMatch.index : text.length;
   }
 
-  editor.focus({ preventScroll: true });
-  if (typeof editor.setSelectionRange === 'function') {
-    editor.setSelectionRange(targetIndex, targetIndex);
+  let insertedLength = 0;
+  if (insertStarter && normalizedTarget && !matchedHeading) {
+    const starterBlock = buildMissingSectionStarterBlock(missingSectionName);
+    const before = text.slice(0, targetIndex);
+    const after = text.slice(targetIndex);
+
+    const needsLeadingBlank = before.length > 0 && !before.endsWith('\n\n');
+    const prefix = before.endsWith('\n') ? (needsLeadingBlank ? '\n' : '') : '\n\n';
+    const suffix = after.length > 0 && !after.startsWith('\n\n') ? (after.startsWith('\n') ? '\n' : '\n\n') : '';
+    const payload = `${prefix}${starterBlock}${suffix}`;
+
+    text = `${before}${payload}${after}`;
+    editor.value = text;
+    insertedLength = payload.length;
+
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    editor.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  const prefix = text.slice(0, targetIndex);
-  const lineRatio = text.length > 0 ? prefix.split('\n').length / Math.max(1, text.split('\n').length) : 1;
+  const cursorPos = Math.min(text.length, targetIndex + insertedLength);
+  editor.focus({ preventScroll: true });
+  if (typeof editor.setSelectionRange === 'function') {
+    editor.setSelectionRange(cursorPos, cursorPos);
+  }
+
+  const linesBeforeCursor = text.slice(0, cursorPos).split('\n').length;
+  const totalLines = Math.max(1, text.split('\n').length);
   const maxScroll = Math.max(0, editor.scrollHeight - editor.clientHeight);
-  editor.scrollTop = Math.round(maxScroll * lineRatio);
+  editor.scrollTop = Math.round(maxScroll * (linesBeforeCursor / totalLines));
 
   const preview = els.previewPane || document.getElementById('previewPane');
   if (preview && normalizedTarget) {
@@ -1883,7 +1912,7 @@ function scrollEditorToSectionTarget(missingSectionName = '') {
   }
 }
 
-function jumpToGuideMissingSection(fileName, missingSections = [], bundleFiles = {}) {
+function jumpToGuideMissingSection(fileName, missingSections = [], bundleFiles = {}, options = {}) {
   const fileContent =
     bundleFiles && Object.prototype.hasOwnProperty.call(bundleFiles, fileName)
       ? bundleFiles[fileName]
@@ -1894,7 +1923,7 @@ function jumpToGuideMissingSection(fileName, missingSections = [], bundleFiles =
 
   const firstMissing = Array.isArray(missingSections) && missingSections.length > 0 ? missingSections[0] : '';
   requestAnimationFrame(() => {
-    scrollEditorToSectionTarget(firstMissing);
+    scrollEditorToSectionTarget(firstMissing, options);
   });
 }
 
