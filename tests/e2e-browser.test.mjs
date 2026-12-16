@@ -145,10 +145,15 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       document.getElementById('settingsModal')?.classList.contains('hidden')
     );
 
-    // 8. Export Readiness Modal + Click-to-Jump Starter Insertion + Versioned Release
+    // 8. Export Readiness Modal + Multi-Step Click-to-Jump & LIFO Undo + Versioned Release
     await page.selectOption('#presetSelect', 'fintech');
     const originalOverview = await page.locator('#editorArea').inputValue();
-    await page.fill('#editorArea', originalOverview.replace(/##\s*6\.\s*Stakeholder RACI Matrix[\s\S]*?(?=##\s*7\.)/i, ''));
+    const twoMissing = originalOverview
+      .replace(/##\s*4\.\s*Glossary & Key Concepts[\s\S]*?(?=##\s*5\.)/i, '')
+      .replace(/##\s*6\.\s*Stakeholder RACI Matrix[\s\S]*?(?=##\s*7\.)/i, '');
+    await page.fill('#editorArea', twoMissing);
+
+    // Insert 1st missing scaffold (Glossary)
     await page.click('#exportBtn');
     await page.waitForFunction(() =>
       !document.getElementById('exportReadinessModal')?.classList.contains('hidden')
@@ -161,18 +166,42 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.click('.dk-export-jump-btn');
     await page.waitForFunction(() =>
       document.getElementById('exportReadinessModal')?.classList.contains('hidden') &&
+      (document.getElementById('editorArea')?.value || '').includes('## Glossary')
+    );
+
+    // Insert 2nd missing scaffold (Stakeholder RACI Matrix)
+    await page.click('#exportBtn');
+    await page.waitForSelector('.dk-export-jump-btn');
+    await page.click('.dk-export-jump-btn');
+    await page.waitForFunction(() =>
+      document.getElementById('exportReadinessModal')?.classList.contains('hidden') &&
       (document.getElementById('editorArea')?.value || '').includes('## Stakeholder RACI Matrix')
     );
-    const updatedEditorVal = await page.locator('#editorArea').inputValue();
-    assert.match(updatedEditorVal, /## Stakeholder RACI Matrix/);
-    assert.match(updatedEditorVal, /\*\*fintech\*\*/);
+    const bothInsertedVal = await page.locator('#editorArea').inputValue();
+    assert.match(bothInsertedVal, /## Glossary/);
+    assert.match(bothInsertedVal, /## Stakeholder RACI Matrix/);
+    assert.match(bothInsertedVal, /\*\*fintech\*\*/);
     await page.waitForFunction(() =>
       /Score:\s*(9\d|100)\/100/.test(document.getElementById('dk-score-label')?.textContent || '')
     );
-    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), true, 'Undo scaffold button should appear after insertion');
+
+    // Verify stack depth indicator (2) and reverse-order LIFO undo
+    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), true);
+    assert.match((await page.locator('#dk-undo-scaffold-btn').textContent()) || '', /\(2\)/);
+
+    // 1st undo pops RACI, keeps Glossary
     await page.click('#dk-undo-scaffold-btn');
-    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), false, 'Undo scaffold button should hide after undo');
-    assert.doesNotMatch(await page.locator('#editorArea').inputValue(), /## Stakeholder RACI Matrix/);
+    const afterFirstUndo = await page.locator('#editorArea').inputValue();
+    assert.doesNotMatch(afterFirstUndo, /## Stakeholder RACI Matrix/);
+    assert.match(afterFirstUndo, /## Glossary/);
+    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), true);
+    assert.doesNotMatch((await page.locator('#dk-undo-scaffold-btn').textContent()) || '', /\(2\)/);
+
+    // 2nd undo pops Glossary, hides button
+    await page.click('#dk-undo-scaffold-btn');
+    const afterSecondUndo = await page.locator('#editorArea').inputValue();
+    assert.doesNotMatch(afterSecondUndo, /## Glossary/);
+    assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), false);
     await page.fill('#editorArea', originalOverview);
 
     await page.click('#releaseBtn');

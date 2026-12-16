@@ -311,6 +311,9 @@ async function openFile(relPath) {
   const root = encodeURIComponent(els.rootDirInput.value.trim());
   const rel = encodeURIComponent(relPath);
   const data = await api(`/api/workspace/file?root=${root}&relPath=${rel}`);
+  if (typeof clearLastScaffoldSnapshot === 'function' && activeRelPath !== relPath) {
+    clearLastScaffoldSnapshot();
+  }
   activeRelPath = relPath;
   els.activeFileLabel.textContent = relPath;
   els.editorArea.value = data.content;
