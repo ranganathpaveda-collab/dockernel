@@ -506,13 +506,16 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
 
       if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && req.method === 'POST') {
         const body = await readJsonBody(req);
+        const altText = String(body.altText || body.title || body.prompt || 'DocKernel 4K Visual').trim();
         const visual = build4kVisualArtifact({
           title: body.title || body.prompt || 'DocKernel 4K Architecture',
           subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
           productType: body.productType || 'software',
           nodes: body.nodes,
           kind: body.kind || 'architecture',
+          alt: altText,
         });
+        let assetPath = `assets/4k/${(body.slug || 'studio-4k-visual').replace(/[^a-z0-9_-]/gi, '-')}.svg`;
         if (body.saveToDisk) {
           const disk = await write4kDiagramToDisk({
             rootDir: body.rootDir || defaultRootDir,
@@ -520,8 +523,19 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
             svg: visual.svg,
           });
           visual.relPath = disk.relPath;
+          assetPath = disk.relPath.replace(/^docs\//, '');
         }
-        return sendJson(res, 200, { ok: true, mode: 'deterministic', visual });
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'deterministic-4k',
+          provider: 'dockernel-svg-4k',
+          resolution: '3840x2160',
+          mimeType: 'image/svg+xml',
+          dataUrl: visual.dataUrl,
+          assetPath,
+          altText,
+          visual,
+        });
       }
 
       if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {

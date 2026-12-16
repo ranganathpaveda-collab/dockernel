@@ -566,6 +566,20 @@ export async function exportAllFormats(rootDir) {
         )
         .join('')}</div>`
     : '';
+  let gallery4kHtml = '';
+  try {
+    const dir4k = path.join(docsDir, 'assets', '4k');
+    const files4k = (await fs.readdir(dir4k, { withFileTypes: true }))
+      .filter((e) => e.isFile() && /\.(png|svg|jpe?g|webp)$/i.test(e.name))
+      .map((e) => e.name)
+      .sort();
+    if (files4k.length > 0) {
+      gallery4kHtml = `<div class="doc-section"><h2>4K Visuals &amp; Architecture Blueprints (3840&times;2160)</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">${files4k
+        .map((f) => `<figure style="margin:0;border:1px solid #243154;border-radius:8px;padding:8px;background:#070b18;"><img src="./assets/4k/${escHtml(f)}" alt="${escHtml(f)} 4K visual" data-resolution="3840x2160" style="width:100%;height:auto;border-radius:6px;" /><figcaption style="font-size:11px;color:#94a3b8;margin-top:6px;">${escHtml(f)} (3840&times;2160)</figcaption></figure>`)
+        .join('')}</div></div>`;
+    }
+  } catch {}
+
   const llmsLines = [
     `# ${projectName}`,
     '',
@@ -623,7 +637,7 @@ export async function exportAllFormats(rootDir) {
     orgName: policy.orgName,
     navLinks,
     htmlSections,
-    videoSectionHtml,
+    videoSectionHtml: `${videoSectionHtml}${gallery4kHtml}`,
     accessCode,
     versionSnapshots,
   });

@@ -10,6 +10,7 @@
     const modeSel = document.getElementById('drawModeSelect');
     const engineSel = document.getElementById('drawEngineSelect');
     const promptInp = document.getElementById('drawPromptInput');
+    const altInp = document.getElementById('drawingAltInput');
     const themeSel = document.getElementById('drawThemeSelect');
     const btnGen = document.getElementById('btnGenDrawing');
     const btn4kPng = document.getElementById('btnDownload4kPng');
@@ -232,10 +233,9 @@
       if (!editor) return;
       if (!currentMermaid) renderDiagram('topology', '');
       const slug = (modeSel?.value || 'topology').replace(/[^a-z0-9_-]/gi, '-');
-      const altText = currentVisual?.alt || `Architecture ${slug} 4K diagram`;
-      const assetBlock = currentVisual?.relPath
-        ? `![${altText}](./${currentVisual.relPath})\n\n`
-        : '';
+      const altText = (altInp?.value || '').trim() || currentVisual?.alt || `Architecture ${slug} 4K diagram`;
+      const assetPath = currentVisual?.assetPath || (currentVisual?.relPath ? currentVisual.relPath.replace(/^docs\//, '') : `assets/4k/${slug}.svg`);
+      const assetBlock = `![${altText}](${assetPath})\n\n`;
       editor.value = (editor.value || '').trimEnd() +
         `\n\n<!-- DOCKERNEL_ASSET:studio-${slug} intent="architecture-topology" -->\n## Architecture Blueprint\n\n${assetBlock}${currentMermaid}\n<!-- /DOCKERNEL_ASSET:studio-${slug} -->\n`;
       editor.dispatchEvent(new Event('input', { bubbles: true }));
