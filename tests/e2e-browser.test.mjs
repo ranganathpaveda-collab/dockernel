@@ -410,6 +410,11 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const guideHref = await page.locator('#dkOpenHtmlGuideLink').getAttribute('href');
     assert.match(guideHref || '', /^\/guides\//);
     await page.click('#dkSyncHtmlGuideBtn');
+    // 14b. 4K Drawings Tab -> Generate & Insert DOCKERNEL_ASSET into MDX
+    await page.click('.runner-tabs .tab-btn[data-tab="drawings"]');
+    await page.click('#btnGenDrawing');
+    await page.click('#btnInsertDrawingMdx');
+    assert.match(await page.locator('#editorArea').inputValue(), /<!-- DOCKERNEL_ASSET:studio-/);
     await page.goto(`${baseUrl}${guideHref}`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#gvFeaturesGrid .gv-card');
     assert.ok((await page.locator('#gvFeaturesGrid .gv-card').count()) >= 5);

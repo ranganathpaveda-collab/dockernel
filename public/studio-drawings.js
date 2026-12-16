@@ -8,6 +8,7 @@
 (function () {
   function initStudioDrawings() {
     const modeSel = document.getElementById('drawModeSelect');
+    const engineSel = document.getElementById('drawEngineSelect');
     const promptInp = document.getElementById('drawPromptInput');
     const themeSel = document.getElementById('drawThemeSelect');
     const btnGen = document.getElementById('btnGenDrawing');
@@ -24,6 +25,7 @@
 
     let currentSvg = '';
     let currentMermaid = '';
+    let currentVisual = null;
     let sketchStrokes = 0;
 
     function getDiscoveredContext() {
@@ -137,7 +139,30 @@
       if (statusEl) statusEl.textContent = `Rendered "${title}" (${nodes.length} nodes, 4K vector ready)`;
     }
 
-    btnGen.addEventListener('click', () => {
+    btnGen.addEventListener('click', async () => {
+      if (engineSel?.value === 'ai') {
+        if (statusEl) statusEl.textContent = 'Generating 4K visual via Cloudflare Workers AI...';
+        try {
+          const r = await fetch('/api/studio/generate-visual', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'ai',
+              title: promptInp?.value.trim() || 'Product Architecture Visual',
+              prompt: promptInp?.value.trim() || 'Clean technical product diagram',
+              productType: window.DocKernelClientContext?.productType || 'software',
+            }),
+          });
+          const data = await r.json();
+          if (data?.visual) {
+            currentVisual = data.visual;
+            previewEl.innerHTML = `<img src="${data.visual.dataUrl}" alt="${data.visual.alt || 'Generated 4K Visual'}" style="width:100%;height:auto;display:block;" />`;
+            if (statusEl) statusEl.textContent = `Rendered 4K visual (${data.mode || 'deterministic'})`;
+            return;
+          }
+        } catch {}
+      }
+      currentVisual = null;
       renderDiagram(modeSel?.value || 'topology', promptInp?.value || '');
     });
     modeSel?.addEventListener('change', () => renderDiagram(modeSel.value, promptInp?.value || ''));
@@ -206,7 +231,13 @@
       const editor = document.getElementById('editorArea') || document.getElementById('mdxEditor');
       if (!editor) return;
       if (!currentMermaid) renderDiagram('topology', '');
-      editor.value = (editor.value || '').trimEnd() + '\n\n## Architecture Blueprint\n\n' + currentMermaid + '\n';
+      const slug = (modeSel?.value || 'topology').replace(/[^a-z0-9_-]/gi, '-');
+      const altText = currentVisual?.alt || `Architecture ${slug} 4K diagram`;
+      const assetBlock = currentVisual?.relPath
+        ? `![${altText}](./${currentVisual.relPath})\n\n`
+        : '';
+      editor.value = (editor.value || '').trimEnd() +
+        `\n\n<!-- DOCKERNEL_ASSET:studio-${slug} intent="architecture-topology" -->\n## Architecture Blueprint\n\n${assetBlock}${currentMermaid}\n<!-- /DOCKERNEL_ASSET:studio-${slug} -->\n`;
       editor.dispatchEvent(new Event('input', { bubbles: true }));
       if (statusEl) statusEl.textContent = 'Inserted 4K Architecture Diagram into active MDX!';
     });

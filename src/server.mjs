@@ -36,6 +36,7 @@ import {
 } from '../cloudflare/routes/enquiries.mjs';
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
+import { write4kDiagramToDisk } from './engine/visual-disk.mjs';
 import {
   getDashboardState,
   createInviteLink,
@@ -503,16 +504,24 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, { ok: true, guide: gStore[wsSlug] });
       }
 
-      if (pathname === '/api/studio/render-4k-visual' && req.method === 'POST') {
+      if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && req.method === 'POST') {
         const body = await readJsonBody(req);
         const visual = build4kVisualArtifact({
-          title: body.title || 'DocKernel 4K Architecture',
+          title: body.title || body.prompt || 'DocKernel 4K Architecture',
           subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
           productType: body.productType || 'software',
           nodes: body.nodes,
           kind: body.kind || 'architecture',
         });
-        return sendJson(res, 200, { ok: true, visual });
+        if (body.saveToDisk) {
+          const disk = await write4kDiagramToDisk({
+            rootDir: body.rootDir || defaultRootDir,
+            slug: body.slug || 'studio-4k-visual',
+            svg: visual.svg,
+          });
+          visual.relPath = disk.relPath;
+        }
+        return sendJson(res, 200, { ok: true, mode: 'deterministic', visual });
       }
 
       if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {

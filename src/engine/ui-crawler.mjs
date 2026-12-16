@@ -19,9 +19,9 @@ export async function loadPlaywright() {
   return null;
 }
 
-async function highlightElement(page, selector) {
+async function highlightElement(page, selector, stepNumber = null) {
   if (!selector) return;
-  await page.evaluate((sel) => {
+  await page.evaluate(({ sel, num }) => {
     const prev = document.getElementById('__dockernel_highlight');
     if (prev) prev.remove();
     const el = document.querySelector(sel);
@@ -41,8 +41,30 @@ async function highlightElement(page, selector) {
       pointer-events: none;
       z-index: 999999;
     `;
+    if (num !== null && num !== undefined) {
+      const badge = document.createElement('span');
+      badge.textContent = String(num);
+      badge.style.cssText = `
+        position: absolute;
+        top: -12px;
+        left: -12px;
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      `;
+      box.appendChild(badge);
+    }
     document.body.appendChild(box);
-  }, selector);
+  }, { sel: selector, num: stepNumber });
 }
 
 /**
@@ -60,16 +82,23 @@ export async function crawlUiWalkthrough(opts) {
   }
 
   const resolvedRoot = path.resolve(opts.rootDir);
-  const assetsDir = path.join(resolvedRoot, 'docs', 'assets');
+  const hd4k = Boolean(opts.hd4k);
+  const assetsDir = hd4k
+    ? path.join(resolvedRoot, 'docs', 'assets', '4k')
+    : path.join(resolvedRoot, 'docs', 'assets');
   await fs.mkdir(assetsDir, { recursive: true });
 
   const slug = (opts.slug || 'app-screen').replace(/[^a-z0-9-_]/gi, '-').toLowerCase();
-  const screenshotRel = `docs/assets/${slug}.png`;
+  const screenshotRel = hd4k ? `docs/assets/4k/${slug}.png` : `docs/assets/${slug}.png`;
   const screenshotAbs = path.join(resolvedRoot, screenshotRel);
 
   const browser = await pw.chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const page = await browser.newPage(
+      hd4k
+        ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }
+        : { viewport: { width: 1280, height: 800 } }
+    );
     await page.goto(opts.url, { waitUntil: 'networkidle', timeout: 20000 });
     await page.screenshot({ path: screenshotAbs, fullPage: false });
 
@@ -132,7 +161,7 @@ capturedAt: "${new Date().toISOString()}"
 
 > **[VERIFIED UI CAPTURE]** Crawled \`${opts.url}\` in headless Chromium.
 
-![${uiSummary.title}](./assets/${slug}.png)
+![${uiSummary.title}](./${hd4k ? 'assets/4k/' : 'assets/'}${slug}.png)
 
 ${stepsSection}
 

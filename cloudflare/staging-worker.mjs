@@ -20,6 +20,7 @@ import {
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
+import { redactSensitiveData } from '../src/engine/redactor.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -1864,39 +1865,52 @@ export default {
       return jsonRes({ ok: true, guide });
     }
 
-    if (pathname === '/api/studio/render-4k-visual' && request.method === 'POST') {
+    if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
       const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
       if (rbacErr) return rbacErr;
-      if (body.mode === 'ai' && env?.AI && body.prompt) {
-        try {
-          const aiImg = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
-            prompt: String(body.prompt).slice(0, 400),
-          });
-          if (aiImg?.image) {
-            return jsonRes({
-              ok: true,
-              visual: {
-                id: 'ai-' + Math.random().toString(16).slice(2, 8),
-                title: body.title || 'AI Product Visual',
-                alt: `${body.title || 'Product visual'} (Cloudflare Workers AI)`,
-                resolution: '3840x2160',
-                format: 'png',
-                dataUrl: `data:image/png;base64,${aiImg.image}`,
-              },
-            });
-          }
-        } catch {}
+      const pt = String(body.productType || 'software').toLowerCase();
+      const rawPrompt = String(body.prompt || body.title || 'Technical product architecture').slice(0, 400);
+      const { redacted: cleanPrompt } = redactSensitiveData(rawPrompt);
+      const typePrefix = pt === 'hardware'
+        ? 'Anodized industrial IoT hardware gateway enclosure, clean studio lighting, technical diagram:'
+        : pt === 'hybrid'
+          ? 'Connected IoT edge device and cloud API topology, dark crystal technical aesthetic:'
+          : 'Modern SaaS developer platform UI and architecture diagram, dark glassmorphic aesthetic:';
+
+      if (body.mode === 'ai' && env?.AI) {
+        const fullPrompt = `${typePrefix} ${cleanPrompt}`.slice(0, 500);
+        for (const modelId of ['@cf/black-forest-labs/flux-2-klein-4b', '@cf/black-forest-labs/flux-1-schnell']) {
+          try {
+            const aiImg = await env.AI.run(modelId, { prompt: fullPrompt });
+            if (aiImg?.image) {
+              return jsonRes({
+                ok: true,
+                mode: 'ai',
+                model: modelId,
+                visual: {
+                  id: 'ai-' + Math.random().toString(16).slice(2, 8),
+                  title: body.title || 'AI Product Visual',
+                  alt: `${body.title || cleanPrompt} (Cloudflare Workers AI)`,
+                  caption: `Generated via ${modelId}`,
+                  resolution: '3840x2160',
+                  format: 'png',
+                  dataUrl: `data:image/png;base64,${aiImg.image}`,
+                },
+              });
+            }
+          } catch {}
+        }
       }
       const visual = build4kVisualArtifact({
-        title: body.title || 'DocKernel 4K Architecture',
-        subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
-        productType: body.productType || 'software',
+        title: body.title || cleanPrompt || 'DocKernel 4K Architecture',
+        subtitle: body.subtitle || `Deterministic 3840x2160 Blueprint (${pt})`,
+        productType: pt,
         nodes: body.nodes,
         kind: body.kind || 'architecture',
       });
-      return jsonRes({ ok: true, visual });
+      return jsonRes({ ok: true, mode: 'deterministic', visual });
     }
 
     if (pathname === '/api/workspace/billing/tax-invoice' && request.method === 'GET') {
@@ -2041,39 +2055,52 @@ export default {
       return jsonRes({ ok: true, guide });
     }
 
-    if (pathname === '/api/studio/render-4k-visual' && request.method === 'POST') {
+    if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
       const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
       if (rbacErr) return rbacErr;
-      if (body.mode === 'ai' && env?.AI && body.prompt) {
-        try {
-          const aiImg = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', {
-            prompt: String(body.prompt).slice(0, 400),
-          });
-          if (aiImg?.image) {
-            return jsonRes({
-              ok: true,
-              visual: {
-                id: 'ai-' + Math.random().toString(16).slice(2, 8),
-                title: body.title || 'AI Product Visual',
-                alt: `${body.title || 'Product visual'} (Cloudflare Workers AI)`,
-                resolution: '3840x2160',
-                format: 'png',
-                dataUrl: `data:image/png;base64,${aiImg.image}`,
-              },
-            });
-          }
-        } catch {}
+      const pt = String(body.productType || 'software').toLowerCase();
+      const rawPrompt = String(body.prompt || body.title || 'Technical product architecture').slice(0, 400);
+      const { redacted: cleanPrompt } = redactSensitiveData(rawPrompt);
+      const typePrefix = pt === 'hardware'
+        ? 'Anodized industrial IoT hardware gateway enclosure, clean studio lighting, technical diagram:'
+        : pt === 'hybrid'
+          ? 'Connected IoT edge device and cloud API topology, dark crystal technical aesthetic:'
+          : 'Modern SaaS developer platform UI and architecture diagram, dark glassmorphic aesthetic:';
+
+      if (body.mode === 'ai' && env?.AI) {
+        const fullPrompt = `${typePrefix} ${cleanPrompt}`.slice(0, 500);
+        for (const modelId of ['@cf/black-forest-labs/flux-2-klein-4b', '@cf/black-forest-labs/flux-1-schnell']) {
+          try {
+            const aiImg = await env.AI.run(modelId, { prompt: fullPrompt });
+            if (aiImg?.image) {
+              return jsonRes({
+                ok: true,
+                mode: 'ai',
+                model: modelId,
+                visual: {
+                  id: 'ai-' + Math.random().toString(16).slice(2, 8),
+                  title: body.title || 'AI Product Visual',
+                  alt: `${body.title || cleanPrompt} (Cloudflare Workers AI)`,
+                  caption: `Generated via ${modelId}`,
+                  resolution: '3840x2160',
+                  format: 'png',
+                  dataUrl: `data:image/png;base64,${aiImg.image}`,
+                },
+              });
+            }
+          } catch {}
+        }
       }
       const visual = build4kVisualArtifact({
-        title: body.title || 'DocKernel 4K Architecture',
-        subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
-        productType: body.productType || 'software',
+        title: body.title || cleanPrompt || 'DocKernel 4K Architecture',
+        subtitle: body.subtitle || `Deterministic 3840x2160 Blueprint (${pt})`,
+        productType: pt,
         nodes: body.nodes,
         kind: body.kind || 'architecture',
       });
-      return jsonRes({ ok: true, visual });
+      return jsonRes({ ok: true, mode: 'deterministic', visual });
     }
 
     if (pathname === '/api/workspace/invite/revoke' && request.method === 'POST') {
