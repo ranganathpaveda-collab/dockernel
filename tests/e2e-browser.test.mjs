@@ -145,7 +145,10 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       document.getElementById('settingsModal')?.classList.contains('hidden')
     );
 
-    // 8. Export Readiness Modal + Versioned Release & Export
+    // 8. Export Readiness Modal + Click-to-Jump Starter Insertion + Versioned Release
+    await page.selectOption('#presetSelect', 'fintech');
+    const originalOverview = await page.locator('#editorArea').inputValue();
+    await page.fill('#editorArea', originalOverview.replace(/##\s*6\.\s*Stakeholder RACI Matrix[\s\S]*?(?=##\s*7\.)/i, ''));
     await page.click('#exportBtn');
     await page.waitForFunction(() =>
       !document.getElementById('exportReadinessModal')?.classList.contains('hidden')
@@ -154,9 +157,17 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     assert.match(exportScoreText || '', /Score:\s*\d+\/100/);
     const exportChecklistCount = await page.locator('#exportMissingSections li').count();
     assert.ok(exportChecklistCount >= 3, 'Export modal should list required sections');
-    await page.click('#closeExportModalBtn');
+    await page.waitForSelector('.dk-export-jump-btn');
+    await page.click('.dk-export-jump-btn');
     await page.waitForFunction(() =>
-      document.getElementById('exportReadinessModal')?.classList.contains('hidden')
+      document.getElementById('exportReadinessModal')?.classList.contains('hidden') &&
+      (document.getElementById('editorArea')?.value || '').includes('## Stakeholder RACI Matrix')
+    );
+    const updatedEditorVal = await page.locator('#editorArea').inputValue();
+    assert.match(updatedEditorVal, /## Stakeholder RACI Matrix/);
+    assert.match(updatedEditorVal, /\*\*fintech\*\*/);
+    await page.waitForFunction(() =>
+      /Score:\s*(9\d|100)\/100/.test(document.getElementById('dk-score-label')?.textContent || '')
     );
 
     await page.click('#releaseBtn');
