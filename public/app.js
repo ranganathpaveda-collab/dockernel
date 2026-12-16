@@ -1008,7 +1008,7 @@ document.getElementById('fsCopilotProof')?.addEventListener('click', async () =>
     if (ed && res.mdxBlock) {
       ed.value = `${(ed.value || '').trimEnd()}\n\n${res.mdxBlock}\n`;
       ed.dispatchEvent(new Event('input', { bubbles: true }));
-      showToast(`Attached [VERIFIED LIVE] HTTP ${res.status} (${res.latencyMs}ms)`);
+      showToast(`Verified & attached live proof: HTTP ${res.status} (${res.latencyMs}ms)`);
     } else {
       showToast(`Verified HTTP ${res.status || 200}`);
     }
