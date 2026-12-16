@@ -1,22 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
 
-const REQUIRED_SECTIONS = {
-  '01-overview': ['Architecture Overview', 'System Requirements', 'Glossary'],
-  '02-api-reference': ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'],
-  '03-operations-guide': ['Standard Operating', 'Backup', 'Monitoring'],
-  '04-installation-guide': ['Prerequisites', 'Install', 'Verification'],
-  '05-troubleshooting': ['Error Code', 'Diagnostic', 'FAQ'],
-  '06-privacy-data-policy': ['Data', 'Retention', 'Compliance'],
-  '07-security-auth-compliance': ['Authentication', 'Access Control', 'Compliance'],
-  '08-product-user-guide': ['Capabilities', 'Workflows', 'Limits'],
-  '09-quickstart-sdk-examples': ['Token', 'Quickstart', 'Verification'],
-  '10-changelog-migration': ['Release', 'Breaking Changes', 'Checklist'],
-  '11-editorial-style-guide': ['Voice', 'Terminology', 'Formatting'],
-  '12-architecture-rfc': ['Context', 'Decision', 'Alternatives', 'Rollback'],
-  '11-hardware-safety-sop': ['PPE', 'Lockout', 'Calibration'],
+const SECTION_REQUIREMENTS_BY_ID = {
+  overview: ['Architecture Overview', 'System Requirements', 'Glossary'],
+  'api-reference': ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'],
+  operations: ['Standard Operating', 'Backup', 'Monitoring'],
+  installation: ['Prerequisites', 'Install', 'Verification'],
+  troubleshooting: ['Error Code', 'Diagnostic', 'FAQ'],
+  privacy: ['Data', 'Retention', 'Compliance'],
+  security: ['Authentication', 'Access Control', 'Compliance'],
+  'product-guide': ['Capabilities', 'Workflows', 'Limits'],
+  quickstart: ['Token', 'Quickstart', 'Verification'],
+  changelog: ['Release', 'Breaking Changes', 'Checklist'],
+  'editorial-style': ['Voice', 'Terminology', 'Formatting'],
+  'architecture-rfc': ['Context', 'Decision', 'Alternatives', 'Rollback'],
+  'hardware-safety': ['PPE', 'Lockout', 'Calibration'],
 };
+
+const CATALOG_BY_SLUG = Object.fromEntries(
+  GUIDE_CATALOG.map((g) => [path.basename(g.fileName, path.extname(g.fileName)), g])
+);
 
 function stripCodeAndFrontmatter(raw) {
   return raw
@@ -34,11 +39,46 @@ function countSyllables(word) {
   return matches ? Math.max(1, matches.length) : 1;
 }
 
-export function scoreMarkdownDoc(filePath, content) {
-  const base = path.basename(filePath, path.extname(filePath));
-  const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
-  const required = REQUIRED_SECTIONS[base] ?? ['Overview', 'Usage'];
+function computeStyleAndCompliance(content, valeAlerts = null) {
+  let styleScore = 35;
+  let valeSummary = { errors: 0, warnings: 0, suggestions: 0 };
 
+  if (Array.isArray(valeAlerts) && valeAlerts.length > 0) {
+    for (const a of valeAlerts) {
+      const sev = String(a.Severity || '').toLowerCase();
+      if (sev === 'error') {
+        valeSummary.errors++;
+        styleScore -= 10;
+      } else if (sev === 'warning') {
+        valeSummary.warnings++;
+        styleScore -= 3;
+      } else {
+        valeSummary.suggestions++;
+        styleScore -= 1;
+      }
+    }
+  } else {
+    const proseOnly = stripCodeAndFrontmatter(content);
+    const placeholders = proseOnly.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|\{\{[^}]+\}\}/gi) || [];
+    const passives = proseOnly.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b/gi) || [];
+    const wordy = proseOnly.match(/\b(?:in order to|due to the fact that|at this point in time|prior to)\b/gi) || [];
+    valeSummary = { errors: placeholders.length, warnings: passives.length, suggestions: wordy.length };
+    styleScore -= placeholders.length * 10 + passives.length * 2 + wordy.length * 1;
+  }
+
+  styleScore = Math.max(0, styleScore);
+  const hasFrontmatter = /^---\s*\n[\s\S]*?\ntitle:/m.test(content);
+  const complianceScore = valeSummary.errors === 0 && hasFrontmatter ? 10 : valeSummary.errors === 0 ? 5 : 0;
+
+  return { styleScore, complianceScore, valeSummary };
+}
+
+export function scoreMarkdownDoc(filePath, content, options = {}) {
+  const base = path.basename(filePath, path.extname(filePath));
+  const catalogEntry = CATALOG_BY_SLUG[base] || null;
+  const required = (catalogEntry && SECTION_REQUIREMENTS_BY_ID[catalogEntry.id]) || ['Overview', 'Usage'];
+
+  const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
   const matchedSections = required.filter((req) =>
     headings.some((h) => h.toLowerCase().includes(req.toLowerCase()))
   );
@@ -62,30 +102,85 @@ export function scoreMarkdownDoc(filePath, content) {
   let readabilityScore = 30;
   if (avgSentenceLen > 22) readabilityScore -= 8;
   else if (avgSentenceLen > 18) readabilityScore -= 4;
-
   if (fkGrade > 13 || fkGrade < 6) readabilityScore -= 10;
   else if (fkGrade > 11) readabilityScore -= 4;
-
   readabilityScore = Math.max(0, readabilityScore);
+
+  const { styleScore, complianceScore, valeSummary } = computeStyleAndCompliance(content, options.valeAlerts);
+  const totalScore = Math.min(100, styleScore + readabilityScore + sectionScore + complianceScore);
+  const status = totalScore >= 90 ? 'PASS' : totalScore >= (options.minScore ?? 75) ? 'WARN' : 'FAIL';
 
   return {
     file: filePath,
+    guideId: catalogEntry?.id || base,
+    title: catalogEntry?.title || base,
     sectionScore,
     missingSections: required.filter((r) => !matchedSections.includes(r)),
     readabilityScore,
+    styleScore,
+    complianceScore,
+    totalScore,
+    status,
+    valeSummary,
     fkGrade: Number(fkGrade.toFixed(1)),
     avgSentenceLen: Number(avgSentenceLen.toFixed(1)),
   };
 }
 
+export function formatMarkdownTable(results, minScore = 75) {
+  const header = [
+    '| Guide / File | Section (25) | FK Grade | Avg Sent Len | Readability (30) | Total (100) | Missing Sections | Status |',
+    '| :--- | :---: | :---: | :---: | :---: | :---: | :--- | :---: |',
+  ];
+  const rows = results.map((r) => {
+    const missing = r.missingSections.length ? r.missingSections.join(', ') : 'None';
+    return `| \`${r.file.replace(/\\/g, '/')}\` | ${r.sectionScore}/25 | ${r.fkGrade} | ${r.avgSentenceLen} | ${r.readabilityScore}/30 | **${r.totalScore}** | ${missing} | **${r.status}** |`;
+  });
+  const failing = results.filter((r) => r.totalScore < minScore).length;
+  return `### DocKernel Editorial & Section Quality Report (Min Threshold: ${minScore}/100)\n\n${header.concat(rows).join('\n')}\n\n**Summary:** ${results.length} file(s) scored · ${failing} below threshold (${minScore}).\n`;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  const targetDir = process.argv[2] || 'docs';
+  const args = process.argv.slice(2);
+  const getArg = (flag) => {
+    const i = args.indexOf(flag);
+    return i !== -1 ? args[i + 1] : null;
+  };
+  const targetDir = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--min-score' && args[args.indexOf(a) - 1] !== '--vale-json' && args[args.indexOf(a) - 1] !== '--out') || 'docs';
+  const minScore = Number(getArg('--min-score') ?? process.env.DOCS_MIN_SCORE ?? 75);
+  const valeJsonPath = getArg('--vale-json');
+  const outPath = getArg('--out') || 'docs-score-report.json';
+  const jsonOnly = args.includes('--json');
+
+  let valeMap = {};
+  if (valeJsonPath && fs.existsSync(valeJsonPath)) {
+    try {
+      valeMap = JSON.parse(fs.readFileSync(valeJsonPath, 'utf8')) || {};
+    } catch {}
+  }
+
   const files = fs.existsSync(targetDir)
-    ? fs.readdirSync(targetDir).filter((f) => /\.(md|mdx)$/i.test(f))
+    ? fs.readdirSync(targetDir).filter((f) => /\.(md|mdx)$/i.test(f)).sort()
     : [];
+
   const results = files.map((f) => {
     const full = path.join(targetDir, f);
-    return scoreMarkdownDoc(full, fs.readFileSync(full, 'utf8'));
+    const norm = full.replace(/\\/g, '/');
+    const valeAlerts = valeMap[norm] || valeMap[full] || valeMap[f] || null;
+    return scoreMarkdownDoc(full, fs.readFileSync(full, 'utf8'), { minScore, valeAlerts });
   });
-  console.log(JSON.stringify(results, null, 2));
+
+  const markdownSummary = formatMarkdownTable(results, minScore);
+  const report = { minScore, generatedAt: new Date().toISOString(), results, markdownSummary };
+  fs.writeFileSync(outPath, JSON.stringify(report, null, 2), 'utf8');
+
+  if (jsonOnly) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(markdownSummary);
+  }
+
+  if (results.some((r) => r.totalScore < minScore)) {
+    process.exitCode = 1;
+  }
 }

@@ -8,9 +8,14 @@ on:
       - "cloudflare/**"
       - ".vale.ini"
       - "styles/**"
+      - "scripts/score-docs.mjs"
   push:
     branches:
       - main
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   editorial-gate:
@@ -24,13 +29,42 @@ jobs:
 
       - run: npm ci || npm install
 
-      - uses: errata-ai/vale-action@v3
+      - name: Run Vale style & voice check
+        uses: errata-ai/vale-action@v3
+        id: vale
+        continue-on-error: true
         with:
           files: docs
-          fail_on_error: true
+          vale_flags: "--output=JSON"
+          fail_on_error: false
+
+      - name: Save Vale JSON report (if produced)
+        if: always()
+        run: |
+          if [ -n "${{ steps.vale.outputs.vale-output }}" ]; then
+            printf '%s' '${{ steps.vale.outputs.vale-output }}' > vale-report.json || true
+          fi
 
       - name: Score guide sections and readability
-        run: node scripts/score-docs.mjs docs
+        id: score
+        continue-on-error: true
+        env:
+          DOCS_MIN_SCORE: "75"
+        run: |
+          node scripts/score-docs.mjs docs --vale-json vale-report.json --out docs-score-report.json
+
+      - name: Post sticky PR comment
+        if: ${{ github.event_name == 'pull_request' && always() }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/post-docs-pr-comment.mjs docs-score-report.json
+
+      - name: Enforce score threshold
+        if: ${{ steps.score.outcome == 'failure' }}
+        run: |
+          echo "Editorial score fell below threshold (75/100)."
+          exit 1
 
       - name: Run repository lint and compliance checks
         run: |

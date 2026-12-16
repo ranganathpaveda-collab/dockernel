@@ -4,3 +4,5 @@ node_modules/
 cloudflare/tmp/
 .env
 .env.*
+docs-score-report.json
+vale-report.json
