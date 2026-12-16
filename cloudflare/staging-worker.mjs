@@ -2095,7 +2095,7 @@ export default {
       const currency = (url.searchParams.get('currency') || 'INR').toUpperCase();
       const isIndia = currency === 'INR' || (url.searchParams.get('country') || '').toUpperCase() === 'IN';
       const gst = isIndia ? Math.round(sub * 0.18) : 0;
-      const title = isIndia ? `TAX INVOICE (GST) â€” ${inv}` : `INTERNATIONAL COMMERCIAL INVOICE / VAT RECEIPT â€” ${inv}`;
+      const title = isIndia ? `TAX INVOICE (GST) &mdash; ${inv}` : `INTERNATIONAL COMMERCIAL INVOICE / VAT RECEIPT &mdash; ${inv}`;
       const taxLine = isIndia ? `SAC: 998314 | Subtotal: INR ${sub} | GST (18%): INR ${gst} | Total: INR ${sub + gst}` : `Currency: ${currency} | Subtotal: ${sub} | Export / Reverse-Charge VAT (0%) | Total: ${sub}`;
       return new Response(`<html><body style="font-family:sans-serif;padding:32px;"><h1>${title}</h1><p>${taxLine}</p><button onclick="window.print()">Print / Save PDF</button></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', ...EDGE_SECURITY_HEADERS } });
     }

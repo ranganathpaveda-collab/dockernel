@@ -588,7 +588,7 @@ test('Responsive Layout & Scroll Hygiene across Mobile (390x844), Tablet (768x10
 
     for (const vp of viewports) {
       const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
-      for (const route of ['/studio', '/portal']) {
+      for (const route of ['/studio', '/portal', '/admin', '/guides/default']) {
         await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(250);
         const layout = await page.evaluate(() => ({

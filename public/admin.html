@@ -6,10 +6,17 @@
   <title>Avana Nanban Admin &mdash; Enquiries &amp; Follow-Ups</title>
   <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" />
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    @media (max-width: 768px) {
+      #adminInboxGrid, #adminOutreachSection { grid-template-columns: 1fr !important; }
+      #adminSearchInput { min-width: 0 !important; width: 100% !important; }
+      main > section:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    }
+  </style>
 </head>
-<body class="dk-portal-body" style="margin:0;padding:0;background:var(--bg,#070b18);color:var(--text,#f1f5f9);font-family:system-ui,-apple-system,sans-serif;">
-  <header class="topbar" style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border,#243154);background:rgba(15,23,42,0.9);">
-    <div style="display:flex;align-items:center;gap:10px;">
+<body class="dk-portal-body" style="margin:0;padding:0;background:var(--bg,#070b18);color:var(--text,#f1f5f9);font-family:system-ui,-apple-system,sans-serif;overflow-x:hidden;">
+  <header class="topbar" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 20px;border-bottom:1px solid var(--border,#243154);background:rgba(15,23,42,0.9);">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;">
       <img src="/assets/crystal-org.jpg" alt="" style="width:30px;height:30px;border-radius:8px;object-fit:cover;" />
       <div>
         <h1 style="font-size:15px;margin:0;font-weight:700;">Avana Nanban Admin &mdash; Enquiry Inbox</h1>
@@ -17,7 +24,7 @@
       </div>
       <span id="dk-admin-unread-badge" class="pill" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0 unread</span>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <button type="button" id="tabInboxBtn" class="btn btn-sm btn-primary">Enquiry Inbox</button>
       <button type="button" id="tabOutreachBtn" class="btn btn-sm">Outreach &amp; Mailbox</button>
       <button type="button" id="adminMailSettingsBtn" class="btn btn-sm">&#9881;&#65039; Mailbox Settings</button>

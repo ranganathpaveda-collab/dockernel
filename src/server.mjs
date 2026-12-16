@@ -22,6 +22,7 @@ import { runDocCopilot } from './engine/copilot.mjs';
 import { autoHealEndpoint } from './engine/auto-heal.mjs';
 import { runPrDiffToDocAgent } from './engine/pr-agent.mjs';
 import { probeInspector } from './sdk/docos-inspector.mjs';
+import { redactSensitiveData } from './engine/redactor.mjs';
 import {
   getDefaultClientProfile,
   sanitizeClientProfileForResponse,
@@ -532,9 +533,11 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
 
       if ((pathname === '/api/studio/render-4k-visual' || pathname === '/api/studio/generate-visual') && req.method === 'POST') {
         const body = await readJsonBody(req);
-        const altText = String(body.altText || body.title || body.prompt || 'DocKernel 4K Visual').trim();
+        const rawPrompt = String(body.prompt || body.title || 'Technical product architecture').slice(0, 400);
+        const { redacted: cleanPrompt } = redactSensitiveData(rawPrompt);
+        const { redacted: altText } = redactSensitiveData(String(body.altText || body.title || cleanPrompt || 'DocKernel 4K Visual').trim());
         const visual = build4kVisualArtifact({
-          title: body.title || body.prompt || 'DocKernel 4K Architecture',
+          title: body.title || cleanPrompt || 'DocKernel 4K Architecture',
           subtitle: body.subtitle || 'Deterministic 3840x2160 Blueprint',
           productType: body.productType || 'software',
           nodes: body.nodes,

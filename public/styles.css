@@ -1030,7 +1030,12 @@ input:focus, select:focus, textarea:focus {
 
 /* Mobile Alignment (<= 768px) */
 @media (max-width: 768px) {
-  #stepWorkspaceView { margin: 8px !important; padding: 12px !important; border-radius: 12px !important; }
+  html, body { max-width: 100%; overflow-x: hidden !important; }
+  .topbar, .topbar-left, .topbar-actions, .workspace-toolbar, .pipeline-strip, .studio-grid, .pane, .pane-center, .pane-left, .pane-right { max-width: 100% !important; min-width: 0 !important; }
+  .topbar, .topbar-left, .topbar-actions, .workspace-toolbar { flex-wrap: wrap !important; }
+  .topbar-select, .topbar-input { max-width: 100% !important; min-width: 0 !important; }
+  .pipeline-strip { overflow-x: hidden !important; }
+  #stepWorkspaceView { margin: 8px !important; padding: 12px !important; border-radius: 12px !important; max-width: calc(100% - 16px) !important; }
   .dk-mode-grid, .dk-mode-grid-2, .dk-mode-grid-4, .dk-pill-grid { grid-template-columns: 1fr !important; }
   .dk-mode-card { padding: 14px 12px; }
   .dk-mode-crystal { width: 64px; height: 64px; }
