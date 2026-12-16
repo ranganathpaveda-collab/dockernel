@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
 import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
+import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -73,6 +74,9 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
       .join('\n\n');
     const completeMdx = `---\ntitle: "${entry.title}"\nguideId: "${entry.id}"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n# ${entry.title}\n\n${headings}\n`;
     const passRes = scoreMarkdownDoc(entry.fileName, completeMdx);
+    const sharedRes = evaluateEditorialRubric(entry.fileName, completeMdx);
+    assert.deepEqual(passRes.totalScore, sharedRes.totalScore, `Expected CLI & shared rubric totalScore parity for ${entry.fileName}`);
+    assert.deepEqual(passRes.missingSections, sharedRes.missingSections, `Expected CLI & shared rubric missingSections parity for ${entry.fileName}`);
     assert.deepEqual(passRes.missingSections, [], `Expected 0 missing sections for ${entry.fileName}`);
     assert.ok(passRes.totalScore >= 90, `Expected >= 90 for ${entry.fileName}, got ${passRes.totalScore}`);
 
