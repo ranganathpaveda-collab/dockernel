@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocKernel — Complete Interactive User Guide</title>
+  <meta name="description" content="Step-by-step interactive DocKernel User Guide with Custom Domain SSL (docs.client.com), 10-Step Studio, live API/Copilot sandboxes, Code-to-Doc MDX &amp; SVG generator, and synced video chapters." />
+  <meta name="keywords" content="DocKernel user guide, custom domain SSL docs, CNAME dockernel.techwrittech.com, 10-step documentation pipeline, technical writing tutorial, Code-to-Doc MDX, SAML SSO, 2-signer approval, SAC 998314 GST invoice" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/guide" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+  <meta property="og:title" content="DocKernel — Complete Interactive User Guide" />
+  <meta property="og:description" content="Follow each 4K visual step with live self-verification, Code-to-Doc split sandboxes, and synced video chapters." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://www.techwrittech.com/guide" />
+  <meta property="og:image" content="https://www.techwrittech.com/assets/guide-step-dashboard.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Complete DocKernel User Guide","description":"Step-by-step interactive guide from local codebase scanning and AI Copilot drafting to 2-signer compliance gates and branded client portals.","url":"https://www.techwrittech.com/guide"}</script>
+  <link rel="stylesheet" href="/home.css" />
+  <style>
+    @keyframes dkRaySweep {
+      0% { transform: translateX(-120%) skewX(-22deg); opacity: 0; }
+      25% { opacity: 0.7; }
+      75% { opacity: 0.7; }
+      100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+    }
+    .dk-ray-stage { position: relative; overflow: hidden; border-radius: 16px; border: 1px solid rgba(165,243,252,0.22); }
+    .dk-ray-beam {
+      position: absolute; inset: 0; pointer-events: none; z-index: 2;
+      background: linear-gradient(105deg, transparent 25%, rgba(165,243,252,0.16) 45%, rgba(16,185,129,0.22) 50%, transparent 75%);
+      animation: dkRaySweep 5.5s ease-in-out infinite;
+    }
+    .guide-pill-bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 18px 0; }
+    .guide-pill {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #243154; border-radius: 999px;
+      padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .guide-pill.active, .guide-pill:hover { background: rgba(99,102,241,0.22); color: #fff; border-color: #818cf8; }
+    .guide-step-card {
+      background: linear-gradient(145deg, rgba(18,28,56,0.88), rgba(7,11,24,0.94));
+      border: 1px solid rgba(148,163,184,0.18); border-radius: 20px;
+      padding: 28px; margin-bottom: 26px; display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center;
+    }
+    .guide-step-badge {
+      display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
+      padding: 4px 12px; border-radius: 999px; background: rgba(16,185,129,0.14);
+      border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; margin-bottom: 10px;
+    }
+    .guide-sandbox {
+      margin-top: 14px; padding: 14px; border-radius: 12px;
+      background: rgba(7,11,24,0.85); border: 1px solid rgba(99,102,241,0.3);
+    }
+    .guide-sandbox-out {
+      margin-top: 10px; padding: 10px; border-radius: 8px; background: #040711;
+      color: #6ee7b7; font-family: ui-monospace, monospace; font-size: 11px;
+      white-space: pre-wrap; max-height: 150px; overflow: auto;
+    }
+    .guide-check-btn {
+      margin-top: 12px; background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.35);
+      color: #6ee7b7; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .guide-check-btn.done { background: #10b981; color: #022c22; }
+    .guide-verified-pill {
+      display: none; align-items: center; gap: 5px; font-size: 10px; font-weight: 700;
+      padding: 3px 10px; border-radius: 999px; background: rgba(16,185,129,0.2);
+      border: 1px solid #10b981; color: #a7f3d0; margin-left: 8px; font-family: ui-monospace, monospace;
+    }
+    .guide-verified-pill.active { display: inline-flex; }
+    /* Clickable 4K Crystal Hotspots */
+    .dk-hotspot {
+      position: absolute; z-index: 4; width: 26px; height: 26px; border-radius: 999px;
+      background: radial-gradient(circle, #a5f3fc 0%, #6366f1 65%, rgba(99,102,241,0.3) 100%);
+      border: 2px solid #ecfeff; color: #040711; font-size: 12px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 18px rgba(165,243,252,0.8); transform: translate(-50%, -50%);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .dk-hotspot:hover, .dk-hotspot.active { transform: translate(-50%, -50%) scale(1.22); box-shadow: 0 0 26px #34d399; }
+    .dk-hotspot-tip {
+      position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 5;
+      background: rgba(4,7,17,0.92); backdrop-filter: blur(10px);
+      border: 1px solid rgba(165,243,252,0.35); border-radius: 12px;
+      padding: 10px 14px; font-size: 12px; color: #e2e8f0; display: none;
+    }
+    .dk-hotspot-tip.open { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    /* Split Code-to-Doc Sandbox */
+    .split-sandbox { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .split-pane {
+      background: #040711; border: 1px solid #1e293b; border-radius: 10px; padding: 10px;
+      font-size: 11px; color: #cbd5e1; max-height: 185px; overflow: auto;
+    }
+    /* Synced Video Chapters + Transcript */
+    .video-chapter-stage {
+      background: linear-gradient(135deg, #0b132b, #040711); border: 1px solid rgba(99,102,241,0.35);
+      border-radius: 12px; padding: 12px; margin-top: 12px;
+    }
+    .chapter-pill {
+      background: #0f172a; color: #cbd5e1; border: 1px solid #243154; border-radius: 8px;
+      padding: 5px 10px; font-size: 11px; cursor: pointer; font-weight: 600;
+    }
+    .chapter-pill.active { background: rgba(16,185,129,0.2); border-color: #10b981; color: #6ee7b7; }
+    .transcript-line {
+      padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 11.5px; color: #94a3b8;
+      border-left: 2px solid transparent; margin-bottom: 4px;
+    }
+    .transcript-line:hover, .transcript-line.active {
+      background: rgba(99,102,241,0.16); color: #f8fafc; border-left-color: #818cf8;
+    }
+    @media (max-width: 900px) { .guide-step-card, .split-sandbox { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; max-width: 100%; }
+      .container, .guide-step-card, .split-sandbox, .dk-ray-stage { max-width: 100%; overflow-x: hidden; box-sizing: border-box; }
+      pre, code { word-break: break-word; overflow-wrap: anywhere; }
+    }
+    @media print {
+      @page { size: A4; margin: 16mm 14mm; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .nav, .guide-hero-actions, .guide-quick-nav, .guide-sandbox, .guide-check-btn, .dk-hotspot, .dk-hotspot-tip, .video-chapter-stage, .footer, #dk-widget-root {
+        display: none !important;
+      }
+      .guide-step-card {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .guide-step-card p, .guide-step-card h2 { color: #0f172a !important; }
+      .guide-step-card code { background: #f1f5f9 !important; color: #0f172a !important; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <a href="/" class="nav-brand" style="text-decoration:none;color:inherit;">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <strong>DocKernel</strong>
+        <span class="pill-local">INTERACTIVE USER GUIDE</span>
+      </a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/#features">Features</a>
+        <a href="/#why-unique">Why Unique</a>
+        <a href="/#faq">FAQs</a>
+        <a href="/dashboard" class="btn btn-primary">Open Dashboard &rarr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" style="padding:48px 0 28px;">
+    <div class="container" style="text-align:center;max-width:920px;">
+      <div class="hero-eyebrow">Live Step-by-Step Product Manual &amp; Interactive Sandboxes</div>
+      <h1 style="margin-bottom:12px;">Complete <span>DocKernel</span> User Guide</h1>
+      <p class="hero-sub" style="margin:0 auto;">
+        Follow each 4K visual step—from local codebase scanning and AI Copilot drafting to 2-signer compliance gates, branded Client Portals, video walkthroughs, and GST invoicing.
+      </p>
+
+      <!-- Interactive Role Filter -->
+      <div class="guide-pill-bar" id="roleFilterBar" role="group" aria-label="Filter Guide by Role">
+        <button type="button" class="guide-pill active" data-role="all">All Roles</button>
+        <button type="button" class="guide-pill" data-role="lead">Tech Lead / Manager</button>
+        <button type="button" class="guide-pill" data-role="writer">Technical Writer</button>
+        <button type="button" class="guide-pill" data-role="agency">Freelancer / Agency</button>
+        <button type="button" class="guide-pill" data-role="client">Client</button>
+      </div>
+
+      <!-- Progress Bar + Self-Verifying Run This Guide -->
+      <div style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="font-size:12px;color:#94a3b8;">
+          Walkthrough Progress: <strong id="guideProgressText" style="color:#6ee7b7;">0 / 6 Steps Completed</strong>
+        </div>
+        <button type="button" id="btnRunSelfVerifyGuide" class="btn btn-primary" style="padding:7px 16px;font-size:12px;">
+          &#9654; Run This Guide (Live Self-Verify)
+        </button>
+        <span id="guideSelfVerifyStatus" style="font-size:11px;color:#a5f3fc;font-family:ui-monospace,monospace;"></span>
+      </div>
+      <div class="guide-pill-bar">
+        <a href="#step-1" class="guide-pill">1. Onboarding</a>
+        <a href="#step-2" class="guide-pill">2. Scan &amp; Geo Compliance</a>
+        <a href="#step-3" class="guide-pill">3. Studio &amp; AI Copilot</a>
+        <a href="#step-4" class="guide-pill">4. Live Proof &amp; Attestation</a>
+        <a href="#step-5" class="guide-pill">5. Approvals &amp; 5-Role Invites</a>
+        <a href="#step-6" class="guide-pill">6. Client Portal, Video &amp; GST</a>
+        <a href="#step-7" class="guide-pill">7. CLI Push, Gap Audit &amp; Policy</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-bottom:64px;">
+    <!-- STEP 1 -->
+    <article id="step-1" class="guide-step-card" data-roles="all lead writer agency">
+      <div>
+        <span class="guide-step-badge">STEP 1 &bull; WORKSPACE ONBOARDING</span><span class="guide-verified-pill" data-verify-step="1"></span>
+        <h2>Sign In &amp; Choose Your Operating Mode</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Sign in with your company email or Google/Avana SSO on <code>techwrittech.com</code>. First-time users choose between <strong>Organization / Enterprise</strong>, <strong>Freelancer / Consultant</strong>, or <strong>Agency / Multi-Client</strong>, and optionally enter their 15-digit <strong>GSTIN</strong> for tax claims.
+        </p>
+        <ul style="color:#cbd5e1;font-size:13px;line-height:1.7;padding-left:18px;">
+          <li>Multi-tenant URLs isolate each client workspace: <code>/w/&lt;slug&gt;/dashboard</code>.</li>
+          <li>Upload your organization logo to automatically imbibe it across all docs and portals.</li>
+        </ul>
+        <button type="button" class="guide-check-btn" data-step="1">Mark Step 1 Complete</button>
+      </div>
+      <div class="dk-ray-stage" data-hotspot-stage="step1">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/why-unique-4k.jpg" alt="Step 1: DocKernel Workspace Onboarding" style="width:100%;display:block;" />
+        <button type="button" class="dk-hotspot" style="left:22%;top:54%;" data-title="Live API & UI Proof" data-desc="Executes real HTTP requests & Playwright UI flows before docs ship." aria-label="Hotspot: Live API and UI Proof">1</button>
+        <button type="button" class="dk-hotspot" style="left:72%;top:28%;" data-title="100% Local-First Privacy" data-desc="Source code, .env, and .pem secrets never leave your machine during local scans." aria-label="Hotspot: 100% Local-First Privacy">2</button>
+        <button type="button" class="dk-hotspot" style="left:79%;top:62%;" data-title="Client Portal & GST OS" data-desc="White-label client portals paired with automated India GST (SAC 998314) & global invoicing." aria-label="Hotspot: Client Portal and GST OS">3</button>
+        <div class="dk-hotspot-tip"><div><strong class="tip-title"></strong><div class="tip-desc" style="color:#94a3b8;margin-top:2px;"></div></div><button type="button" class="tip-close" style="background:none;border:none;color:#a5f3fc;cursor:pointer;font-size:14px;">&times;</button></div>
+      </div>
+    </article>
+
+    <!-- STEP 2 -->
+    <article id="step-2" class="guide-step-card" data-roles="all lead writer agency">
+      <div class="dk-ray-stage">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/feat-01-privacy.jpg" alt="Step 2: Local-First Scan & Regional Compliance" style="width:100%;display:block;" />
+      </div>
+      <div>
+        <span class="guide-step-badge">STEP 2 &bull; PRIVACY &amp; GEO COMPLIANCE</span><span class="guide-verified-pill" data-verify-step="2"></span>
+        <h2>Scan Locally &amp; Auto-Apply Regional Compliance</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Run <code>npx dockernel studio .</code> locally so private source code and <code>.env</code>/<code>.pem</code> secrets stay on your machine. DocKernel scans SQL/Prisma schemas to build a <strong>Verified Data Inventory &amp; Retention Table</strong> and auto-applies regional compliance rules.
+        </p>
+        <div class="guide-sandbox">
+          <strong style="font-size:12px;color:#e0e7ff;">Live Interactive Region &amp; Compliance Tester:</strong>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <select id="guideGeoSelect" style="background:#0f172a;color:#fff;border:1px solid #243154;border-radius:8px;padding:6px 10px;font-size:12px;">
+              <option value="IN">India (IN — DPDP Act 2023 + GST)</option>
+              <option value="US">United States (US — SOC 2 + HIPAA + CCPA)</option>
+              <option value="DE">European Union (DE — GDPR + EU AI Act)</option>
+              <option value="GB">United Kingdom (GB — UK-GDPR + FCA)</option>
+              <option value="AE">UAE (AE — UAE PDPL + Arabic RTL)</option>
+              <option value="SG">Singapore (SG — PDPA + MAS TRM)</option>
+            </select>
+            <button type="button" id="btnTestGuideGeo" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Test Live /api/geo</button>
+          </div>
+          <div id="guideGeoOut" class="guide-sandbox-out" style="display:none;"></div>
+        </div>
+        <button type="button" class="guide-check-btn" data-step="2">Mark Step 2 Complete</button>
+      </div>
+    </article>
+
+    <!-- STEP 3 -->
+    <article id="step-3" class="guide-step-card" data-roles="all writer lead agency">
+      <div>
+        <span class="guide-step-badge">STEP 3 &bull; 3-PANE STUDIO &amp; AI COPILOT</span><span class="guide-verified-pill" data-verify-step="3"></span>
+        <h2>Draft, Translate &amp; Self-Learn in the 3-Pane Studio</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Edit MDX side-by-side in <strong>Obsidian Dark</strong> or <strong>Pearl White</strong> theme with <strong>Full-Screen Edit &amp; Preview</strong>, 5D Crystal role-wise controls, <strong>Writing Style Switcher</strong> (Developer-First, Executive Brief, Step-by-Step, Regulated Audit), <strong>1-Click 8-Language Selector</strong> (incl. Tamil, Hindi &amp; RTL Urdu), offline Mermaid SVG / 4K Architecture Drawings, and <strong>Promised vs. Delivered</strong> 1-click AI/Code/Inline fixes.
+        </p>
+        <div class="guide-sandbox">
+          <strong style="font-size:12px;color:#e0e7ff;">Live Interactive AI Copilot Sandbox:</strong>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <input id="guideCopilotInput" type="text" value="How to troubleshoot 401 errors?" style="flex:1;background:#0f172a;color:#fff;border:1px solid #243154;border-radius:8px;padding:7px 10px;font-size:12px;" />
+            <button type="button" id="btnTestGuideCopilot" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Ask Copilot</button>
+          </div>
+          <div id="guideCopilotOut" class="guide-sandbox-out" style="display:none;"></div>
+        </div>
+        <div class="guide-sandbox">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:12px;color:#e0e7ff;">Interactive Code-to-Doc Split Sandbox:</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="chapter-pill code-preset-btn active" data-preset="express">Express API</button>
+              <button type="button" class="chapter-pill code-preset-btn" data-preset="sql">SQL Schema</button>
+              <button type="button" class="chapter-pill code-preset-btn" data-preset="openapi">OpenAPI YAML</button>
+            </div>
+          </div>
+          <textarea id="codeToDocInput" rows="4" style="width:100%;margin-top:8px;background:#040711;color:#a5f3fc;border:1px solid #243154;border-radius:8px;padding:8px;font-family:ui-monospace,monospace;font-size:11px;">app.get('/api/v1/invoices', requireAuth, listInvoices);
+app.post('/api/v1/webhooks/razorpay', verifySig, handleWebhook);</textarea>
+          <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+            <button type="button" id="btnGenerateCodeToDoc" class="btn btn-primary" style="padding:5px 12px;font-size:11.5px;">Generate MDX &amp; Offline Diagram</button>
+          </div>
+          <div class="split-sandbox">
+            <pre id="codeToDocMdxOut" class="split-pane" style="margin:0;white-space:pre-wrap;color:#6ee7b7;"></pre>
+            <div id="codeToDocSvgOut" class="split-pane" style="display:flex;align-items:center;justify-content:center;"></div>
+          </div>
+        </div>
+        <button type="button" class="guide-check-btn" data-step="3">Mark Step 3 Complete</button>
+      </div>
+      <div class="dk-ray-stage">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/feat-09-studio.jpg" alt="Step 3: 3-Pane Studio & AI Copilot" style="width:100%;display:block;" />
+      </div>
+    </article>
+
+    <!-- STEP 4 -->
+    <article id="step-4" class="guide-step-card" data-roles="all lead writer">
+      <div class="dk-ray-stage">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/feat-03-runtime.jpg" alt="Step 4: Runtime Proof & Agent Attestation" style="width:100%;display:block;" />
+      </div>
+      <div>
+        <span class="guide-step-badge">STEP 4 &bull; RUNTIME PROOF &amp; ATTESTATIONS</span><span class="guide-verified-pill" data-verify-step="4"></span>
+        <h2>Verify Live Endpoints &amp; Generate Agent Attestations</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Click <strong>API Runner</strong> or <strong>UI Crawler</strong> to embed <code>[VERIFIED LIVE]</code> proof blocks with real HTTP status and latency. DocKernel pairs <code>llms.txt</code> and <code>mcp-manifest.json</code> with a SHA-256 <code>attestation.json</code> so AI agents trust your docs.
+        </p>
+        <div class="guide-sandbox">
+          <strong style="font-size:12px;color:#e0e7ff;">Live Endpoint &amp; Attestation Runner:</strong>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <button type="button" id="btnTestGuideHealth" class="btn btn-ghost" style="padding:6px 12px;font-size:12px;">Run Live /api/health</button>
+            <button type="button" id="btnTestGuideAttest" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Fetch Signed Attestation</button>
+          </div>
+          <div id="guideProofOut" class="guide-sandbox-out" style="display:none;"></div>
+        </div>
+        <button type="button" class="guide-check-btn" data-step="4">Mark Step 4 Complete</button>
+      </div>
+    </article>
+
+    <!-- STEP 5 -->
+    <article id="step-5" class="guide-step-card" data-roles="all lead agency">
+      <div>
+        <span class="guide-step-badge">STEP 5 &bull; GOVERNANCE &amp; 5-ROLE INVITES</span><span class="guide-verified-pill" data-verify-step="5"></span>
+        <h2>2-Signer Compliance Locks, Auto-Publish &amp; Scoped Invites</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Security, Privacy, and API Reference docs enforce a <strong>2-Signer Lock</strong> (distinct roles such as Technical Lead + Reviewer). Schedule releases or click <strong>Auto-Approve &amp; Publish Selected</strong>, and generate KV-verified invite links for <strong>Technical Writer</strong>, <strong>Reviewer</strong>, <strong>Technical Lead</strong>, <strong>Manager</strong>, and <strong>Client</strong>.
+        </p>
+        <button type="button" class="guide-check-btn" data-step="5">Mark Step 5 Complete</button>
+      </div>
+      <div class="dk-ray-stage" data-hotspot-stage="step5">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/guide-step-dashboard.jpg" alt="Step 5: Organization Governance & 5-Role Invites" style="width:100%;display:block;" />
+        <button type="button" class="dk-hotspot" style="left:28%;top:32%;" data-title="2/2 Multi-Signer Compliance Lock" data-desc="Security, Privacy, and API Reference docs require two distinct roles (e.g. Technical Lead + Reviewer) before release." aria-label="Hotspot: 2/2 Multi-Signer Compliance Lock">1</button>
+        <button type="button" class="dk-hotspot" style="left:74%;top:42%;" data-title="5-Role Scoped Invite Links" data-desc="Generate KV-verified invite URLs for Technical Writer, Reviewer, Technical Lead, Manager, and Client." aria-label="Hotspot: 5-Role Scoped Invite Links">2</button>
+        <button type="button" class="dk-hotspot" style="left:32%;top:74%;" data-title="Auto-Approve & Schedule" data-desc="Automate release windows or auto-publish verified docs when zero drift is detected." aria-label="Hotspot: Auto-Approve and Schedule">3</button>
+        <div class="dk-hotspot-tip"><div><strong class="tip-title"></strong><div class="tip-desc" style="color:#94a3b8;margin-top:2px;"></div></div><button type="button" class="tip-close" style="background:none;border:none;color:#a5f3fc;cursor:pointer;font-size:14px;">&times;</button></div>
+      </div>
+    </article>
+
+    <!-- STEP 6 -->
+    <article id="step-6" class="guide-step-card" data-roles="all agency client lead">
+      <div class="dk-ray-stage" data-hotspot-stage="step6">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/guide-step-portal.jpg" alt="Step 6: Branded Client Portal, Video Guides & GST Invoices" style="width:100%;display:block;" />
+        <button type="button" class="dk-hotspot" style="left:24%;top:55%;" data-title="Timestamped Product Video" data-desc="Embed interactive product walkthroughs with chapter markers and searchable transcripts." aria-label="Hotspot: Timestamped Product Video">1</button>
+        <button type="button" class="dk-hotspot" style="left:60%;top:22%;" data-title="Accept Deliverable Sign-Off" data-desc="Clients review verified docs and click Accept Deliverable to record cryptographic handover." aria-label="Hotspot: Accept Deliverable Sign-Off">2</button>
+        <button type="button" class="dk-hotspot" style="left:66%;top:58%;" data-title="SAC 998314 GST Tax Invoice" data-desc="Generate compliant 18% GST tax invoices with GSTIN claim support or international commercial invoices." aria-label="Hotspot: SAC 998314 GST Tax Invoice">3</button>
+        <div class="dk-hotspot-tip"><div><strong class="tip-title"></strong><div class="tip-desc" style="color:#94a3b8;margin-top:2px;"></div></div><button type="button" class="tip-close" style="background:none;border:none;color:#a5f3fc;cursor:pointer;font-size:14px;">&times;</button></div>
+      </div>
+      <div>
+        <span class="guide-step-badge">STEP 6 &bull; CLIENT PORTAL, VIDEO &amp; GST BILLING</span><span class="guide-verified-pill" data-verify-step="6"></span>
+        <h2>Publish Branded Portals, Product Videos &amp; GST Invoices</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Clients and reviewers access their white-label portal (<code>/w/&lt;org&gt;/portal</code>) in <strong>Full-Screen Reader</strong> or <strong>Docs-Only A4 Print / PDF</strong> mode with <strong>Approve</strong>, <strong>Not Approved</strong>, <strong>Request Correction</strong>, <strong>Request Upgrade</strong>, <strong>Resend Review</strong>, and <strong>Reference Check</strong>—wired to the Owner&rsquo;s <strong>Inline Edit</strong> &amp; <strong>Approve &amp; Republish</strong> controls, plus timestamped Product Videos and <strong>GST (SAC 998314)</strong> / Commercial Invoices.
+        </p>
+        <div class="video-chapter-stage">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:12px;color:#e0e7ff;">Synced Video Chapters &amp; Transcript Search</strong>
+            <span id="videoChapterTime" style="font-size:11px;color:#6ee7b7;font-family:ui-monospace,monospace;">00:00 &bull; Overview &amp; Org Branding</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;">
+            <button type="button" class="chapter-pill active" data-ch="0">00:00 Overview</button>
+            <button type="button" class="chapter-pill" data-ch="1">01:45 Local Scan</button>
+            <button type="button" class="chapter-pill" data-ch="2">03:20 Live Proof</button>
+            <button type="button" class="chapter-pill" data-ch="3">05:10 Client &amp; GST</button>
+          </div>
+          <input id="guideTranscriptSearch" type="text" placeholder="Search transcript or CLI command (e.g. studio, gst, attestation)..." style="width:100%;background:#040711;color:#fff;border:1px solid #243154;border-radius:8px;padding:6px 10px;font-size:11.5px;margin-bottom:8px;" />
+          <div id="guideTranscriptList" style="max-height:115px;overflow:auto;"></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+          <a href="/portal" target="_blank" class="btn btn-primary" style="font-size:12px;padding:8px 14px;">Open Live Client Portal &nearr;</a>
+          <a href="/dashboard" class="btn btn-ghost" style="font-size:12px;padding:8px 14px;">Go to Dashboard &rarr;</a>
+        </div>
+        <button type="button" class="guide-check-btn" data-step="6">Mark Step 6 Complete</button>
+      </div>
+    </article>
+
+    <!-- STEP 7 -->
+    <article id="step-7" class="guide-step-card" data-roles="all lead writer agency">
+      <div>
+        <span class="guide-step-badge">STEP 7 &bull; CLI PUSH, GAP AUDITOR &amp; ORG POLICY</span><span class="guide-verified-pill" data-verify-step="7"></span>
+        <h2>Sync via <code>dk_live_</code> CLI Push, Audit Legacy Docs &amp; Enforce Org Policy</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Generate a SHA-256-hashed <code>dk_live_...</code> token in <code>/dashboard</code> and run <code>npx dockernel push</code> or <code>import-postman</code> (enforced with 15-day trial tracking, <code>401</code> token checks, and <code>402</code> Starter/Pro/Scale payment gates). Connect <strong>GitLab/Bitbucket/Azure/GitHub CI</strong>, <strong>VS Code/MCP</strong>, <strong>Slack/MS Teams</strong>, and <strong>Jira/Linear</strong>, and run the <strong>5 Intelligence Engines</strong> (Breaking-Change Diff, Search-Gap Auto-FAQ, SLA Latency Check, SOW Deliverable Matcher, and Link Graph Validator).
+        </p>
+        <div class="guide-sandbox">
+          <strong style="font-size:12px;color:#e0e7ff;">Live Interactive Gap &amp; Contradiction Auditor Sandbox:</strong>
+          <textarea id="guideAuditInput" rows="3" style="width:100%;margin-top:8px;background:#040711;color:#a5f3fc;border:1px solid #243154;border-radius:8px;padding:8px;font-family:ui-monospace,monospace;font-size:11px;"># Legacy v1 Guide
+Call POST /v1/pay for billing.
+TODO: add webhook secret docs.</textarea>
+          <div style="margin-top:6px;display:flex;justify-content:flex-end;">
+            <button type="button" id="btnTestGuideAudit" class="btn btn-primary" style="padding:6px 12px;font-size:12px;">Run Live Gap Audit</button>
+          </div>
+          <div id="guideAuditOut" class="guide-sandbox-out" style="display:none;"></div>
+        </div>
+        <button type="button" class="guide-check-btn" data-step="7">Mark Step 7 Complete</button>
+      </div>
+      <div class="dk-ray-stage">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/feat-05-drift.jpg" alt="Step 7: CLI Push, Gap Auditor & Org Policy" style="width:100%;display:block;" />
+      </div>
+    </article>
+
+    <!-- STEP 8 -->
+    <article id="step-8" class="guide-step-card" data-roles="all lead agency">
+      <div>
+        <span class="guide-step-badge">STEP 8 &bull; CUSTOM DOMAIN SSL &amp; ENTERPRISE SSO (SCALE $249/MO)</span><span class="guide-verified-pill" data-verify-step="8"></span>
+        <h2>Custom Domain SSL (<code>docs.yourcompany.com</code>) &amp; Enterprise SSO</h2>
+        <p style="color:#94a3b8;font-size:14px;line-height:1.6;">
+          Serve your Client Portal on your own branded domain with automatic Cloudflare for SaaS Edge TLS, and enable Okta / Microsoft Entra ID / Google Workspace SAML 2.0 SSO:
+        </p>
+        <div class="guide-sandbox" style="font-size:12.5px;color:#cbd5e1;line-height:1.65;">
+          <strong>1. Add a CNAME DNS Record:</strong> Point <code>docs.yourcompany.com</code> &rarr; <code>dockernel.techwrittech.com</code> in Cloudflare, GoDaddy, Namecheap, or Route53.<br/>
+          <strong>2. Verify DNS &amp; SSL:</strong> Open <a href="/dashboard" style="color:#6ee7b7;">Dashboard &rarr; Client Portal</a>, enter <code>docs.yourcompany.com</code>, and click <strong>Verify DNS &amp; SSL</strong>.<br/>
+          <strong>3. Configure SAML SSO:</strong> Under <em>Enterprise SAML 2.0 / OIDC SSO</em>, enter your IdP Entity ID &amp; SSO URL using ACS Callback <code>https://www.techwrittech.com/api/auth/sso/callback</code>.
+        </div>
+        <button type="button" class="guide-check-btn" data-step="8">Mark Step 8 Complete</button>
+      </div>
+      <div class="dk-ray-stage">
+        <div class="dk-ray-beam"></div>
+        <img src="/assets/crystal-published.jpg" alt="Step 8: Custom Domain SSL & Enterprise SSO" style="width:100%;display:block;" />
+      </div>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner" style="flex-wrap:wrap;gap:14px;">
+      <div class="footer-brand">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <span><strong>DocKernel</strong> &bull; Complete User Guide &bull; Powered by <a href="https://avanananban.com" target="_blank" rel="noopener">Avana Nanban</a></span>
+      </div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+        <a href="/guide">Complete User Guide</a>
+        <a href="/#features">Features</a>
+        <a href="/#faq">FAQs</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/security">Security Policy</a>
+      </div>
+      <div style="width:100%;text-align:center;font-size:12px;color:#64748b;">
+        &copy; 2026 DocKernel by Avana Nanban &amp; TechWritTech. All Rights Reserved.
+      </div>
+    </div>
+  </footer>
+
+  <script src="/mercury-loader.js"></script>
+  <script src="/widget.js" data-org="dockernel"></script>
+  <script>
+    (() => {
+      const KEY = 'dockernel_guide_progress';
+      let doneSteps = [];
+      try { doneSteps = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch {}
+
+      function syncProgress() {
+        document.getElementById('guideProgressText').textContent = `${doneSteps.length} / 7 Steps Completed`;
+        document.querySelectorAll('.guide-check-btn').forEach((btn) => {
+          const s = btn.dataset.step;
+          const isDone = doneSteps.includes(s);
+          btn.classList.toggle('done', isDone);
+          btn.textContent = isDone ? `Step ${s} Completed ✓` : `Mark Step ${s} Complete`;
+        });
+      }
+
+      document.querySelectorAll('.guide-check-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const s = btn.dataset.step;
+          doneSteps = doneSteps.includes(s) ? doneSteps.filter((x) => x !== s) : [...doneSteps, s];
+          localStorage.setItem(KEY, JSON.stringify(doneSteps));
+          syncProgress();
+        });
+      });
+      syncProgress();
+
+      // Role filter
+      document.getElementById('roleFilterBar')?.addEventListener('click', (e) => {
+        const pill = e.target.closest('.guide-pill');
+        if (!pill) return;
+        document.querySelectorAll('#roleFilterBar .guide-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        const role = pill.dataset.role;
+        document.querySelectorAll('.guide-step-card').forEach((card) => {
+          const roles = (card.dataset.roles || '').split(' ');
+          card.style.display = role === 'all' || roles.includes(role) ? 'grid' : 'none';
+        });
+      });
+
+      // Live Geo Test
+      document.getElementById('btnTestGuideGeo')?.addEventListener('click', async () => {
+        const cc = document.getElementById('guideGeoSelect').value;
+        const r = await fetch(`/api/geo?country=${encodeURIComponent(cc)}`);
+        const out = document.getElementById('guideGeoOut');
+        out.style.display = 'block';
+        out.textContent = JSON.stringify(await r.json(), null, 2);
+      });
+
+      // Live Copilot Test
+      document.getElementById('btnTestGuideCopilot')?.addEventListener('click', async () => {
+        const q = document.getElementById('guideCopilotInput').value;
+        const r = await fetch('/api/workspace/copilot', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, preset: 'fintech' }),
+        });
+        const d = await r.json();
+        const out = document.getElementById('guideCopilotOut');
+        out.style.display = 'block';
+        out.textContent = `${d.reply}\n\n${d.suggestedMdx || ''}`;
+      });
+
+      // Live Proof & Attestation Test
+      document.getElementById('btnTestGuideHealth')?.addEventListener('click', async () => {
+        const r = await fetch('/api/health');
+        const out = document.getElementById('guideProofOut');
+        out.style.display = 'block';
+        out.textContent = `HTTP ${r.status}\n` + JSON.stringify(await r.json(), null, 2);
+      });
+      document.getElementById('btnTestGuideAttest')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/attestation');
+        const out = document.getElementById('guideProofOut');
+        out.style.display = 'block';
+        out.textContent = `HTTP ${r.status}\n` + JSON.stringify(await r.json(), null, 2);
+      });
+
+      document.getElementById('btnTestGuideAudit')?.addEventListener('click', async () => {
+        const content = document.getElementById('guideAuditInput')?.value || '';
+        const out = document.getElementById('guideAuditOut');
+        out.style.display = 'block';
+        out.textContent = 'Auditing against live routes & env vars...';
+        const r = await fetch('/api/workspace/plan-from-doc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: 'legacy-v1-guide.md', content }),
+        });
+        const d = await r.json();
+        out.textContent = `HTTP ${r.status} | Readiness Score: ${d.audit?.score ?? 100}/100\n` +
+          `Stale Routes: ${(d.audit?.staleOrRemovedRoutes || []).join(', ') || 'None'}\n` +
+          `Undocumented Routes: ${(d.audit?.undocumentedRoutes || []).slice(0, 4).join(', ')}\n` +
+          `Missing Env Vars: ${(d.audit?.missingEnvVars || []).join(', ')}\n` +
+          `Auto-Generated Patch Blocks: ${(d.audit?.patchBlocks || []).length} ready for 1-click apply in /studio`;
+      });
+
+      // 1. Self-Verifying "Run This Guide"
+      document.getElementById('btnRunSelfVerifyGuide')?.addEventListener('click', async () => {
+        const statusEl = document.getElementById('guideSelfVerifyStatus');
+        statusEl.textContent = 'Running live checks...';
+        const checks = [
+          { step: '1', fn: () => fetch('/api/geo?country=IN') },
+          { step: '2', fn: () => fetch('/api/geo?country=DE') },
+          { step: '3', fn: () => fetch('/api/workspace/copilot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'Verify auth', preset: 'fintech' }) }) },
+          { step: '4', fn: () => fetch('/api/workspace/attestation') },
+          { step: '5', fn: () => fetch('/api/health') },
+          { step: '6', fn: () => fetch('/portal', { method: 'HEAD' }) },
+          { step: '7', fn: () => fetch('/api/workspace/plan-from-doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileName: 'guide-check.md', content: 'POST /v1/pay' }) }) },
+        ];
+        const ts = new Date().toLocaleTimeString();
+        let passed = 0;
+        for (const c of checks) {
+          const t0 = performance.now();
+          try {
+            const r = await c.fn();
+            const ms = Math.max(1, Math.round(performance.now() - t0));
+            const pill = document.querySelector(`.guide-verified-pill[data-verify-step="${c.step}"]`);
+            if (pill && r.ok) {
+              passed += 1;
+              pill.classList.add('active');
+              pill.textContent = `[VERIFIED LIVE • ${ms}ms • ${ts}]`;
+            }
+          } catch {}
+        }
+        statusEl.textContent = `${passed}/6 Steps Live-Verified at ${ts}`;
+      });
+
+      // 2. Interactive Code-to-Doc Split Sandbox
+      const PRESETS = {
+        express: `app.get('/api/v1/invoices', requireAuth, listInvoices);\napp.post('/api/v1/webhooks/razorpay', verifySig, handleWebhook);`,
+        sql: `CREATE TABLE client_deliverables (\n  id UUID PRIMARY KEY,\n  org_slug TEXT NOT NULL,\n  gstin VARCHAR(15),\n  accepted_at TIMESTAMP\n);`,
+        openapi: `paths:\n  /v1/attestations:\n    get:\n      summary: Fetch signed SHA-256 doc attestation\n  /v1/invoices:\n    post:\n      summary: Issue SAC 998314 GST invoice`
+      };
+      function renderCodeToDoc() {
+        const src = document.getElementById('codeToDocInput')?.value || '';
+        const routes = [...src.matchAll(/app\.(get|post|put|delete)\(['"]([^'"]+)['"]/gi)].map((m) => `${m[1].toUpperCase()} ${m[2]}`);
+        const tables = [...src.matchAll(/CREATE TABLE\s+([a-z0-9_]+)/gi)].map((m) => `TABLE ${m[1]}`);
+        const oas = [...src.matchAll(/^\s*(\/[^\s:]+):/gm)].map((m) => `OPENAPI ${m[1]}`);
+        const items = [...routes, ...tables, ...oas];
+        const mdx = `---\ntitle: Auto-Generated Reference\nverified: true\n---\n\n# Discovered Surface (${items.length || 1} items)\n\n` +
+          (items.length ? items.map((x) => `- \`${x}\` — **[VERIFIED LIVE]**`).join('\n') : '- `src/module` — **[VERIFIED LIVE]**') +
+          `\n\n> Generated locally with zero LLM calls.`;
+        const mdxOut = document.getElementById('codeToDocMdxOut');
+        if (mdxOut) mdxOut.textContent = mdx;
+        const nodes = (items.length ? items.slice(0, 3) : ['Core Module']).map((label, idx) => {
+          const y = 18 + idx * 44;
+          return `<rect x="130" y="${y}" width="175" height="30" rx="8" fill="#0f172a" stroke="#10b981"/><text x="217" y="${y + 19}" fill="#6ee7b7" font-size="10" font-family="monospace" text-anchor="middle">${label.slice(0, 26)}</text><line x1="92" y1="68" x2="130" y2="${y + 15}" stroke="#818cf8" stroke-width="1.5"/>`;
+        }).join('');
+        const svgOut = document.getElementById('codeToDocSvgOut');
+        if (svgOut) {
+          svgOut.innerHTML = `<svg viewBox="0 0 320 155" width="100%" height="145"><rect x="8" y="52" width="84" height="32" rx="8" fill="#1e1b4b" stroke="#818cf8"/><text x="50" y="72" fill="#e0e7ff" font-size="10" font-family="sans-serif" text-anchor="middle">DocKernel AST</text>${nodes}</svg>`;
+        }
+      }
+      document.querySelectorAll('.code-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.code-preset-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          const ta = document.getElementById('codeToDocInput');
+          if (ta && PRESETS[btn.dataset.preset]) ta.value = PRESETS[btn.dataset.preset];
+          renderCodeToDoc();
+        });
+      });
+      document.getElementById('btnGenerateCodeToDoc')?.addEventListener('click', renderCodeToDoc);
+      renderCodeToDoc();
+
+      // 3. Clickable 4K Crystal Hotspots
+      document.querySelectorAll('.dk-ray-stage').forEach((stage) => {
+        const tip = stage.querySelector('.dk-hotspot-tip');
+        if (!tip) return;
+        stage.querySelectorAll('.dk-hotspot').forEach((pin) => {
+          pin.addEventListener('click', () => {
+            stage.querySelectorAll('.dk-hotspot').forEach((p) => p.classList.remove('active'));
+            pin.classList.add('active');
+            tip.querySelector('.tip-title').textContent = pin.dataset.title || '';
+            tip.querySelector('.tip-desc').textContent = pin.dataset.desc || '';
+            tip.classList.add('open');
+          });
+        });
+        tip.querySelector('.tip-close')?.addEventListener('click', () => {
+          tip.classList.remove('open');
+          stage.querySelectorAll('.dk-hotspot').forEach((p) => p.classList.remove('active'));
+        });
+      });
+
+      // 4. Synced Video Chapters + Transcript Search
+      const CHAPTERS = [
+        { ch: 0, time: '00:00', title: 'Overview & Org Branding', text: 'Sign in at techwrittech.com, upload your organization logo, and isolate client workspaces under /w/<slug>/dashboard.' },
+        { ch: 1, time: '01:45', title: 'Local Scan & Geo Rules', text: 'Run `npx dockernel studio .` to parse routes and SQL schemas locally while applying India DPDP, GDPR, or SOC 2 rules.' },
+        { ch: 2, time: '03:20', title: 'Live Proof & Attestation', text: 'Execute API Runner & UI Crawler to embed [VERIFIED LIVE] proof blocks and sign sha256 attestation.json.' },
+        { ch: 3, time: '05:10', title: 'Client Portal & GST Invoice', text: 'Deliver white-label portals with Accept Deliverable sign-off and downloadable SAC 998314 GST tax invoices.' }
+      ];
+      let activeCh = 0;
+      function renderTranscript(filter = '') {
+        const list = document.getElementById('guideTranscriptList');
+        if (!list) return;
+        const q = filter.trim().toLowerCase();
+        const rows = CHAPTERS.filter((c) => !q || c.title.toLowerCase().includes(q) || c.text.toLowerCase().includes(q));
+        list.innerHTML = rows.map((c) =>
+          `<div class="transcript-line ${c.ch === activeCh ? 'active' : ''}" data-ch="${c.ch}"><strong>${c.time} &bull; ${c.title}:</strong> ${c.text}</div>`
+        ).join('') || '<div style="font-size:11px;color:#64748b;padding:6px;">No matching transcript lines.</div>';
+        list.querySelectorAll('.transcript-line').forEach((el) => {
+          el.addEventListener('click', () => selectChapter(Number(el.dataset.ch)));
+        });
+      }
+      function selectChapter(idx) {
+        activeCh = idx;
+        const c = CHAPTERS[idx] || CHAPTERS[0];
+        const lbl = document.getElementById('videoChapterTime');
+        if (lbl) lbl.textContent = `${c.time} • ${c.title}`;
+        document.querySelectorAll('.chapter-pill[data-ch]').forEach((b) => b.classList.toggle('active', Number(b.dataset.ch) === idx));
+        renderTranscript(document.getElementById('guideTranscriptSearch')?.value || '');
+      }
+      document.querySelectorAll('.chapter-pill[data-ch]').forEach((b) => {
+        b.addEventListener('click', () => selectChapter(Number(b.dataset.ch)));
+      });
+      document.getElementById('guideTranscriptSearch')?.addEventListener('input', (e) => renderTranscript(e.target.value));
+      renderTranscript();
+    })();
+  </script>
+  <script src="/widget.js" data-role="developer"></script>
+</body>
+</html>

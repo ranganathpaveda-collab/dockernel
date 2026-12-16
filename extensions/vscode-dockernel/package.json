@@ -1,0 +1,42 @@
+{
+  "name": "dockernel-vscode",
+  "displayName": "DocKernel — Local-First Documentation Studio",
+  "description": "Scan repos, generate 10 industry-compliant MDX guides, attach [VERIFIED LIVE] API proofs, and export A4 PDFs directly from VS Code & Cursor.",
+  "version": "0.1.4",
+  "publisher": "techwrittech",
+  "icon": "icon.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ranganathpaveda-collab/dockernel-action"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Linters"
+  ],
+  "activationEvents": [
+    "onCommand:dockernel.openStudio",
+    "onCommand:dockernel.scan",
+    "onCommand:dockernel.lint"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "dockernel.openStudio",
+        "title": "DocKernel: Open 10-Step Studio"
+      },
+      {
+        "command": "dockernel.scan",
+        "title": "DocKernel: Scan Workspace & Check Drift"
+      },
+      {
+        "command": "dockernel.lint",
+        "title": "DocKernel: Run Compliance Lint (100/100)"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1504 @@
+const els = {
+  rootDirInput: document.getElementById('rootDirInput'),
+  presetSelect: document.getElementById('presetSelect'),
+  providerSelect: document.getElementById('providerSelect'),
+  settingsBtn: document.getElementById('settingsBtn'),
+  policyBtn: document.getElementById('policyBtn'),
+  themeBtn: document.getElementById('themeBtn'),
+  scanBtn: document.getElementById('scanBtn'),
+  generateBtn: document.getElementById('generateBtn'),
+  lintBtn: document.getElementById('lintBtn'),
+  releaseBtn: document.getElementById('releaseBtn'),
+  exportBtn: document.getElementById('exportBtn'),
+  statusPill: document.getElementById('statusPill'),
+  searchInput: document.getElementById('searchInput'),
+  searchResults: document.getElementById('searchResults'),
+  driftBanner: document.getElementById('driftBanner'),
+  driftText: document.getElementById('driftText'),
+  patchDriftBtn: document.getElementById('patchDriftBtn'),
+  metricsGrid: document.getElementById('metricsGrid'),
+  productTypeLabel: document.getElementById('productTypeLabel'),
+  recommendedList: document.getElementById('recommendedList'),
+  docList: document.getElementById('docList'),
+  routeList: document.getElementById('routeList'),
+  sourceList: document.getElementById('sourceList'),
+  activeFileLabel: document.getElementById('activeFileLabel'),
+  reviewStatusBadge: document.getElementById('reviewStatusBadge'),
+  markReviewedBtn: document.getElementById('markReviewedBtn'),
+  dirtyIndicator: document.getElementById('dirtyIndicator'),
+  saveFileBtn: document.getElementById('saveFileBtn'),
+  editorArea: document.getElementById('editorArea'),
+  previewPane: document.getElementById('previewPane'),
+  verifyMethod: document.getElementById('verifyMethod'),
+  verifyUrl: document.getElementById('verifyUrl'),
+  verifyBtn: document.getElementById('verifyBtn'),
+  crawlUrl: document.getElementById('crawlUrl'),
+  crawlSteps: document.getElementById('crawlSteps'),
+  crawlBtn: document.getElementById('crawlBtn'),
+  cliCmd: document.getElementById('cliCmd'),
+  cliBtn: document.getElementById('cliBtn'),
+  sdkUrl: document.getElementById('sdkUrl'),
+  sdkBtn: document.getElementById('sdkBtn'),
+  studioCopilotInput: document.getElementById('studioCopilotInput'),
+  studioCopilotBtn: document.getElementById('studioCopilotBtn'),
+  verifyResult: document.getElementById('verifyResult'),
+  insertProofBtn: document.getElementById('insertProofBtn'),
+  settingsModal: document.getElementById('settingsModal'),
+  closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+  saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+  ollamaModelInput: document.getElementById('ollamaModelInput'),
+  apiKeyInput: document.getElementById('apiKeyInput'),
+  policyModal: document.getElementById('policyModal'),
+  closePolicyBtn: document.getElementById('closePolicyBtn'),
+  savePolicyBtn: document.getElementById('savePolicyBtn'),
+  policyOrgInput: document.getElementById('policyOrgInput'),
+  policyToneSelect: document.getElementById('policyToneSelect'),
+  policyForbiddenInput: document.getElementById('policyForbiddenInput'),
+  policyDisclaimerInput: document.getElementById('policyDisclaimerInput'),
+  policyRulesInput: document.getElementById('policyRulesInput'),
+  policyAccessCodeInput: document.getElementById('policyAccessCodeInput'),
+  policyScheduleSelect: document.getElementById('policyScheduleSelect'),
+  policyWebhookInput: document.getElementById('policyWebhookInput'),
+  policyGateCheck: document.getElementById('policyGateCheck'),
+  studioUserBadge: document.getElementById('studioUserBadge'),
+  studioAuthBtn: document.getElementById('studioAuthBtn'),
+  studioLogoutBtn: document.getElementById('studioLogoutBtn'),
+  toast: document.getElementById('toast'),
+};
+
+let activeRelPath = null;
+let lastProofBlock = '';
+
+function showToast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.remove('hidden');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => els.toast.classList.add('hidden'), 2600);
+}
+
+function showUpgradeModal(data) {
+  let modal = document.getElementById('dkUpgradeModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'dkUpgradeModal';
+    modal.className = 'modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(modal);
+  }
+  const plan = String(data?.requiredPlan || 'pro').toUpperCase();
+  const url = data?.upgradeUrl || `https://avanananban.com/pricing?product=dockernel&plan=${encodeURIComponent(data?.requiredPlan || 'pro')}`;
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 style="margin:0;">Upgrade to ${plan}</h3>
+        <button type="button" id="closeDkUpgradeBtn" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="font-size:13px;line-height:1.55;">
+        <p style="margin:0 0 10px;">${escapeHtml(data?.error || 'This feature requires an active paid tier.')}</p>
+        <div style="padding:10px;border-radius:8px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.25);font-size:12px;">
+          <strong>Flexible Per-Seat Pricing (Monthly or 20% Off Yearly):</strong><br/>
+          Starter: $39/seat &bull; Pro: $99/seat &bull; Scale: $249/seat<br/>
+          <em>Paid plans support unlimited seats billed per seat.</em>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancelDkUpgradeBtn" class="btn">Later</button>
+        <a href="${escapeHtml(url)}" target="_blank" rel="noopener" class="btn btn-primary" style="text-decoration:none;">Upgrade Now &rarr;</a>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+  document.getElementById('closeDkUpgradeBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
+  document.getElementById('cancelDkUpgradeBtn')?.addEventListener('click', () => modal.classList.add('hidden'));
+}
+
+async function api(url, opts = {}) {
+  let userEmail = '';
+  try {
+    userEmail = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}').email || '';
+  } catch {}
+  const res = await fetch(url, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(userEmail ? { 'x-dockernel-email': userEmail } : {}),
+      ...(opts.headers || {}),
+    },
+  });
+  const data = await res.json();
+  if (res.status === 402) showUpgradeModal(data);
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function setStatus(text) {
+  els.statusPill.textContent = text;
+}
+
+function renderMarkdown(md) {
+  const root = encodeURIComponent(els.rootDirInput.value.trim());
+  const stripped = md.replace(/^---\s*\n[\s\S]*?\n---\s*\n/, '');
+  const lines = stripped.split(/\r?\n/);
+  const out = [];
+  let inCode = false;
+  let codeLang = '';
+  let codeLines = [];
+  let inTable = false;
+  let tableRows = [];
+
+  const flushTable = () => {
+    if (!inTable || tableRows.length === 0) return;
+    const header = tableRows[0];
+    const body = tableRows.slice(2); // skip separator row
+    let html = '<table><thead><tr>' + header.map((c) => `<th>${inlineFmt(c)}</th>`).join('') + '</tr></thead><tbody>';
+    for (const r of body) {
+      html += '<tr>' + r.map((c) => `<td>${inlineFmt(c)}</td>`).join('') + '</tr>';
+    }
+    html += '</tbody></table>';
+    out.push(html);
+    inTable = false;
+    tableRows = [];
+  };
+
+  function inlineFmt(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/!\[([^\]]*)\]\(\.\/(assets\/[^)]+)\)/g, `<img alt="$1" src="/api/workspace/asset?root=${root}&relPath=docs/$2" />`)
+      .replace(/`([^`]+)`/g, '<code class="inline">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  }
+
+  for (const line of lines) {
+    if (line.trim().startsWith('```')) {
+      flushTable();
+      if (!inCode) {
+        inCode = true;
+        codeLang = line.trim().slice(3).trim().toLowerCase();
+        codeLines = [];
+      } else {
+        const rawCode = codeLines.join('\n');
+        if (codeLang === 'mermaid' && typeof window.renderMermaidLiteSvg === 'function') {
+          const svg = window.renderMermaidLiteSvg(rawCode);
+          if (svg) {
+            out.push(svg);
+          } else {
+            out.push(`<pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`);
+          }
+        } else {
+          out.push(`<pre><code>${rawCode.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</code></pre>`);
+        }
+        inCode = false;
+        codeLang = '';
+      }
+      continue;
+    }
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+      inTable = true;
+      const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim());
+      tableRows.push(cells);
+      continue;
+    } else {
+      flushTable();
+    }
+
+    if (line.startsWith('### ')) out.push(`<h3>${inlineFmt(line.slice(4))}</h3>`);
+    else if (line.startsWith('## ')) out.push(`<h2>${inlineFmt(line.slice(3))}</h2>`);
+    else if (line.startsWith('# ')) out.push(`<h1>${inlineFmt(line.slice(2))}</h1>`);
+    else if (line.startsWith('> ')) {
+      const cls = /VERIFIED/.test(line) ? ' class="verified-proof"' : '';
+      out.push(`<blockquote${cls}>${inlineFmt(line.slice(2))}</blockquote>`);
+    } else if (line.startsWith('- ')) out.push(`<div>&bull; ${inlineFmt(line.slice(2))}</div>`);
+    else if (line.trim() === '') out.push('<div style="height:6px"></div>');
+    else out.push(`<p style="margin:4px 0">${inlineFmt(line)}</p>`);
+  }
+  flushTable();
+  els.previewPane.innerHTML = out.join('\n');
+}
+
+function renderScan(scan) {
+  const s = scan.summary;
+  els.metricsGrid.innerHTML = `
+    <div class="metric-card"><div class="metric-val">${s.totalSourceFiles}</div><div class="metric-lbl">Source Files</div></div>
+    <div class="metric-card"><div class="metric-val">${s.routeCount}</div><div class="metric-lbl">API Routes</div></div>
+    <div class="metric-card"><div class="metric-val">${s.verifiedCount}</div><div class="metric-lbl">Verified</div></div>
+    <div class="metric-card"><div class="metric-val">${s.driftedCount}</div><div class="metric-lbl">Drifted</div></div>
+  `;
+
+  if (s.driftedCount > 0) {
+    els.driftBanner.classList.remove('hidden');
+    els.driftText.textContent = `${s.driftedCount} drifted file(s) detected`;
+  } else {
+    els.driftBanner.classList.add('hidden');
+  }
+
+  if (scan.recommendation && els.recommendedList) {
+    els.productTypeLabel.textContent = scan.recommendation.productType;
+    els.recommendedList.innerHTML = '';
+    for (const g of scan.recommendation.guides) {
+      const li = document.createElement('li');
+      li.title = g.reason;
+      li.innerHTML = `<span>${g.title}</span><span class="pill ${g.priority === 'required' ? 'verified' : ''}">${g.priority}</span>`;
+      li.onclick = () => openFile(g.fileName).catch(() => showToast('Click Generate Docs to create this guide'));
+      els.recommendedList.appendChild(li);
+    }
+  }
+
+  els.docList.innerHTML = '';
+  for (const doc of scan.docFiles) {
+    const li = document.createElement('li');
+    li.textContent = doc;
+    if (doc === activeRelPath) li.classList.add('active');
+    li.onclick = () => openFile(doc);
+    els.docList.appendChild(li);
+  }
+
+  els.routeList.innerHTML = '';
+  for (const r of scan.routes.slice(0, 30)) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${r.method} ${r.path}</span><span class="pill">Route</span>`;
+    li.onclick = () => {
+      els.verifyMethod.value = r.method;
+      els.verifyUrl.value = `http://127.0.0.1:4321${r.path.startsWith('/') ? r.path : '/' + r.path}`;
+    };
+    els.routeList.appendChild(li);
+  }
+
+  els.sourceList.innerHTML = '';
+  for (const f of scan.sourceFiles.slice(0, 50)) {
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${f.path}</span><span class="pill ${f.status}">${f.status}</span>`;
+    els.sourceList.appendChild(li);
+  }
+}
+
+async function openFile(relPath) {
+  setStatus('Loading...');
+  const root = encodeURIComponent(els.rootDirInput.value.trim());
+  const rel = encodeURIComponent(relPath);
+  const data = await api(`/api/workspace/file?root=${root}&relPath=${rel}`);
+  activeRelPath = relPath;
+  els.activeFileLabel.textContent = relPath;
+  els.editorArea.value = data.content;
+  els.saveFileBtn.disabled = false;
+  els.markReviewedBtn.disabled = !relPath.startsWith('docs/');
+  els.dirtyIndicator.classList.add('hidden');
+  renderMarkdown(data.content);
+  await refreshReviewBadge(relPath);
+  setStatus('Loaded');
+}
+
+async function refreshReviewBadge(relPath) {
+  if (!relPath || !relPath.startsWith('docs/')) {
+    els.reviewStatusBadge.classList.add('hidden');
+    return;
+  }
+  const root = encodeURIComponent(els.rootDirInput.value.trim());
+  const rev = await api(`/api/workspace/review?root=${root}`);
+  const match = (rev.files || []).find((f) => f.relPath === relPath);
+  els.reviewStatusBadge.classList.remove('hidden', 'verified', 'drifted');
+  if (match?.status === 'reviewed') {
+    els.reviewStatusBadge.textContent = `Reviewed (${match.reviewer})`;
+    els.reviewStatusBadge.classList.add('verified');
+  } else {
+    els.reviewStatusBadge.textContent = 'Needs Review';
+    els.reviewStatusBadge.classList.add('drifted');
+  }
+}
+
+async function markActiveReviewed() {
+  if (!activeRelPath) return;
+  const reviewer = window.prompt('Reviewer name:', 'Lead Reviewer') || 'Lead Reviewer';
+  await api('/api/workspace/review', {
+    method: 'POST',
+    body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), relPath: activeRelPath, reviewer }),
+  });
+  await refreshReviewBadge(activeRelPath);
+  showToast(`Marked ${activeRelPath} as Reviewed`);
+}
+
+async function runScan() {
+  setStatus('Scanning...');
+  const scan = await api('/api/workspace/scan', {
+    method: 'POST',
+    body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), preset: els.presetSelect.value }),
+  });
+  renderScan(scan);
+  setStatus('Scanned');
+}
+
+function getAiPayload() {
+  return {
+    rootDir: els.rootDirInput.value.trim(),
+    preset: els.presetSelect.value,
+    provider: els.providerSelect.value,
+    model: localStorage.getItem('dockernel_ollama_model') || '',
+    apiKey: localStorage.getItem('dockernel_openai_key') || '',
+  };
+}
+
+async function runGenerate() {
+  setStatus('Generating...');
+  const data = await api('/api/workspace/generate', {
+    method: 'POST',
+    body: JSON.stringify({ ...getAiPayload(), country: window.__dkGeo?.country || 'US' }),
+  });
+  renderScan(data.scan);
+  if (data.generatedFiles?.length) await openFile(data.generatedFiles[0]);
+  setStatus(`Generated (${data.generatedFiles.length})`);
+  showToast(`Generated ${data.generatedFiles.length} doc files locally`);
+}
+
+async function runPatchDrift() {
+  setStatus('Patching...');
+  const data = await api('/api/workspace/patch-drift', {
+    method: 'POST',
+    body: JSON.stringify(getAiPayload()),
+  });
+  renderScan(data.scan);
+  if (activeRelPath) await openFile(activeRelPath);
+  setStatus('Drift Patched');
+  showToast(`Patched ${data.patchedCount} drifted file(s)`);
+}
+
+async function runLint() {
+  setStatus('Linting...');
+  const res = await api('/api/workspace/lint', {
+    method: 'POST',
+    body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), preset: els.presetSelect.value }),
+  });
+  els.verifyResult.classList.remove('hidden');
+  els.insertProofBtn.classList.add('hidden');
+  els.verifyResult.textContent = `Compliance Score: ${res.score}/100 (${res.passed ? 'PASSED' : 'FAILED'})\n` +
+    (res.issues.length ? res.issues.map((i) => `- [${i.severity}] ${i.file}: ${i.message}`).join('\n') : 'Zero issues found.');
+  setStatus(`Lint: ${res.score}/100`);
+  showToast(`Compliance score: ${res.score}/100`);
+}
+
+async function runExport() {
+  setStatus('Exporting...');
+  const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
+  const wsSlug = new URLSearchParams(window.location.search).get('ws') || sess.wsSlug || 'default';
+  const res = await api('/api/workspace/export', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, rootDir: els.rootDirInput.value.trim() }),
+  });
+  if (res.docOnlyHtml) {
+    const blob = new Blob([res.docOnlyHtml], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = res.fileName || 'dockernel-documentation.html';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  setStatus(`Exported (${res.exported.length})`);
+  showToast(`Downloaded ${res.fileName || 'documentation bundle'} (docs only)`);
+}
+
+async function runRelease() {
+  const version = window.prompt('Release version tag (leave blank to auto-detect from package.json / git):', '') ?? '';
+  setStatus('Releasing...');
+  try {
+    const res = await api('/api/workspace/release', {
+      method: 'POST',
+      body: JSON.stringify({ ...getAiPayload(), version: version.trim() || undefined }),
+    });
+    renderScan(res.scan);
+    await openFile('docs/07-release-notes.mdx');
+    setStatus(`Released ${res.version}`);
+    showToast(`Published ${res.version} to ${res.clientBundleDir}`);
+  } catch (err) {
+    setStatus('Release Blocked');
+    showToast(err.message);
+  }
+}
+
+async function saveActiveFile() {
+  if (!activeRelPath) return;
+  setStatus('Saving...');
+  const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
+  const wsSlug = new URLSearchParams(window.location.search).get('ws') || sess.wsSlug || 'default';
+  await api('/api/workspace/file', {
+    method: 'POST',
+    body: JSON.stringify({
+      wsSlug,
+      rootDir: els.rootDirInput.value.trim(),
+      relPath: activeRelPath,
+      content: els.editorArea.value,
+    }),
+  });
+  els.dirtyIndicator.classList.add('hidden');
+  setStatus('Saved');
+  showToast(`Saved ${activeRelPath}`);
+}
+
+async function runVerify() {
+  setStatus('Verifying API...');
+  const res = await api('/api/workspace/verify', {
+    method: 'POST',
+    body: JSON.stringify({
+      rootDir: els.rootDirInput.value.trim(),
+      method: els.verifyMethod.value,
+      url: els.verifyUrl.value.trim(),
+    }),
+  });
+  lastProofBlock = res.mdxProofBlock;
+  els.verifyResult.classList.remove('hidden');
+  els.insertProofBtn.classList.remove('hidden');
+  els.verifyResult.textContent = `${res.ok ? 'PASS' : 'FAIL'} HTTP ${res.status} (${res.latencyMs}ms)\n\n${res.responseBody || res.error || ''}`;
+  setStatus(res.ok ? 'Verified' : 'Verify Failed');
+}
+
+async function runCrawlUi() {
+  setStatus('Crawling UI...');
+  let steps = [];
+  const rawSteps = els.crawlSteps?.value?.trim();
+  if (rawSteps) {
+    try {
+      steps = JSON.parse(rawSteps);
+    } catch {
+      showToast('Invalid Flow Steps JSON');
+      setStatus('Error');
+      return;
+    }
+  }
+  const res = await api('/api/workspace/crawl-ui', {
+    method: 'POST',
+    body: JSON.stringify({
+      rootDir: els.rootDirInput.value.trim(),
+      url: els.crawlUrl.value.trim(),
+      slug: 'captured-ui',
+      steps,
+    }),
+  });
+  els.verifyResult.classList.remove('hidden');
+  els.insertProofBtn.classList.add('hidden');
+  if (res.ok) {
+    els.verifyResult.textContent = `UI Captured: ${res.screenshotRel}\nDoc generated: ${res.docRel}`;
+    await runScan();
+    await openFile(res.docRel);
+    setStatus('UI Captured');
+    showToast('UI screenshot captured & walkthrough generated');
+  } else {
+    els.verifyResult.textContent = `UI Crawl Error: ${res.error}`;
+    setStatus('Crawl Failed');
+  }
+}
+
+async function runCli() {
+  setStatus('Running CLI...');
+  const res = await api('/api/workspace/run-cli', {
+    method: 'POST',
+    body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), command: els.cliCmd.value.trim() }),
+  });
+  lastProofBlock = res.mdxProofBlock;
+  els.verifyResult.classList.remove('hidden');
+  els.insertProofBtn.classList.remove('hidden');
+  els.verifyResult.textContent = `Exit ${res.exitCode} (${res.latencyMs}ms)\n\n${res.output}`;
+  setStatus(res.ok ? 'CLI Verified' : 'CLI Failed');
+}
+
+async function runSdkProbe() {
+  setStatus('Probing SDK...');
+  try {
+    const manifest = await api('/api/workspace/probe-inspector', {
+      method: 'POST',
+      body: JSON.stringify({ url: els.sdkUrl.value.trim() }),
+    });
+    els.verifyResult.classList.remove('hidden');
+    els.insertProofBtn.classList.add('hidden');
+    els.verifyResult.textContent = JSON.stringify(manifest, null, 2);
+    setStatus('SDK Probed');
+  } catch (err) {
+    els.verifyResult.classList.remove('hidden');
+    els.verifyResult.textContent = `Probe failed: ${err.message}`;
+    setStatus('Probe Failed');
+  }
+}
+
+let searchTimer = null;
+els.searchInput.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  const q = els.searchInput.value.trim();
+  if (!q) {
+    els.searchResults.classList.add('hidden');
+    return;
+  }
+  searchTimer = setTimeout(async () => {
+    const res = await api('/api/workspace/search', {
+      method: 'POST',
+      body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), query: q }),
+    });
+    els.searchResults.innerHTML = '';
+    els.searchResults.classList.remove('hidden');
+    for (const item of res.results) {
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${item.path}</span><span class="pill">${item.score}</span>`;
+      if (item.type === 'doc') li.onclick = () => openFile(item.path);
+      els.searchResults.appendChild(li);
+    }
+  }, 200);
+});
+
+document.querySelectorAll('.tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+  });
+});
+
+els.editorArea.addEventListener('input', () => {
+  if (activeRelPath) els.dirtyIndicator.classList.remove('hidden');
+  renderMarkdown(els.editorArea.value);
+});
+
+function applyStudioTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('dockernel_theme', t);
+  if (els.themeBtn) els.themeBtn.innerHTML = t === 'dark' ? '&#9728;&#65039; White' : '&#127769; Dark';
+  const sbTheme = document.getElementById('statusBarTheme');
+  if (sbTheme) sbTheme.textContent = `Theme: ${t === 'dark' ? 'Dark' : 'White'}`;
+}
+
+els.themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyStudioTheme(next);
+});
+
+// Crystal Rail navigation
+document.querySelectorAll('.rail-btn[data-rail-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tabName = btn.getAttribute('data-rail-tab');
+    document.querySelectorAll('.rail-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tabBtn = document.querySelector(`.runner-tabs .tab-btn[data-tab="${tabName}"]`);
+    tabBtn?.click();
+  });
+});
+document.querySelectorAll('.rail-btn[data-rail-action]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const act = btn.getAttribute('data-rail-action');
+    document.querySelectorAll('.rail-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (act === 'files') els.searchInput?.focus();
+    if (act === 'policy') els.policyBtn?.click();
+  });
+});
+
+document.getElementById('railSettingsBtn')?.addEventListener('click', () => els.settingsBtn?.click());
+
+// 10-Step Interactive Pipeline Stepper
+let activePipelineStep = 1;
+const STAGE_ORDER = { open: 0, fixed: 1, verified: 2, approved: 3, republished: 4 };
+let clientCycleRequests = [];
+
+function renderClientCycleStages() {
+  const sel = document.getElementById('clientCycleReqSelect');
+  const id = sel?.value;
+  const req = clientCycleRequests.find((r) => r.id === id) || clientCycleRequests[0];
+  const rank = STAGE_ORDER[req?.stage || 'open'] || 0;
+  const mapBtn = { fix: 1, verify: 2, approve: 3, republish: 4 };
+  document.querySelectorAll('#clientCycleStages button[data-cstage]').forEach((btn) => {
+    const key = btn.getAttribute('data-cstage');
+    const stepRank = mapBtn[key] || 1;
+    btn.classList.toggle('btn-emerald', rank >= stepRank);
+    btn.classList.toggle('btn-primary', rank + 1 === stepRank);
+  });
+  const trailEl = document.getElementById('clientCycleAuditTrail');
+  if (trailEl && req) {
+    const parts = [
+      req.fixedBy ? `1. Fixed by ${req.fixedBy}` : '',
+      req.verifiedBy ? `2. Verified by ${req.verifiedBy}` : '',
+      req.approvedBy ? `3. Approved by ${req.approvedBy}` : '',
+      req.republishedBy ? `4. Republished by ${req.republishedBy}` : '',
+    ].filter(Boolean);
+    trailEl.textContent = parts.length ? `Stage Audit: ${parts.join('  →  ')}` : 'Stage Audit: Awaiting 1. Fix (Writer/Dev)';
+  }
+}
+
+async function loadClientCycleRequests() {
+  const wsSlug = getStudioWsSlug();
+  const sel = document.getElementById('clientCycleReqSelect');
+  try {
+    const bundle = await api(`/api/workspace/portal-bundle?ws=${encodeURIComponent(wsSlug)}`);
+    clientCycleRequests = Array.isArray(bundle?.requests) ? bundle.requests : [];
+  } catch {
+    clientCycleRequests = [];
+  }
+  if (!clientCycleRequests.length) {
+    clientCycleRequests = [{
+      id: 'REQ-DEMO',
+      type: 'change_request',
+      comment: 'Client Review: Add webhook retry examples & regional tax note',
+      stage: 'open',
+      status: 'Open',
+    }];
+  }
+  if (sel) {
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    sel.innerHTML = clientCycleRequests
+      .map((r) => `<option value="${esc(r.id)}">[${esc(r.id)}] ${esc(r.status || 'Open')} — ${esc((r.comment || r.type || 'Request').slice(0, 52))}</option>`)
+      .join('');
+  }
+  renderClientCycleStages();
+}
+
+function activatePipelineStep(stepNum) {
+  activePipelineStep = Math.max(1, Math.min(10, Number(stepNum) || 1));
+  document.querySelectorAll('.p-step-btn').forEach((btn) => {
+    const s = Number(btn.getAttribute('data-pstep'));
+    btn.classList.toggle('active', s === activePipelineStep);
+    btn.classList.toggle('done', s < activePipelineStep);
+  });
+  const wsSlug = getStudioWsSlug();
+  const cyclePanel = document.getElementById('clientCyclePanel');
+  if (activePipelineStep === 1) {
+    runScan();
+  } else if (activePipelineStep === 2) {
+    document.querySelector('.runner-tabs .tab-btn[data-tab="plan"]')?.click();
+  } else if (activePipelineStep === 3) {
+    document.getElementById('writingStyleSelect')?.focus();
+  } else if (activePipelineStep === 4) {
+    runGenerate();
+  } else if (activePipelineStep === 5) {
+    runLint();
+  } else if (activePipelineStep === 6) {
+    if (requireStudioTier('pro', 'Finalize & Release Snapshot')) runRelease();
+  } else if (activePipelineStep === 7) {
+    window.open(`/w/${encodeURIComponent(wsSlug)}/portal?view=fullscreen`, '_blank', 'noopener');
+  } else if (activePipelineStep === 8) {
+    window.open(`/dashboard?ws=${encodeURIComponent(wsSlug)}`, '_blank', 'noopener');
+    cyclePanel?.classList.remove('hidden');
+    loadClientCycleRequests();
+  } else if (activePipelineStep === 9) {
+    cyclePanel?.classList.remove('hidden');
+    loadClientCycleRequests();
+  } else if (activePipelineStep === 10) {
+    document.querySelector('.runner-tabs .tab-btn[data-tab="plan"]')?.click();
+    document.getElementById('btnPromisedVsDelivered')?.click();
+  }
+}
+
+document.querySelectorAll('.p-step-btn').forEach((btn) => {
+  btn.addEventListener('click', () => activatePipelineStep(Number(btn.getAttribute('data-pstep'))));
+});
+document.getElementById('btnNextPipelineStep')?.addEventListener('click', () => {
+  const next = activePipelineStep >= 10 ? 1 : activePipelineStep + 1;
+  activatePipelineStep(next);
+});
+
+document.getElementById('btnToggleClientCycle')?.addEventListener('click', () => {
+  const panel = document.getElementById('clientCyclePanel');
+  if (!panel) return;
+  const opening = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !opening);
+  if (opening) loadClientCycleRequests();
+});
+
+document.getElementById('clientCycleReqSelect')?.addEventListener('change', renderClientCycleStages);
+
+document.getElementById('btnLogClientChange')?.addEventListener('click', async () => {
+  const note = window.prompt('Enter client change / correction / review request:', 'Update API error codes & add troubleshooting screenshot');
+  if (!note || !note.trim()) return;
+  const wsSlug = getStudioWsSlug();
+  await api('/api/workspace/feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      wsSlug,
+      relPath: activeRelPath || 'docs/01-overview.mdx',
+      type: 'change_request',
+      senderRole: 'Client',
+      comment: note.trim(),
+    }),
+  }).catch(() => {});
+  await loadClientCycleRequests();
+  showToast('Client change request logged for role-wise resolution');
+});
+
+document.querySelectorAll('#clientCycleStages button[data-cstage]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const stage = btn.getAttribute('data-cstage');
+    if (stage === 'republish' && !requireStudioTier('pro', 'Release & Republish')) return;
+    const wsSlug = getStudioWsSlug();
+    const reqId = document.getElementById('clientCycleReqSelect')?.value || 'REQ-DEMO';
+    const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.1';
+    const activeRole = document.getElementById('studioRoleLabel')?.textContent?.replace(/^Role:\s*/i, '') || 'Technical Lead';
+    if (activeRole === 'Client') {
+      showToast('Client role can submit requests; internal Writer/Reviewer/Lead resolves stages.');
+      return;
+    }
+    if (reqId !== 'REQ-DEMO') {
+      await api('/api/workspace/feedback/stage', {
+        method: 'POST',
+        body: JSON.stringify({ wsSlug, id: reqId, stage, role: activeRole, version: ver }),
+      }).catch(() => {});
+    }
+    const nextStageMap = { fix: 'fixed', verify: 'verified', approve: 'approved', republish: 'republished' };
+    const item = clientCycleRequests.find((r) => r.id === reqId);
+    if (item) {
+      item.stage = nextStageMap[stage] || 'open';
+      item.status = stage === 'republish' ? `Resolved (${ver})` : `${item.stage.toUpperCase()} by ${activeRole}`;
+      if (stage === 'fix') item.fixedBy = activeRole;
+      if (stage === 'verify') item.verifiedBy = activeRole;
+      if (stage === 'approve') item.approvedBy = activeRole;
+      if (stage === 'republish') item.republishedBy = activeRole;
+    }
+    renderClientCycleStages();
+    const statusEl = document.getElementById('pipelineSyncStatus');
+    if (statusEl) statusEl.textContent = `${reqId}: ${stage.toUpperCase()} (${activeRole}) ✓`;
+    showToast(`Stage "${stage.toUpperCase()}" completed by ${activeRole}`);
+    if (stage === 'republish') {
+      activatePipelineStep(10);
+    }
+  });
+});
+
+// Live Review, Platform Sync & Version/Release Controls
+function getStudioWsSlug() {
+  const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
+  return new URLSearchParams(window.location.search).get('ws') || sess.wsSlug || 'default';
+}
+
+document.getElementById('btnPipelineSendReview')?.addEventListener('click', async () => {
+  const targetRole = document.getElementById('pipelineReviewRoleSelect')?.value || 'Reviewer';
+  const wsSlug = getStudioWsSlug();
+  const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.1';
+  const statusEl = document.getElementById('pipelineSyncStatus');
+  if (statusEl) statusEl.textContent = `Sending to ${targetRole}...`;
+  await api('/api/workspace/feedback', {
+    method: 'POST',
+    body: JSON.stringify({
+      wsSlug,
+      relPath: activeRelPath || 'docs/01-overview.mdx',
+      section: activeRelPath || 'Workspace Release',
+      type: 'resend_review',
+      senderRole: document.getElementById('studioRoleLabel')?.textContent || 'Technical Lead',
+      comment: `Review requested from ${targetRole} for ${ver}.`,
+    }),
+  });
+  await api('/api/integrations/notify', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, channel: 'slack', eventTitle: `Review Requested (${targetRole})`, message: `${activeRelPath || 'Docs'} (${ver}) sent to ${targetRole}.` }),
+  }).catch(() => {});
+  if (statusEl) statusEl.textContent = `Sent to ${targetRole} ✓`;
+  showToast(`Review request sent to ${targetRole} & synced`);
+});
+
+document.getElementById('btnPipelineSyncAll')?.addEventListener('click', async () => {
+  const wsSlug = getStudioWsSlug();
+  const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.1';
+  const statusEl = document.getElementById('pipelineSyncStatus');
+  if (statusEl) statusEl.textContent = 'Syncing all platforms...';
+  await Promise.all([
+    api(`/api/workspace/state?org=${encodeURIComponent(wsSlug)}`),
+    api('/api/integrations/notify', {
+      method: 'POST',
+      body: JSON.stringify({ wsSlug, channel: 'slack', eventTitle: `Live Platform Sync (${ver})`, message: `Workspace ${wsSlug} synced across Studio, Portal & CI.` }),
+    }).catch(() => ({})),
+  ]);
+  if (statusEl) statusEl.textContent = `All Platforms Synced (${ver}) ✓`;
+  showToast(`Synced ${wsSlug} across Studio, Client Portal & CI/CD`);
+});
+
+document.getElementById('btnPipelineRepublish')?.addEventListener('click', async () => {
+  if (!requireStudioTier('pro', 'Republish Release')) return;
+  const wsSlug = getStudioWsSlug();
+  const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.1';
+  const r = await api('/api/workspace/deliverable/republish', { method: 'POST', body: JSON.stringify({ wsSlug, version: ver }) });
+  const statusEl = document.getElementById('pipelineSyncStatus');
+  if (statusEl) statusEl.textContent = `Republished ${r.version || ver} ✓`;
+  showToast(`Republished ${r.version || ver} (${r.resolvedCount || 0} request(s) resolved)`);
+});
+
+document.getElementById('btnPipelineRollback')?.addEventListener('click', async () => {
+  if (!requireStudioTier('pro', 'Version Rollback')) return;
+  const wsSlug = getStudioWsSlug();
+  const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.0';
+  await api('/api/workspace/deliverable/rollback', { method: 'POST', body: JSON.stringify({ wsSlug, version: ver }) });
+  const statusEl = document.getElementById('pipelineSyncStatus');
+  if (statusEl) statusEl.textContent = `Rolled back to ${ver}`;
+  showToast(`Rolled back release to ${ver}`);
+});
+
+document.getElementById('btnPipelineRevoke')?.addEventListener('click', async () => {
+  if (!requireStudioTier('pro', 'Revoke Release')) return;
+  const wsSlug = getStudioWsSlug();
+  const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.0';
+  await api('/api/workspace/deliverable/revoke', { method: 'POST', body: JSON.stringify({ wsSlug, version: ver }) });
+  const statusEl = document.getElementById('pipelineSyncStatus');
+  if (statusEl) statusEl.textContent = `Revoked ${ver}`;
+  showToast(`Release ${ver} revoked from Client Portal`);
+});
+
+// Full-Screen Edit & Preview Toggles + Pop-out Reader
+function togglePaneFullscreen(paneSelector, btnEl, exitLabel, enterLabel) {
+  const pane = document.querySelector(paneSelector);
+  if (!pane) return;
+  const active = pane.classList.toggle('pane-fullscreen');
+  if (btnEl) btnEl.innerHTML = active ? exitLabel : enterLabel;
+}
+document.getElementById('btnFullEdit')?.addEventListener('click', (e) => {
+  togglePaneFullscreen('.pane-center', e.currentTarget, '&#10005; Exit Full Screen', '&#9974; Full Screen');
+});
+document.getElementById('btnSplitEdit')?.addEventListener('click', () => {
+  const center = document.querySelector('.pane-center');
+  if (!center) return;
+  if (!center.classList.contains('pane-fullscreen')) {
+    togglePaneFullscreen('.pane-center', document.getElementById('btnFullEdit'), '&#10005; Exit Full Screen', '&#9974; Full Screen');
+  }
+  center.classList.toggle('split-50');
+});
+document.getElementById('fsCopilotWrite')?.addEventListener('click', () => {
+  const ed = document.getElementById('editorArea');
+  if (ed) {
+    ed.value += `\n\n<!-- USER_CONTENT_START -->\n## New Custom Section\n\nDescribe the workflow, edge cases, and expected outputs here.\n<!-- USER_CONTENT_END -->\n`;
+    ed.dispatchEvent(new Event('input'));
+    showToast('Inserted protected USER_CONTENT section');
+  }
+});
+document.getElementById('fsCopilotGrammar')?.addEventListener('click', () => {
+  document.getElementById('lintBtn')?.click();
+  showToast('Grammar & compliance check triggered');
+});
+document.getElementById('fsCopilotSync')?.addEventListener('click', () => document.getElementById('scanBtn')?.click());
+document.getElementById('fsCopilotTranslate')?.addEventListener('click', () => document.getElementById('docLangSelect')?.focus());
+document.getElementById('fsCopilotProof')?.addEventListener('click', () => {
+  document.querySelector('.runner-tabs .tab-btn[data-tab="api"]')?.click();
+  showToast('API Runner ready to attach [VERIFIED LIVE] proof');
+});
+document.getElementById('fsCopilotSaveLint')?.addEventListener('click', () => {
+  document.getElementById('saveFileBtn')?.click();
+  document.getElementById('lintBtn')?.click();
+});
+document.getElementById('btnFullPreview')?.addEventListener('click', (e) => {
+  togglePaneFullscreen('.pane-right', e.currentTarget, '&#10005; Exit Full Screen', '&#9974; Full Screen');
+});
+document.getElementById('btnPopoutPreview')?.addEventListener('click', () => {
+  const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
+  const wsSlug = new URLSearchParams(window.location.search).get('ws') || sess.wsSlug || 'default';
+  const docParam = encodeURIComponent(activeRelPath || 'docs/01-overview.mdx');
+  const styleParam = encodeURIComponent(document.getElementById('writingStyleSelect')?.value || 'developer-first');
+  const langParam = encodeURIComponent(document.getElementById('studioLangSelect')?.value || 'en');
+  window.open(`/w/${encodeURIComponent(wsSlug)}/portal?doc=${docParam}&style=${styleParam}&lang=${langParam}&view=fullscreen`, '_blank', 'noopener');
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.pane.pane-fullscreen').forEach((p) => p.classList.remove('pane-fullscreen'));
+    const fe = document.getElementById('btnFullEdit');
+    const fp = document.getElementById('btnFullPreview');
+    if (fe) fe.innerHTML = '&#9974; Full Screen';
+    if (fp) fp.innerHTML = '&#9974; Full Screen';
+  }
+});
+
+// Role-Wise Intelligent Controls & 5D Crystal Role Pill
+function applyRoleWiseStudioControls(roleStr) {
+  const r = String(roleStr || 'lead').toLowerCase();
+  const pillLbl = document.getElementById('studioRoleLabel');
+  const pillIcon = document.getElementById('studioRoleIcon');
+  const ROLE_ASSETS = {
+    writer: { label: 'Role: Technical Writer', icon: '/assets/crystal-published.jpg' },
+    reviewer: { label: 'Role: Reviewer', icon: '/assets/crystal-views.jpg' },
+    lead: { label: 'Role: Technical Lead', icon: '/assets/crystal-org.jpg' },
+    manager: { label: 'Role: Manager', icon: '/assets/crystal-compliance.jpg' },
+    agency: { label: 'Role: Agency', icon: '/assets/crystal-agency.jpg' },
+    freelancer: { label: 'Role: Freelancer', icon: '/assets/crystal-freelancer.jpg' },
+  };
+  const key = r.includes('writer') ? 'writer' : r.includes('review') ? 'reviewer' : r.includes('manager') ? 'manager' : r.includes('agency') ? 'agency' : r.includes('free') ? 'freelancer' : 'lead';
+  if (pillLbl) pillLbl.textContent = ROLE_ASSETS[key].label;
+  if (pillIcon) pillIcon.src = ROLE_ASSETS[key].icon;
+  if (key === 'writer') {
+    els.releaseBtn?.classList.add('hidden');
+  } else if (key === 'reviewer') {
+    els.generateBtn?.classList.add('hidden');
+    els.releaseBtn?.classList.add('hidden');
+    document.querySelector('.pane-right')?.classList.remove('hidden');
+  }
+}
+
+// 1-Click Language Translator (Zero-Cost Deterministic + RTL Urdu + Tier Gate)
+document.getElementById('studioLangSelect')?.addEventListener('change', async (e) => {
+  const lang = e.target.value;
+  if (!els.editorArea || !els.editorArea.value.trim()) {
+    showToast('Select or generate a document first to translate');
+    return;
+  }
+  const reqTier = (lang === 'ur' || lang === 'ja') ? 'scale' : (lang === 'es' || lang === 'de' || lang === 'fr') ? 'pro' : (lang === 'en' ? 'free' : 'starter');
+  if (reqTier !== 'free' && !['localhost', '127.0.0.1'].includes(location.hostname) && !requireStudioTier(reqTier, `${lang.toUpperCase()} Translation`)) {
+    e.target.value = 'en';
+    return;
+  }
+  setStatus(`Translating (${lang.toUpperCase()})...`);
+  try {
+    const res = await api('/api/workspace/translate', {
+      method: 'POST',
+      body: JSON.stringify({ lang, content: els.editorArea.value }),
+    });
+    if (res.translatedMdx) {
+      els.editorArea.value = res.translatedMdx;
+      els.dirtyIndicator?.classList.remove('hidden');
+      if (els.saveFileBtn) els.saveFileBtn.disabled = false;
+      if (els.previewPane) els.previewPane.setAttribute('dir', res.dir === 'rtl' ? 'rtl' : 'ltr');
+      syncEditorGutter();
+      renderMarkdown(els.editorArea.value);
+      showToast(`Localized to ${res.name || lang}`);
+    }
+    setStatus('Ready');
+  } catch (err) {
+    showToast(`Translation failed: ${err.message}`);
+    setStatus('Ready');
+  }
+});
+
+// Writing Style Presentation Switcher (preserves 100% of user content)
+document.getElementById('writingStyleSelect')?.addEventListener('change', async (e) => {
+  const style = e.target.value;
+  if (style === 'regulated-audit' && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+    if (!requireStudioTier('scale', 'Regulated Audit Writing Style')) {
+      e.target.value = 'developer-first';
+      return;
+    }
+  } else if (!['localhost', '127.0.0.1'].includes(location.hostname) && !requireStudioTier('starter', 'Writing Style Switcher')) {
+    e.target.value = 'developer-first';
+    return;
+  }
+  if (!els.editorArea || !els.editorArea.value.trim()) {
+    showToast('Select or generate a document first to apply writing style');
+    return;
+  }
+  setStatus(`Applying ${style} style...`);
+  try {
+    const res = await api('/api/workspace/style', {
+      method: 'POST',
+      body: JSON.stringify({ style, content: els.editorArea.value }),
+    });
+    if (res.styledMdx) {
+      els.editorArea.value = res.styledMdx;
+      els.dirtyIndicator?.classList.remove('hidden');
+      if (els.saveFileBtn) els.saveFileBtn.disabled = false;
+      syncEditorGutter();
+      renderMarkdown(els.editorArea.value);
+      showToast(`Applied ${res.label || style} — all content preserved`);
+    }
+    setStatus('Ready');
+  } catch (err) {
+    showToast(`Style switch failed: ${err.message}`);
+    setStatus('Ready');
+  }
+});
+
+// Editor line-number gutter sync
+function syncEditorGutter() {
+  const gutter = document.getElementById('editorGutter');
+  if (!gutter || !els.editorArea) return;
+  const lines = (els.editorArea.value || '').split('\n').length;
+  gutter.innerHTML = Array.from({ length: Math.max(1, lines) }, (_, i) => i + 1).join('<br/>');
+}
+els.editorArea?.addEventListener('input', syncEditorGutter);
+els.editorArea?.addEventListener('scroll', () => {
+  const gutter = document.getElementById('editorGutter');
+  if (gutter) gutter.scrollTop = els.editorArea.scrollTop;
+});
+setTimeout(syncEditorGutter, 300);
+
+// Bento Live API Sandbox button
+document.getElementById('bentoRunHealthBtn')?.addEventListener('click', async () => {
+  const out = document.getElementById('bentoSandboxOut');
+  if (out) out.textContent = 'Running GET /api/health...';
+  try {
+    const t0 = performance.now();
+    const r = await fetch('/api/health');
+    const d = await r.json();
+    const ms = Math.round(performance.now() - t0);
+    if (out) out.innerHTML = `<span style="color:var(--ok);font-weight:700;">${r.status} OK (${ms}ms)</span> &bull; <code>${d.service || 'DocKernel'}</code>`;
+  } catch {
+    if (out) out.textContent = 'Offline / Local Mode';
+  }
+});
+
+// Tier Entitlement & Upgrade Gate
+let studioCurrentPlan = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'scale' : 'starter';
+let studioTrialExpired = false;
+let studioTrialDaysLeft = null;
+const TIER_RANK = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 };
+
+function syncTierUi(plan, trialExpired = false, daysLeft = null) {
+  studioCurrentPlan = (plan || 'starter').toLowerCase();
+  studioTrialExpired = Boolean(trialExpired);
+  studioTrialDaysLeft = daysLeft;
+  const badge = document.getElementById('studioTierBadge');
+  const sbTier = document.getElementById('statusBarTier');
+  let label = `TIER: ${studioCurrentPlan.toUpperCase()}`;
+  if (studioCurrentPlan === 'trial' || studioCurrentPlan === 'free') {
+    label = studioTrialExpired ? 'TRIAL EXPIRED' : `TRIAL: ${daysLeft ?? 15}d left`;
+  }
+  if (badge) {
+    badge.textContent = label;
+    badge.classList.toggle('locked', studioTrialExpired || (TIER_RANK[studioCurrentPlan] || 0) < 2);
+  }
+  if (sbTier) sbTier.textContent = studioTrialExpired ? 'Plan: TRIAL EXPIRED' : `Plan: ${studioCurrentPlan.toUpperCase()}${daysLeft != null ? ` (${daysLeft}d left)` : ''}`;
+}
+
+function openUpgradeGate(requiredPlan, featureName) {
+  const modal = document.getElementById('upgradeGateModal');
+  const title = document.getElementById('upgradeGateTitle');
+  const desc = document.getElementById('upgradeGateDesc');
+  const label = document.getElementById('upgradeGatePlanLabel');
+  const cta = document.getElementById('upgradeGateCta');
+  if (!modal) return;
+  const isManage = requiredPlan === 'manage';
+  const isScale = requiredPlan === 'scale';
+  if (title) {
+    title.textContent = isManage
+      ? 'Manage Subscription Tier (Upgrade / Downgrade)'
+      : `Unlock ${featureName}`;
+  }
+  if (desc) {
+    desc.textContent = isManage
+      ? `Your workspace is currently on ${studioCurrentPlan.toUpperCase()}. Upgrade or downgrade anytime — changes sync across Studio, Client Portal, and dk_live_ CLI tokens.`
+      : `${featureName} requires the ${isScale ? 'Scale & Compliance' : 'Pro / Team'} plan. Your current workspace plan is ${studioCurrentPlan.toUpperCase()}.`;
+  }
+  if (label) {
+    label.textContent = isManage
+      ? `Current Plan: ${studioCurrentPlan.toUpperCase()}`
+      : (isScale ? 'Recommended: Scale & Compliance ($249 / seat / mo)' : 'Recommended: Pro / Team ($99 / seat / mo)');
+  }
+  if (cta) cta.href = `https://avanananban.com/pricing?product=dockernel&plan=${isScale ? 'scale' : 'pro'}`;
+  let userEmail = '';
+  try { userEmail = (JSON.parse(localStorage.getItem('dockernel_user_session') || 'null')?.email || '').toLowerCase(); } catch {}
+  const allowQaSwitch = userEmail === 'ranganathpaveda@gmail.com' || ['localhost', '127.0.0.1'].includes(location.hostname);
+  modal.querySelectorAll('.qa-tier-switch-btn').forEach((btn) => {
+    btn.classList.toggle('hidden', !allowQaSwitch);
+  });
+  modal.classList.remove('hidden');
+}
+
+function requireStudioTier(requiredPlan, featureName) {
+  if (studioTrialExpired) {
+    openUpgradeGate(requiredPlan, `${featureName} (15-Day Trial Ended)`);
+    return false;
+  }
+  if ((TIER_RANK[studioCurrentPlan] || 0) >= (TIER_RANK[requiredPlan] || 0)) return true;
+  openUpgradeGate(requiredPlan, featureName);
+  return false;
+}
+
+document.getElementById('closeUpgradeGateBtn')?.addEventListener('click', () => document.getElementById('upgradeGateModal')?.classList.add('hidden'));
+document.getElementById('cancelUpgradeGateBtn')?.addEventListener('click', () => document.getElementById('upgradeGateModal')?.classList.add('hidden'));
+document.getElementById('studioTierBadge')?.addEventListener('click', () => openUpgradeGate('manage', 'Subscription Tier'));
+document.querySelectorAll('.qa-tier-switch-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const nextTier = btn.getAttribute('data-tier-switch') || 'scale';
+    syncTierUi(nextTier, false, null);
+    document.getElementById('upgradeGateModal')?.classList.add('hidden');
+    showToast(`QA Preview switched to ${nextTier.toUpperCase()} tier`);
+  });
+});
+
+function applyBrandLogo(logoUrl) {
+  const src = logoUrl || '/assets/dockernel-logo.jpg';
+  document.querySelectorAll('.brand-logo').forEach((img) => { img.src = src; });
+  const preview = document.getElementById('profLogoPreview');
+  if (preview) preview.src = src;
+}
+
+(function wireProfileModal() {
+  const profileBtn = document.getElementById('profileBtn');
+  const modal = document.getElementById('profileModal');
+  const closeBtn = document.getElementById('closeProfileBtn');
+  const cancelBtn = document.getElementById('cancelProfileBtn');
+  const saveBtn = document.getElementById('saveProfileBtn');
+  const orgInput = document.getElementById('profOrgName');
+  const fileInput = document.getElementById('profLogoFile');
+  const resetBtn = document.getElementById('profLogoResetBtn');
+  const manageTierBtn = document.getElementById('profManageTierBtn');
+  const tierText = document.getElementById('profCurrentTierText');
+  let pendingLogoDataUrl = localStorage.getItem('dockernel_org_logo') || '';
+
+  applyBrandLogo(pendingLogoDataUrl);
+
+  profileBtn?.addEventListener('click', () => {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('dockernel_user_session') || 'null'); } catch {}
+    if (orgInput) orgInput.value = user?.orgName || localStorage.getItem('dockernel_org_name') || 'DocKernel Organization';
+    pendingLogoDataUrl = localStorage.getItem('dockernel_org_logo') || '';
+    applyBrandLogo(pendingLogoDataUrl);
+    if (tierText) {
+      const price = studioCurrentPlan === 'scale' ? '$249' : studioCurrentPlan === 'pro' ? '$99' : '$39';
+      tierText.textContent = `${studioCurrentPlan.toUpperCase()} (${price} / seat / mo)`;
+    }
+    modal?.classList.remove('hidden');
+  });
+
+  closeBtn?.addEventListener('click', () => modal?.classList.add('hidden'));
+  cancelBtn?.addEventListener('click', () => modal?.classList.add('hidden'));
+  manageTierBtn?.addEventListener('click', () => {
+    modal?.classList.add('hidden');
+    openUpgradeGate('manage', 'Subscription Tier');
+  });
+
+  fileInput?.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingLogoDataUrl = String(reader.result || '');
+      applyBrandLogo(pendingLogoDataUrl);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    pendingLogoDataUrl = '';
+    if (fileInput) fileInput.value = '';
+    applyBrandLogo('');
+  });
+
+  saveBtn?.addEventListener('click', async () => {
+    const orgName = (orgInput?.value || '').trim() || 'DocKernel Organization';
+    localStorage.setItem('dockernel_org_name', orgName);
+    if (pendingLogoDataUrl) localStorage.setItem('dockernel_org_logo', pendingLogoDataUrl);
+    else localStorage.removeItem('dockernel_org_logo');
+    applyBrandLogo(pendingLogoDataUrl);
+    try {
+      const user = JSON.parse(localStorage.getItem('dockernel_user_session') || 'null');
+      if (user) {
+        user.orgName = orgName;
+        localStorage.setItem('dockernel_user_session', JSON.stringify(user));
+        if (typeof window.__syncStudioAuth === 'function') window.__syncStudioAuth();
+      }
+    } catch {}
+    await api('/api/workspace/portal-config', {
+      method: 'POST',
+      body: JSON.stringify({
+        workspaceSlug: getStudioWsSlug(),
+        orgName,
+        logoDataUrl: pendingLogoDataUrl || '/assets/dockernel-logo.jpg',
+      }),
+    }).catch(() => {});
+    modal?.classList.add('hidden');
+    showToast('Organization profile & logo updated');
+  });
+})();
+
+els.settingsBtn.addEventListener('click', () => {
+  els.ollamaModelInput.value = localStorage.getItem('dockernel_ollama_model') || 'qwen2.5-coder:7b';
+  els.apiKeyInput.value = localStorage.getItem('dockernel_openai_key') || '';
+  els.settingsModal.classList.remove('hidden');
+});
+els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+els.saveSettingsBtn.addEventListener('click', () => {
+  localStorage.setItem('dockernel_ollama_model', els.ollamaModelInput.value.trim());
+  localStorage.setItem('dockernel_openai_key', els.apiKeyInput.value.trim());
+  els.settingsModal.classList.add('hidden');
+  showToast('Local settings saved');
+});
+
+els.policyBtn.addEventListener('click', async () => {
+  const root = encodeURIComponent(els.rootDirInput.value.trim());
+  const p = await api(`/api/workspace/policy?root=${root}`);
+  els.policyOrgInput.value = p.orgName || '';
+  els.policyToneSelect.value = p.tone || 'developer-first';
+  els.policyForbiddenInput.value = (p.forbiddenTerms || []).join(', ');
+  els.policyDisclaimerInput.value = p.requiredDisclaimer || '';
+  els.policyRulesInput.value = (p.productRules || []).join('\n');
+  els.policyAccessCodeInput.value = p.clientAccessCode || '';
+  els.policyScheduleSelect.value = p.deliverySchedule || 'manual';
+  els.policyWebhookInput.value = p.deliveryWebhookUrl || '';
+  els.policyGateCheck.checked = Boolean(p.requireReviewBeforeRelease);
+  els.policyModal.classList.remove('hidden');
+});
+els.closePolicyBtn.addEventListener('click', () => els.policyModal.classList.add('hidden'));
+els.savePolicyBtn.addEventListener('click', async () => {
+  const policy = {
+    orgName: els.policyOrgInput.value.trim() || 'My Organization',
+    tone: els.policyToneSelect.value,
+    forbiddenTerms: els.policyForbiddenInput.value.split(',').map((s) => s.trim()).filter(Boolean),
+    requiredDisclaimer: els.policyDisclaimerInput.value.trim(),
+    productRules: els.policyRulesInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+    clientAccessCode: els.policyAccessCodeInput.value.trim(),
+    deliverySchedule: els.policyScheduleSelect.value,
+    deliveryWebhookUrl: els.policyWebhookInput.value.trim(),
+    requireReviewBeforeRelease: els.policyGateCheck.checked,
+  };
+  try {
+    await api('/api/workspace/policy', {
+      method: 'POST',
+      body: JSON.stringify({ rootDir: els.rootDirInput.value.trim(), policy }),
+    });
+    els.policyModal.classList.add('hidden');
+    showToast('Organization policy saved');
+  } catch (err) {
+    showToast(`Failed to save policy: ${err.message || 'Server error'}`);
+  }
+});
+els.markReviewedBtn.addEventListener('click', markActiveReviewed);
+
+els.presetSelect.addEventListener('change', () => {
+  if (els.presetSelect.value === 'regulated-sop' && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+    if (!requireStudioTier('scale', 'HIPAA / SOC2 / ISO Regulated SOP Pack')) {
+      els.presetSelect.value = 'all-purpose';
+      return;
+    }
+  }
+  runScan();
+});
+els.scanBtn.addEventListener('click', runScan);
+els.generateBtn.addEventListener('click', () => {
+  if (studioTrialExpired) { openUpgradeGate('starter', 'Generate Docs (15-Day Trial Ended)'); return; }
+  runGenerate();
+});
+els.patchDriftBtn.addEventListener('click', runPatchDrift);
+els.lintBtn.addEventListener('click', runLint);
+els.releaseBtn.addEventListener('click', () => {
+  if (!requireStudioTier('pro', 'Versioned Releases & Client Delivery')) return;
+  runRelease();
+});
+els.exportBtn.addEventListener('click', () => {
+  if (!requireStudioTier('pro', 'Branded PDF & Portal Export')) return;
+  runExport();
+});
+els.saveFileBtn.addEventListener('click', saveActiveFile);
+els.verifyBtn.addEventListener('click', runVerify);
+els.crawlBtn.addEventListener('click', () => {
+  if (!requireStudioTier('pro', 'Multi-Step Playwright UI Crawler')) return;
+  runCrawlUi();
+});
+els.cliBtn.addEventListener('click', runCli);
+async function runStudioCopilot() {
+  const q = els.studioCopilotInput.value.trim();
+  if (!q) return;
+  setStatus('Copilot thinking...');
+  const res = await api('/api/workspace/copilot', {
+    method: 'POST',
+    body: JSON.stringify({
+      rootDir: els.rootDirInput.value.trim(),
+      preset: els.presetSelect.value,
+      question: q,
+      activeDoc: els.editorArea.value.slice(0, 1000),
+    }),
+  });
+  lastProofBlock = res.suggestedMdx || '';
+  els.verifyResult.classList.remove('hidden');
+  els.insertProofBtn.classList.toggle('hidden', !lastProofBlock);
+  els.verifyResult.textContent = `${res.reply}\n\nSuggested MDX:\n${lastProofBlock}`;
+  setStatus('Copilot Ready');
+}
+
+els.studioCopilotBtn.addEventListener('click', runStudioCopilot);
+els.sdkBtn.addEventListener('click', runSdkProbe);
+els.insertProofBtn.addEventListener('click', () => {
+  if (!lastProofBlock) return;
+  els.editorArea.value += `\n\n${lastProofBlock}\n`;
+  els.dirtyIndicator.classList.remove('hidden');
+  renderMarkdown(els.editorArea.value);
+});
+
+(async function init() {
+  const savedTheme = localStorage.getItem('dockernel_theme') || 'dark';
+  applyStudioTheme(savedTheme);
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const wsSlugParam = urlParams.get('ws') || 'default';
+  const portalNavLink = document.getElementById('navClientPortalLink');
+  if (portalNavLink && wsSlugParam && wsSlugParam !== 'default') {
+    portalNavLink.href = `/w/${encodeURIComponent(wsSlugParam)}/portal`;
+  }
+  try {
+    const sess = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
+    const sEmail = String(sess.email || '').trim().toLowerCase();
+    const isReviewerAdmin = sEmail === 'ranganathpaveda@gmail.com' || ['localhost', '127.0.0.1'].includes(location.hostname);
+    const sRole = String(sess.role || sess.accountType || '').toLowerCase();
+    if (!isReviewerAdmin) {
+      if (sRole === 'client') {
+        location.replace(`/w/${encodeURIComponent(sess.wsSlug || 'default')}/portal`);
+        return;
+      }
+      if (sess.wsSlug && wsSlugParam !== 'default' && wsSlugParam !== sess.wsSlug) {
+        location.replace(`/studio?ws=${encodeURIComponent(sess.wsSlug)}`);
+        return;
+      }
+    }
+    if (sess.role || sess.accountType) applyRoleWiseStudioControls(sess.role || sess.accountType);
+    if (sess.plan) syncTierUi(sess.plan);
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+      const entRes = await fetch(`/api/auth/entitlement?email=${encodeURIComponent(sess.email || '')}&ws=${encodeURIComponent(wsSlugParam)}${urlParams.get('simulateTrialDay') ? `&simulateTrialDay=${encodeURIComponent(urlParams.get('simulateTrialDay'))}` : ''}`);
+      const ent = await entRes.json().catch(() => ({}));
+      if (ent.plan) syncTierUi(ent.plan, ent.trialExpired, ent.daysLeft);
+    } else {
+      syncTierUi('scale');
+    }
+  } catch {}
+  const invToken = urlParams.get('invite') || urlParams.get('token');
+  const invRole = urlParams.get('role');
+  if (invToken && invRole) {
+    localStorage.setItem('dockernel_user_session', JSON.stringify({
+      name: `Invited ${invRole}`,
+      accountType: invRole,
+      orgName: 'Invited Organization',
+      email: 'invited@dockernel.local',
+      inviteToken: invToken,
+      signedInAt: new Date().toISOString(),
+    }));
+  }
+
+  function isLocalStudioHost() {
+    const h = window.location.hostname;
+    return h === '127.0.0.1' || h === 'localhost';
+  }
+
+  function syncStudioAuth() {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('dockernel_user_session') || 'null'); } catch {}
+    const gate = document.getElementById('studioAuthGate');
+    if (user && (user.email || user.name || user.org)) {
+      const effectiveRole = user.role || user.accountType || '';
+      if (effectiveRole === 'Client') {
+        const wsMatch = window.location.pathname.match(/^\/w\/([a-z0-9-]+)\//);
+        window.location.href = wsMatch ? `/w/${wsMatch[1]}/portal` : '/portal';
+        return;
+      }
+      if (effectiveRole === 'Technical Writer' && els.releaseBtn) {
+        els.releaseBtn.classList.add('hidden');
+      }
+      const label = user.accountType ? `${user.accountType}: ${user.orgName || user.email}` : `${user.role || 'Member'}: ${user.name || user.org}`;
+      els.studioUserBadge.textContent = label;
+      els.studioUserBadge.classList.remove('hidden');
+      els.studioLogoutBtn.classList.remove('hidden');
+      els.studioAuthBtn.classList.add('hidden');
+      if (gate) gate.classList.add('hidden');
+    } else {
+      els.studioUserBadge.classList.add('hidden');
+      els.studioLogoutBtn.classList.add('hidden');
+      els.studioAuthBtn.classList.remove('hidden');
+      if (gate && !isLocalStudioHost()) gate.classList.remove('hidden');
+    }
+  }
+  const gateSubmit = document.getElementById('studioGateSubmitBtn');
+  if (gateSubmit) {
+    gateSubmit.addEventListener('click', () => {
+      const name = (document.getElementById('studioGateName')?.value || '').trim() || 'Workspace Member';
+      const org = (document.getElementById('studioGateOrg')?.value || '').trim() || 'Organization';
+      localStorage.setItem('dockernel_user_session', JSON.stringify({
+        name,
+        accountType: 'Organization',
+        orgName: org,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@dockernel.local`,
+        signedInAt: new Date().toISOString(),
+      }));
+      syncStudioAuth();
+      showToast('Signed in to DocKernel Studio');
+    });
+  }
+  els.studioAuthBtn.addEventListener('click', () => {
+    const gate = document.getElementById('studioAuthGate');
+    if (gate) gate.classList.remove('hidden');
+    else window.location.href = '/dashboard';
+  });
+  els.studioLogoutBtn.addEventListener('click', () => {
+    localStorage.removeItem('dockernel_user_session');
+    syncStudioAuth();
+    showToast('Logged out');
+  });
+  syncStudioAuth();
+  window.__syncStudioAuth = syncStudioAuth;
+
+  const health = await api('/api/health');
+  els.rootDirInput.value = health.defaultRootDir || 'cloud-demo://sample-workspace';
+  els.verifyUrl.value = `${window.location.origin}/api/health`;
+  els.crawlUrl.value = `${window.location.origin}/studio`;
+  els.cliCmd.value = 'node --version';
+  els.sdkUrl.value = window.location.origin;
+  try {
+    const qCountry = urlParams.get('country');
+    const geo = await api('/api/geo' + (qCountry ? `?country=${encodeURIComponent(qCountry)}` : ''));
+    window.__dkGeo = geo;
+    if (geo?.frameworkLabel) {
+      setStatus(`Region ${geo.country} (${geo.currency}) · ${geo.frameworkLabel}`);
+    }
+  } catch {}
+  await runScan();
+  const docParam = urlParams.get('doc');
+  if (docParam) {
+    await openFile(docParam).catch(() => {});
+  }
+
+  // Version History & Workflow Logs Drawer
+  const historyBtn = document.getElementById('historyBtn');
+  const historyModal = document.getElementById('historyLogsModal');
+  const closeHistoryBtn = document.getElementById('closeHistoryLogsBtn');
+  const refreshHistoryBtn = document.getElementById('refreshHistoryLogsBtn');
+  const snapshotsListEl = document.getElementById('historySnapshotsList');
+  const logsListEl = document.getElementById('historyWorkflowLogsList');
+
+  async function loadHistoryAndLogs() {
+    if (!snapshotsListEl || !logsListEl) return;
+    const ws = document.getElementById('studioClientWsSelect')?.value || 'default';
+    snapshotsListEl.textContent = 'Loading snapshots...';
+    logsListEl.textContent = 'Loading logs...';
+    try {
+      const res = await api(`/api/workspace/history?ws=${encodeURIComponent(ws)}&root=${encodeURIComponent(els.rootDirInput.value || '')}`);
+      const snaps = res.snapshots || [];
+      snapshotsListEl.innerHTML = snaps.length
+        ? snaps.map((s) => `
+          <div style="padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--panel-2, rgba(255,255,255,0.03));display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <div style="font-weight:700;">${escapeHtml(s.reason || s.id)}</div>
+              <div style="font-size:11px;opacity:0.7;">${escapeHtml(s.id)} &bull; ${s.docCount || 0} docs &bull; ${((s.sizeBytes || 0) / 1024).toFixed(1)} KB</div>
+              <div style="font-size:10px;opacity:0.6;">${new Date(s.savedAt).toLocaleString()}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary dk-restore-snap-btn" data-snap-id="${escapeHtml(s.id)}">Restore</button>
+          </div>`).join('')
+        : '<div style="opacity:0.65;padding:10px;">No version snapshots yet. Edit or reset docs to create one automatically.</div>';
+
+      snapshotsListEl.querySelectorAll('.dk-restore-snap-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const snapshotId = btn.getAttribute('data-snap-id');
+          btn.disabled = true;
+          btn.textContent = 'Restoring...';
+          try {
+            await api('/api/workspace/restore', {
+              method: 'POST',
+              body: JSON.stringify({ wsSlug: ws, rootDir: els.rootDirInput.value || '', snapshotId }),
+            });
+            showToast(`Restored version ${snapshotId}`);
+            await runScan();
+            await loadHistoryAndLogs();
+          } catch (e) {
+            showToast(e.message || 'Restore failed');
+            btn.disabled = false;
+            btn.textContent = 'Restore';
+          }
+        });
+      });
+
+      const logs = res.workflowLogs || [];
+      logsListEl.innerHTML = logs.length
+        ? logs.map((l) => `
+          <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:11px;">
+            <strong>${escapeHtml(l.action)}</strong> &mdash; ${escapeHtml(l.detail || '')}
+            <div style="font-size:10px;opacity:0.6;">${new Date(l.timestamp).toLocaleString()}</div>
+          </div>`).join('')
+        : '<div style="opacity:0.65;padding:10px;">No workflow logs recorded yet.</div>';
+    } catch (e) {
+      snapshotsListEl.textContent = e.message || 'Failed to load history';
+    }
+  }
+
+  historyBtn?.addEventListener('click', () => {
+    historyModal?.classList.remove('hidden');
+    loadHistoryAndLogs();
+  });
+  closeHistoryBtn?.addEventListener('click', () => historyModal?.classList.add('hidden'));
+  refreshHistoryBtn?.addEventListener('click', loadHistoryAndLogs);
+})();

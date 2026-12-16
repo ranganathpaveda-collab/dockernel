@@ -1,0 +1,17 @@
+---
+title: "technical-documentation-os — Operations & Data Guide"
+preset: "fintech"
+---
+
+# Operations, Data & Runbook (FinTech, Banking & Payments)
+
+## Data Models & Tables
+
+- `customers`
+- `users`
+
+## Standard Operating Checklist
+
+1. **Local Verification:** Run `tech-doc-os scan .` before every release to detect documentation drift.
+2. **Runtime Proof:** Execute `tech-doc-os verify <staging-url>` to validate endpoints and capture live responses.
+3. **Export:** Generate `llms.txt` and static portals directly into `/docs`.

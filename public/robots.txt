@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://techwrittech.com/sitemap.xml
+Sitemap: https://dockernel.techwrittech.com/sitemap.xml

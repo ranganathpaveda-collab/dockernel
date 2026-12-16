@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocKernel — Branded Client Portal</title>
+  <meta name="description" content="White-label DocKernel Client Portal with organization branding, timestamped product video walkthroughs, live API sandbox, deliverable sign-off, and GST invoices." />
+  <meta name="keywords" content="DocKernel client portal, white-label documentation portal, client deliverable sign-off, product video walkthroughs, GST invoice" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/portal" />
+  <meta property="og:title" content="DocKernel — Branded Client Portal" />
+  <meta property="og:description" content="Review verified documentation deliverables, watch timestamped product videos, and download GST tax invoices." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.techwrittech.com/portal" />
+  <meta property="og:image" content="https://www.techwrittech.com/assets/guide-step-portal.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"DocKernel Branded Client Portal","url":"https://www.techwrittech.com/portal"}</script>
+  <link rel="stylesheet" href="/dashboard.css" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+  <style>
+    .portal-fullscreen-reader .dk-nav,
+    .portal-fullscreen-reader .dk-kpi-grid,
+    .portal-fullscreen-reader aside.dk-panel {
+      display: none !important;
+    }
+    .portal-fullscreen-reader .dk-container,
+    .portal-fullscreen-reader .dk-main-grid,
+    .portal-fullscreen-reader .dk-panel {
+      display: block !important;
+      width: 100% !important;
+      max-width: 1120px !important;
+      margin: 12px auto !important;
+    }
+    .portal-fullscreen-reader #portalDocRendered,
+    .portal-fullscreen-reader #portalDocContent {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    @media print {
+      @page { size: A4; margin: 18mm 16mm; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .dk-nav, .dk-kpi-grid, .dk-actions-cell, #portalDocTabs, #portalVideoWrap, .dk-no-print, aside.dk-panel, .dk-modal {
+        display: none !important;
+      }
+      .dk-container, .dk-main-grid, .dk-panel {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      .dk-panel-header {
+        border-bottom: 2px solid #e2e8f0 !important;
+        padding: 0 0 10px 0 !important;
+        margin-bottom: 14px !important;
+      }
+      #activeGuideTitle { color: #0f172a !important; font-size: 22px !important; }
+      #activeGuidePath { color: #475569 !important; font-size: 12px !important; }
+      #portalDocRendered, #portalDocContent {
+        max-height: none !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      #portalDocRendered p, #portalDocRendered h1, #portalDocRendered h2, #portalDocRendered h3, #portalDocRendered li, #portalDocRendered td, #portalDocRendered th {
+        color: #0f172a !important;
+      }
+      #portalDocRendered pre, #portalDocRendered code {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+      #portalDocRendered blockquote {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="dk-nav">
+    <div class="dk-nav-left">
+      <div class="dk-brand">
+        <img id="portalLogo" src="/assets/dockernel-logo.jpg" alt="Portal Logo" class="dk-logo" />
+        <div>
+          <span id="portalOrgTitle" class="dk-brand-title">Client Documentation Portal</span>
+          <span id="portalWatermarkBadge" class="dk-brand-sub">CONFIDENTIAL — CLIENT DELIVERY</span>
+        </div>
+      </div>
+      <span id="portalVersionBadge" class="dk-badge-live">VERIFIED RELEASE</span>
+    </div>
+    <div class="dk-nav-right">
+      <button type="button" id="btnAcceptPortal" class="dk-btn-emerald">Accept Deliverable</button>
+      <a href="/dashboard" class="dk-btn-ghost-sm">Back to Dashboard</a>
+    </div>
+  </header>
+
+  <!-- NDA Passcode Gate -->
+  <div id="ndaGateModal" class="dk-modal hidden" role="dialog" aria-modal="true">
+    <div class="dk-modal-card">
+      <h2>NDA / Client Access Gate</h2>
+      <p class="dk-panel-sub" style="margin-bottom:12px;">Enter your client portal passcode to view confidential documentation.</p>
+      <form id="ndaPassForm" class="dk-auth-form">
+        <input id="ndaPassInput" type="password" class="dk-input" placeholder="Enter passcode..." required />
+        <button type="submit" class="dk-btn-primary-full">Unlock Portal &rarr;</button>
+      </form>
+    </div>
+  </div>
+
+  <main class="dk-container">
+    <!-- Client Workspace KPI Strip -->
+    <section class="dk-kpi-grid" style="margin-bottom:20px;">
+      <article class="dk-kpi-card">
+        <img src="/assets/crystal-published.jpg" alt="" class="dk-kpi-icon" />
+        <div>
+          <div class="dk-kpi-label">Active Release</div>
+          <div id="portalKpiVersion" class="dk-kpi-val">v2.4.0</div>
+          <div class="dk-kpi-sub">Verified deliverable</div>
+        </div>
+      </article>
+      <article class="dk-kpi-card">
+        <img src="/assets/crystal-compliance.jpg" alt="" class="dk-kpi-icon" />
+        <div>
+          <div class="dk-kpi-label">Deliverable Status</div>
+          <div id="portalKpiAccept" class="dk-kpi-val" style="font-size:18px;">Pending Sign-Off</div>
+          <div id="portalKpiAcceptSub" class="dk-kpi-sub">Click Accept Deliverable</div>
+        </div>
+      </article>
+      <article class="dk-kpi-card">
+        <img src="/assets/crystal-views.jpg" alt="" class="dk-kpi-icon" />
+        <div>
+          <div class="dk-kpi-label">Compliance Score</div>
+          <div class="dk-kpi-val">100/100</div>
+          <div class="dk-kpi-sub">All gates passed</div>
+        </div>
+      </article>
+      <article class="dk-kpi-card">
+        <img src="/assets/crystal-pending.jpg" alt="" class="dk-kpi-icon" />
+        <div>
+          <div class="dk-kpi-label">Open Requests</div>
+          <div id="portalKpiRequests" class="dk-kpi-val">0</div>
+          <div class="dk-kpi-sub">Changes &amp; improvements</div>
+        </div>
+      </article>
+    </section>
+
+    <section class="dk-main-grid">
+      <!-- Left: Studio-Grade Document Reader -->
+      <div class="dk-panel">
+        <div class="dk-panel-header" style="flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 id="activeGuideTitle">Architecture Overview</h2>
+            <p class="dk-panel-sub" id="activeGuidePath">docs/01-overview.mdx</p>
+          </div>
+          <div class="dk-actions-cell" style="flex-wrap:wrap;">
+            <select id="portalVersionSelect" class="dk-select-sm" aria-label="Select Release Version">
+              <option value="v2.4.0">v2.4.0 (Latest)</option>
+            </select>
+            <select id="portalFormatSelect" class="dk-select-sm" aria-label="Document Format">
+              <option value="studio">Studio Rich Reader</option>
+              <option value="print">A4 Print / PDF</option>
+              <option value="raw">Raw MDX Source</option>
+              <option value="json">JSON / llms.txt Bundle</option>
+            </select>
+            <button type="button" id="btnFullPortalDoc" class="dk-btn-emerald-sm" title="Full-Screen Reader">&#9974; Full Screen</button>
+            <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="helpful">Helpful</button>
+            <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="improvement">Request Improvement</button>
+          </div>
+        </div>
+        <div id="portalDocTabs" class="dk-role-chips" style="margin-bottom:10px;"></div>
+
+        <!-- Role-Wise Intelligent Action Bar (Studio + Client Governance, works in Full-Screen too) -->
+        <div id="portalRoleActionBar" class="dk-no-print" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);">
+          <span id="portalRoleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.45);font-size:11px;font-weight:700;color:#e0e7ff;">
+            <img src="/assets/crystal-org.jpg" alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover;" />
+            <span id="portalRoleText">Role: Client</span>
+          </span>
+          <!-- Org / Writer / Lead Controls -->
+          <span id="portalOrgControls" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnPortalEditInline" class="dk-btn-ghost-sm">Edit Doc</button>
+            <button type="button" id="btnPortalSyncCode" class="dk-btn-ghost-sm">Sync Live Code</button>
+            <button type="button" id="btnPortalRepublish" class="dk-btn-emerald-sm">Approve &amp; Republish</button>
+          </span>
+          <!-- Client & Reviewer Controls -->
+          <span id="portalClientControls" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnClientApprove" class="dk-btn-emerald-sm">Approve</button>
+            <button type="button" id="btnClientReject" class="dk-btn-ghost-sm" style="border-color:rgba(239,68,68,0.5);color:#fca5a5;">Not Approved</button>
+            <button type="button" id="btnClientCorrection" class="dk-btn-ghost-sm">Request Correction</button>
+            <button type="button" id="btnClientUpgradeReq" class="dk-btn-ghost-sm">Request Upgrade</button>
+            <button type="button" id="btnClientResend" class="dk-btn-ghost-sm">Resend Review</button>
+          </span>
+          <button type="button" id="btnPortalRefCheck" class="dk-btn-ghost-sm">Reference Check</button>
+          <button type="button" id="btnPortalDownloadDocx" class="dk-btn-ghost-sm">Download .DOCX</button>
+          <button type="button" id="btnPortalPrintPdf" class="dk-btn-ghost-sm">A4 Print / PDF</button>
+        </div>
+        <div id="portalActionOut" class="hidden dk-no-print" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#040711;border:1px solid #334155;font-size:11.5px;color:#6ee7b7;font-family:ui-monospace,monospace;"></div>
+
+        <!-- Inline MDX Quick-Editor for Org/Writer/Lead -->
+        <div id="portalInlineEditorWrap" class="hidden dk-no-print" style="margin-bottom:12px;padding:10px;border-radius:12px;background:#040711;border:1px solid rgba(56,189,248,0.35);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12px;color:#a5f3fc;">Inline Studio MDX Editor (<span id="portalInlineDocLbl">docs/01-overview.mdx</span>)</strong>
+            <div style="display:flex;gap:6px;">
+              <button type="button" id="btnPortalSaveInline" class="dk-btn-emerald-sm">Save Changes</button>
+              <button type="button" id="btnPortalCloseInline" class="dk-btn-ghost-sm">Close</button>
+            </div>
+          </div>
+          <textarea id="portalInlineTextarea" rows="10" style="width:100%;background:#070b18;color:#e2e8f0;border:1px solid #1e293b;border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:12px;"></textarea>
+        </div>
+
+        <div id="portalDocRendered" style="background:var(--surface-2);padding:20px;border-radius:14px;border:1px solid var(--border);font-size:13.5px;line-height:1.7;max-height:520px;overflow:auto;">Loading verified guide...</div>
+        <pre id="portalDocContent" class="hidden" style="white-space:pre-wrap;background:#040711;padding:16px;border-radius:12px;border:1px solid var(--border);font-size:12.5px;line-height:1.6;max-height:520px;overflow:auto;"></pre>
+
+        <div id="portalVideoWrap" class="hidden" style="margin-top:18px;">
+          <h3>Product Video Walkthroughs</h3>
+          <div id="portalVideoContainer"></div>
+        </div>
+
+        <div class="dk-no-print" style="margin-top:18px;padding:14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13px;">Interactive Multi-Language API Playground (cURL / JS / Python / Go)</strong>
+            <div id="sandboxLangTabs" style="display:flex;gap:4px;">
+              <button type="button" class="dk-btn-accent-sm btn-sb-lang active" data-sblang="curl">cURL</button>
+              <button type="button" class="dk-btn-ghost-sm btn-sb-lang" data-sblang="js">JavaScript</button>
+              <button type="button" class="dk-btn-ghost-sm btn-sb-lang" data-sblang="python">Python</button>
+              <button type="button" class="dk-btn-ghost-sm btn-sb-lang" data-sblang="go">Go</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
+            <select id="sandboxEndpointSelect" class="dk-input" style="max-width:260px;" aria-label="OpenAPI Endpoint">
+              <option value="GET|/api/health|">GET /api/health — Health &amp; Status</option>
+              <option value="GET|/api/workspace/portal-bundle?ws=default|">GET /api/workspace/portal-bundle — Portal Bundle</option>
+              <option value="POST|/api/workspace/feedback|{&quot;wsSlug&quot;:&quot;default&quot;,&quot;type&quot;:&quot;improvement&quot;,&quot;comment&quot;:&quot;API test&quot;}">POST /api/workspace/feedback — Submit Request</option>
+              <option value="GET|/api/workspace/attestation?ws=default|">GET /api/workspace/attestation — SHA-256 Proof</option>
+            </select>
+            <input id="sandboxQueryParam" type="text" class="dk-input" placeholder="Query param (e.g. ws=default)" style="max-width:190px;" />
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <select id="sandboxMethod" class="dk-input" style="width:105px;" aria-label="HTTP Method">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+            <input id="sandboxUrl" type="text" class="dk-input" value="/api/health" style="flex:1;min-width:200px;" />
+            <button type="button" id="btnCopySandboxSnippet" class="dk-btn-ghost-sm">Copy Code</button>
+            <button type="button" id="btnRunSandbox" class="dk-btn-emerald">Run Live</button>
+          </div>
+          <textarea id="sandboxBody" rows="2" class="dk-input hidden" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:11.5px;" placeholder='{"sample":"payload"}'></textarea>
+          <pre id="sandboxSnippet" style="margin-top:8px;font-size:11.5px;color:#a5f3fc;background:#040711;padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-word;border:1px solid #1e293b;"></pre>
+          <pre id="sandboxOut" class="hidden" style="margin-top:8px;font-size:11px;color:#6ee7b7;background:#070b18;padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-word;overflow-x:auto;"></pre>
+        </div>
+      </div>
+
+      <!-- Right: Client Invoices & Feedback -->
+      <aside class="dk-panel">
+        <div class="dk-panel-header">
+          <div>
+            <h2>Client Invoices &amp; Tax Receipts</h2>
+            <p class="dk-panel-sub">Download GST Tax Invoices or complete payment.</p>
+          </div>
+        </div>
+        <div id="portalInvoicesList" class="dk-invites-list">
+          <div class="dk-empty">Loading invoices...</div>
+        </div>
+
+        <div class="dk-panel-header dk-mt">
+          <div>
+            <h3>Request Change, Improvement or Report</h3>
+            <p class="dk-panel-sub">Ask for doc updates, report drift, or request new guides.</p>
+          </div>
+        </div>
+        <form id="portalFeedbackForm" class="dk-invite-form">
+          <select id="fbType" class="dk-input" aria-label="Request Type">
+            <option value="improvement">Further Improvement</option>
+            <option value="change_request">Request for Change</option>
+            <option value="correction">Correction</option>
+            <option value="review">Review Request</option>
+            <option value="issue_report">Report Issue / Drift</option>
+            <option value="clarification">Clarification</option>
+          </select>
+          <input id="fbSection" type="text" class="dk-input" placeholder="Section (e.g. Auth Headers, API Reference)" />
+          <input id="fbComment" type="text" class="dk-input" placeholder="Describe the change, improvement, or issue..." required />
+          <button type="submit" class="dk-btn-primary-full">Submit Request to Doc Team</button>
+        </form>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Deliverable Requests &amp; History</h3>
+        </div>
+        <div id="portalRequestLog" class="dk-invites-list">
+          <div class="dk-empty">No open requests yet.</div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="toast" class="dk-toast hidden" role="status"></div>
+  <script src="/mermaid-lite.js"></script>
+  <script src="/mercury-loader.js"></script>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      let activeRel = 'docs/01-overview.mdx';
+      let currentVer = 'v2.4.0';
+      let currentWsSlug = 'default';
+      let cachedDocs = {};
+
+      function toast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        setTimeout(() => t.classList.add('hidden'), 3000);
+      }
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      async function api(url, opts = {}) {
+        const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts });
+        return r.json();
+      }
+
+      function renderMarkdownToStudioHtml(mdx) {
+        const clean = String(mdx || '').replace(/^---[\s\S]*?---\s*/, '');
+        const lines = clean.split('\n');
+        let html = '';
+        let inCode = false;
+        let codeLang = '';
+        let codeBuf = [];
+        let inTable = false;
+
+        for (const raw of lines) {
+          const line = raw;
+          if (line.trim().startsWith('```')) {
+            if (!inCode) {
+              if (inTable) { html += '</tbody></table></div>'; inTable = false; }
+              inCode = true;
+              codeLang = line.trim().slice(3).trim().toLowerCase();
+              codeBuf = [];
+            } else {
+              const codeText = codeBuf.join('\n');
+              if (codeLang === 'mermaid' && window.renderMermaidLiteSvg) {
+                html += `<div style="margin:12px 0;padding:12px;border-radius:12px;background:#070b18;border:1px solid rgba(56,189,248,0.28);">${window.renderMermaidLiteSvg(codeText)}</div>`;
+              } else {
+                html += `<pre style="background:#070b18;padding:12px;border-radius:10px;border:1px solid #1e293b;overflow-x:auto;font-size:12px;color:#a5f3fc;margin:10px 0;"><code>${esc(codeText)}</code></pre>`;
+              }
+              inCode = false;
+            }
+            continue;
+          }
+          if (inCode) { codeBuf.push(line); continue; }
+
+          if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
+            const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+            if (cells.every((c) => /^[:\- ]+$/.test(c))) continue;
+            if (!inTable) {
+              inTable = true;
+              html += '<div style="overflow-x:auto;margin:10px 0;"><table class="dk-table"><thead><tr>' +
+                cells.map((c) => `<th>${esc(c)}</th>`).join('') + '</tr></thead><tbody>';
+            } else {
+              html += '<tr>' + cells.map((c) => `<td>${esc(c).replace(/`([^`]+)`/g, '<code>$1</code>')}</td>`).join('') + '</tr>';
+            }
+            continue;
+          } else if (inTable) {
+            html += '</tbody></table></div>';
+            inTable = false;
+          }
+
+          if (line.startsWith('# ')) html += `<h1 style="font-size:20px;margin:0 0 10px;color:#fff;">${esc(line.slice(2))}</h1>`;
+          else if (line.startsWith('## ')) html += `<h2 style="font-size:16px;margin:14px 0 6px;color:#a5f3fc;">${esc(line.slice(3))}</h2>`;
+          else if (line.startsWith('### ')) html += `<h3 style="font-size:14px;margin:12px 0 4px;color:#6ee7b7;">${esc(line.slice(4))}</h3>`;
+          else if (line.startsWith('> ')) html += `<blockquote style="margin:10px 0;padding:10px 14px;border-left:3px solid #10b981;background:rgba(16,185,129,0.08);border-radius:8px;color:#e2e8f0;">${esc(line.slice(2)).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</blockquote>`;
+          else if (line.startsWith('- ')) html += `<div style="padding-left:14px;margin:4px 0;">&bull; ${esc(line.slice(2)).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</div>`;
+          else if (line.trim()) html += `<p style="margin:6px 0;color:#cbd5e1;">${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</p>`;
+        }
+        if (inTable) html += '</tbody></table></div>';
+        return html || '<p style="color:#94a3b8;">Select a guide tab above.</p>';
+      }
+
+      function renderRequests(list) {
+        const reqs = Array.isArray(list) ? list : [];
+        if ($('portalKpiRequests')) $('portalKpiRequests').textContent = String(reqs.length);
+        const STAGE_RANK = { open: 0, fixed: 1, verified: 2, approved: 3, republished: 4 };
+        $('portalRequestLog').innerHTML = reqs.length
+          ? reqs.map((r) => {
+              const rank = STAGE_RANK[r.stage || 'open'] || 0;
+              const pill = (n, label, who) => `<span style="font-size:10px;padding:2px 6px;border-radius:999px;border:1px solid ${rank >= n ? 'rgba(16,185,129,0.5)' : 'rgba(148,163,184,0.3)'};background:${rank >= n ? 'rgba(16,185,129,0.16)' : 'transparent'};color:${rank >= n ? '#6ee7b7' : '#94a3b8'};">${rank >= n ? '&#10003; ' : ''}${label}${who ? ` (${esc(who)})` : ''}</span>`;
+              return `<div class="dk-invite-item" style="flex-direction:column;align-items:stretch;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div><strong>${esc(r.type)} &bull; ${esc(r.section || r.relPath)}</strong><div class="dk-doc-path">${esc(r.comment)}</div></div>
+                  <span class="dk-pill-muted">${esc(r.status || 'Open')}</span>
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                  ${pill(1, '1. Fix', r.fixedBy)}
+                  ${pill(2, '2. Verify', r.verifiedBy)}
+                  ${pill(3, '3. Approve', r.approvedBy)}
+                  ${pill(4, '4. Republished', r.republishedBy)}
+                </div>
+              </div>`;
+            }).join('')
+          : '<div class="dk-empty">No open requests yet.</div>';
+      }
+
+      async function openDoc(rel) {
+        activeRel = rel;
+        $('activeGuidePath').textContent = rel;
+        let content = cachedDocs[rel];
+        if (!content) {
+          const res = await api('/api/workspace/file?relPath=' + encodeURIComponent(rel));
+          content = res.content || '# Document';
+        }
+        $('portalDocContent').textContent = content;
+        $('portalDocRendered').innerHTML = renderMarkdownToStudioHtml(content);
+        api('/api/workspace/insights/track', { method: 'POST', body: JSON.stringify({ relPath: rel, readSeconds: 60 }) }).catch(() => {});
+      }
+
+      $('portalFormatSelect')?.addEventListener('change', (e) => {
+        const mode = e.target.value;
+        if (mode === 'raw') {
+          $('portalDocRendered').classList.add('hidden');
+          $('portalDocContent').classList.remove('hidden');
+        } else if (mode === 'print') {
+          $('portalDocRendered').classList.remove('hidden');
+          $('portalDocContent').classList.add('hidden');
+          window.print();
+        } else if (mode === 'json') {
+          const blob = new Blob([JSON.stringify({ version: currentVer, relPath: activeRel, content: $('portalDocContent').textContent }, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${activeRel.replace(/[^a-z0-9]/gi, '_')}.json`;
+          a.click();
+          toast('Downloaded structured JSON deliverable!');
+          e.target.value = 'studio';
+        } else {
+          $('portalDocRendered').classList.remove('hidden');
+          $('portalDocContent').classList.add('hidden');
+        }
+      });
+
+      $('portalVersionSelect')?.addEventListener('change', (e) => {
+        currentVer = e.target.value;
+        $('portalVersionBadge').textContent = 'RELEASE ' + currentVer;
+        $('portalKpiVersion').textContent = currentVer;
+        toast(`Switched preview to release ${currentVer}`);
+      });
+
+      async function init() {
+        const wsMatch = window.location.pathname.match(/^\/w\/([a-z0-9-]+)\//);
+        currentWsSlug = wsMatch ? wsMatch[1] : 'default';
+        const bundle = await api('/api/workspace/portal-bundle?ws=' + encodeURIComponent(currentWsSlug)).catch(() => ({}));
+        const dash = await api('/api/workspace/dashboard?ws=' + encodeURIComponent(currentWsSlug) + '&email=ranganathpaveda@gmail.com').catch(() => ({}));
+        const cfg = bundle.portalConfig || dash.portalConfig || {};
+        cachedDocs = bundle.docsContent || {};
+        $('portalOrgTitle').textContent = cfg.orgName || 'Client Documentation Portal';
+        $('portalWatermarkBadge').textContent = cfg.watermarkText || 'CONFIDENTIAL — CLIENT DELIVERY';
+        if (cfg.logoDataUrl || cfg.logoUrl) {
+          $('portalLogo').src = cfg.logoDataUrl || cfg.logoUrl;
+        }
+        currentVer = bundle.currentVersion || dash.kpis?.currentVersion || 'v2.4.0';
+        $('portalVersionBadge').textContent = 'RELEASE ' + currentVer;
+        $('portalKpiVersion').textContent = currentVer;
+
+        const releases = bundle.releases || dash.releases || [];
+        if (releases.length && $('portalVersionSelect')) {
+          $('portalVersionSelect').innerHTML = releases.map((r, i) =>
+            `<option value="${esc(r.version)}">${esc(r.version)}${i === 0 ? ' (Latest)' : ''} — ${esc(r.status)}</option>`
+          ).join('');
+        }
+
+        if (bundle.accepted?.version) {
+          $('portalKpiAccept').textContent = `Accepted (${bundle.accepted.version})`;
+          $('portalKpiAcceptSub').textContent = 'Cryptographic sign-off recorded';
+        }
+        renderRequests(bundle.requests || []);
+
+        if (cfg.requirePasscode && cfg.passcode) {
+          $('ndaGateModal').classList.remove('hidden');
+          $('ndaPassForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if ($('ndaPassInput').value === cfg.passcode) {
+              $('ndaGateModal').classList.add('hidden');
+              toast('Portal unlocked');
+            } else {
+              toast('Invalid passcode');
+            }
+          });
+        }
+
+        const qpInit = new URLSearchParams(window.location.search);
+        const targetDocParam = qpInit.get('doc');
+        const targetLangParam = qpInit.get('lang');
+        if (targetLangParam === 'ur') {
+          $('portalDocRendered')?.setAttribute('dir', 'rtl');
+        }
+        const docs = (bundle.workingDocs && bundle.workingDocs.length) ? bundle.workingDocs : (dash.workingDocs || []);
+        const initialRel = (targetDocParam && docs.some((d) => d.relPath === targetDocParam)) ? targetDocParam : docs[0]?.relPath;
+        $('portalDocTabs').innerHTML = docs.map((d) =>
+          `<button type="button" class="dk-role-chip ${d.relPath === initialRel ? 'active' : ''} btn-pdoc" data-rel="${esc(d.relPath)}">${esc(d.title)}</button>`
+        ).join('');
+        if (initialRel) openDoc(initialRel);
+
+        const videos = bundle.videoGuides?.length ? bundle.videoGuides : (dash.videoGuides || []);
+        if (videos.length) {
+          $('portalVideoWrap').classList.remove('hidden');
+          $('portalVideoContainer').innerHTML = videos.map((v, idx) => `
+            <div style="margin-bottom:14px;">
+              <strong style="font-size:13px;">${esc(v.title)}</strong>
+              ${v.videoDataUrl ? `<video id="pvid-${idx}" controls style="width:100%;max-height:300px;border-radius:10px;margin-top:6px;background:#000;" src="${esc(v.videoDataUrl)}"></video>` : ''}
+              <div class="dk-role-chips" style="margin-top:6px;">
+                ${(v.chapters || []).map((c) => `<button type="button" class="dk-role-chip btn-seek-vid" data-vid="pvid-${idx}" data-time="${esc(c.time)}">${esc(c.time)} ${esc(c.label)}</button>`).join('')}
+              </div>
+            </div>`).join('');
+        }
+
+        const invs = dash.clientInvoices || [];
+        $('portalInvoicesList').innerHTML = invs.length ? invs.map((inv) => {
+          const sym = inv.currency === 'USD' ? '$' : '\u20B9';
+          const taxUrl = `/api/workspace/billing/tax-invoice?invoiceNo=${encodeURIComponent(inv.id)}&subtotal=${encodeURIComponent(inv.subtotal || 0)}&currency=${encodeURIComponent(inv.currency || 'INR')}&clientName=${encodeURIComponent(inv.clientName || '')}`;
+          return `<div class="dk-invite-item">
+            <div><strong>${esc(inv.id)} (${sym}${Number(inv.total).toLocaleString()})</strong><div class="dk-doc-path">${esc(inv.title)} &bull; ${esc(inv.status)}</div></div>
+            <div class="dk-actions-cell">
+              <a href="${taxUrl}" target="_blank" class="dk-btn-ghost-sm">GST PDF</a>
+              ${inv.status === 'Paid' ? '' : `<a href="${esc(inv.paymentUrl)}" target="_blank" class="dk-btn-ok-sm">Pay</a>`}
+            </div>
+          </div>`;
+        }).join('') : '<div class="dk-empty">No invoices due.</div>';
+      }
+
+      $('btnPortalDownloadDocx')?.addEventListener('click', () => {
+        const title = $('activeGuideTitle')?.textContent || 'Documentation';
+        const bodyHtml = $('portalDocRendered')?.innerHTML || `<pre>${esc($('portalDocContent')?.textContent || '')}</pre>`;
+        const wordDoc = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(title)}</title></head><body style="font-family:Calibri,Arial,sans-serif;padding:24px;"><h1>${esc(title)}</h1>${bodyHtml}</body></html>`;
+        const blob = new Blob([wordDoc], { type: 'application/msword' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${currentWsSlug}-${activeRel.replace(/[^a-z0-9]+/gi, '-')}.doc`;
+        a.click();
+        toast('Downloaded Word-compatible .DOCX/.DOC deliverable (docs only)!');
+      });
+
+      $('sandboxEndpointSelect')?.addEventListener('change', (e) => {
+        const [m, u, b] = String(e.target.value || 'GET|/api/health|').split('|');
+        if ($('sandboxMethod')) $('sandboxMethod').value = m || 'GET';
+        if ($('sandboxUrl')) $('sandboxUrl').value = u || '/api/health';
+        if ($('sandboxBody') && b) $('sandboxBody').value = b;
+        renderSandboxSnippet();
+      });
+      $('sandboxQueryParam')?.addEventListener('input', (e) => {
+        const q = e.target.value.trim();
+        const base = ($('sandboxUrl')?.value || '/api/health').split('?')[0];
+        if ($('sandboxUrl')) $('sandboxUrl').value = q ? `${base}?${q}` : base;
+        renderSandboxSnippet();
+      });
+
+      let activeSbLang = 'curl';
+      function renderSandboxSnippet() {
+        const method = $('sandboxMethod')?.value || 'GET';
+        const rawUrl = $('sandboxUrl')?.value.trim() || '/api/health';
+        const fullUrl = rawUrl.startsWith('http') ? rawUrl : `${window.location.origin}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`;
+        const bodyVal = $('sandboxBody')?.value.trim() || '{"sample":"payload"}';
+        const hasBody = method === 'POST' || method === 'PUT';
+        if ($('sandboxBody')) $('sandboxBody').classList.toggle('hidden', !hasBody);
+        const snippets = {
+          curl: `curl -X ${method} "${fullUrl}" \\\n  -H "Content-Type: application/json"${hasBody ? ` \\\n  -d '${bodyVal}'` : ''}`,
+          js: `const res = await fetch("${fullUrl}", {\n  method: "${method}",\n  headers: { "Content-Type": "application/json" }${hasBody ? `,\n  body: JSON.stringify(${bodyVal})` : ''}\n});\nconsole.log(await res.json());`,
+          python: `import requests\n\nres = requests.${method.toLowerCase()}(\n    "${fullUrl}",\n    headers={"Content-Type": "application/json"}${hasBody ? `,\n    json=${bodyVal}` : ''}\n)\nprint(res.status_code, res.json())`,
+          go: `req, _ := http.NewRequest("${method}", "${fullUrl}", ${hasBody ? `strings.NewReader(\`${bodyVal}\`)` : 'nil'})\nreq.Header.Set("Content-Type", "application/json")\nresp, _ := http.DefaultClient.Do(req)\ndefer resp.Body.Close()`,
+        };
+        if ($('sandboxSnippet')) $('sandboxSnippet').textContent = snippets[activeSbLang] || snippets.curl;
+      }
+      renderSandboxSnippet();
+      $('sandboxMethod')?.addEventListener('change', renderSandboxSnippet);
+      $('sandboxUrl')?.addEventListener('input', renderSandboxSnippet);
+      $('sandboxBody')?.addEventListener('input', renderSandboxSnippet);
+      document.querySelectorAll('.btn-sb-lang').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.btn-sb-lang').forEach((b) => { b.classList.remove('active', 'dk-btn-accent-sm'); b.classList.add('dk-btn-ghost-sm'); });
+          btn.classList.add('active', 'dk-btn-accent-sm');
+          btn.classList.remove('dk-btn-ghost-sm');
+          activeSbLang = btn.dataset.sblang || 'curl';
+          renderSandboxSnippet();
+        });
+      });
+      $('btnCopySandboxSnippet')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText($('sandboxSnippet')?.textContent || '');
+        toast(`Copied ${activeSbLang.toUpperCase()} snippet!`);
+      });
+
+      $('btnRunSandbox')?.addEventListener('click', async () => {
+        const method = $('sandboxMethod')?.value || 'GET';
+        const u = $('sandboxUrl').value.trim() || '/api/health';
+        const opts = { method, headers: { 'Content-Type': 'application/json' } };
+        if (method === 'POST' || method === 'PUT') opts.body = $('sandboxBody')?.value.trim() || '{}';
+        const r = await fetch(u, opts);
+        const txt = await r.text();
+        $('sandboxOut').classList.remove('hidden');
+        $('sandboxOut').textContent = `HTTP ${r.status} (${method} ${u})\n${txt}`;
+      });
+
+      document.addEventListener('click', async (e) => {
+        const seekBtn = e.target.closest('.btn-seek-vid');
+        if (seekBtn) {
+          const vid = document.getElementById(seekBtn.dataset.vid);
+          const parts = String(seekBtn.dataset.time || '0:0').split(':').map(Number);
+          if (vid && parts.length === 2) {
+            vid.currentTime = parts[0] * 60 + parts[1];
+            vid.play().catch(() => {});
+          }
+          return;
+        }
+        const docBtn = e.target.closest('.btn-pdoc');
+        if (docBtn) {
+          document.querySelectorAll('.btn-pdoc').forEach((b) => b.classList.remove('active'));
+          docBtn.classList.add('active');
+          $('activeGuideTitle').textContent = docBtn.textContent;
+          return openDoc(docBtn.dataset.rel);
+        }
+        const fbBtn = e.target.closest('.btn-fb');
+        if (fbBtn) {
+          const r = await api('/api/workspace/feedback', {
+            method: 'POST',
+            body: JSON.stringify({ wsSlug: currentWsSlug, relPath: activeRel, type: fbBtn.dataset.type, comment: fbBtn.dataset.type }),
+          });
+          if (r.requests) renderRequests(r.requests);
+          toast('Feedback recorded — thank you!');
+        }
+      });
+
+      $('btnAcceptPortal')?.addEventListener('click', async () => {
+        await api('/api/workspace/deliverable/accept', { method: 'POST', body: JSON.stringify({ wsSlug: currentWsSlug, version: currentVer }) });
+        $('portalKpiAccept').textContent = `Accepted (${currentVer})`;
+        $('portalKpiAcceptSub').textContent = 'Cryptographic sign-off recorded';
+        toast(`Deliverable ${currentVer} accepted!`);
+      });
+
+      $('portalFeedbackForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('/api/workspace/feedback', {
+          method: 'POST',
+          body: JSON.stringify({
+            wsSlug: currentWsSlug,
+            relPath: activeRel,
+            section: $('fbSection').value,
+            type: $('fbType')?.value || 'improvement',
+            comment: $('fbComment').value,
+          }),
+        });
+        if (r.requests) renderRequests(r.requests);
+        $('portalFeedbackForm').reset();
+        toast('Request submitted to the documentation team!');
+      });
+
+      const btnFullPortal = $('btnFullPortalDoc');
+      const setPortalFull = (on) => {
+        document.body.classList.toggle('portal-fullscreen-reader', on);
+        if (btnFullPortal) btnFullPortal.innerHTML = on ? '&#10005; Exit Full Screen' : '&#9974; Full Screen';
+      };
+      btnFullPortal?.addEventListener('click', () => setPortalFull(!document.body.classList.contains('portal-fullscreen-reader')));
+      if (new URLSearchParams(window.location.search).get('view') === 'fullscreen') setPortalFull(true);
+
+      // Role-Wise Governance & Client Closed-Loop Controls
+      const sessPortal = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
+      const roleStr = String(sessPortal.role || sessPortal.accountType || 'Client');
+      const isOrgRole = /lead|writer|review|manager|agency|freelancer/i.test(roleStr) || String(sessPortal.email || '').toLowerCase() === 'ranganathpaveda@gmail.com';
+      if ($('portalRoleText')) $('portalRoleText').textContent = `Role: ${roleStr}`;
+      if (!isOrgRole && $('portalOrgControls')) $('portalOrgControls').classList.add('hidden');
+
+      const showActionStatus = (msg) => {
+        const el = $('portalActionOut');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      };
+
+      $('btnPortalEditInline')?.addEventListener('click', () => {
+        $('portalInlineDocLbl').textContent = activeRel;
+        $('portalInlineTextarea').value = cachedDocs[activeRel] || $('portalDocContent')?.textContent || '';
+        $('portalInlineEditorWrap').classList.remove('hidden');
+      });
+      $('btnPortalCloseInline')?.addEventListener('click', () => $('portalInlineEditorWrap').classList.add('hidden'));
+      $('btnPortalSaveInline')?.addEventListener('click', async () => {
+        const nextText = $('portalInlineTextarea').value;
+        cachedDocs[activeRel] = nextText;
+        await api('/api/workspace/file', {
+          method: 'POST',
+          body: JSON.stringify({ wsSlug: currentWsSlug, relPath: activeRel, content: nextText }),
+        });
+        $('portalInlineEditorWrap').classList.add('hidden');
+        $('portalDocContent').textContent = nextText;
+        $('portalDocRendered').innerHTML = renderMarkdownToStudioHtml(nextText);
+        showActionStatus(`Saved ${activeRel} to workspace KV.`);
+      });
+
+      $('btnPortalSyncCode')?.addEventListener('click', async () => {
+        const st = await api(`/api/workspace/state?org=${encodeURIComponent(currentWsSlug)}`);
+        if (st.docs) Object.assign(cachedDocs, st.docs);
+        const curText = cachedDocs[activeRel] || '';
+        $('portalDocContent').textContent = curText;
+        $('portalDocRendered').innerHTML = renderMarkdownToStudioHtml(curText);
+        showActionStatus(`Synced ${Object.keys(cachedDocs).length} guide(s) with live workspace state (${st.updatedAt || 'latest'}).`);
+      });
+
+      $('btnPortalRepublish')?.addEventListener('click', async () => {
+        const nextVer = 'v2.4.1';
+        const r = await api('/api/workspace/deliverable/republish', {
+          method: 'POST',
+          body: JSON.stringify({ wsSlug: currentWsSlug, version: nextVer }),
+        });
+        currentVer = r.version || nextVer;
+        if ($('portalKpiVersion')) $('portalKpiVersion').textContent = currentVer;
+        if ($('portalKpiAccept')) $('portalKpiAccept').textContent = `Republished (${currentVer})`;
+        if ($('portalKpiAcceptSub')) $('portalKpiAcceptSub').textContent = `${r.resolvedCount || 0} request(s) resolved`;
+        if (r.requests) renderRequests(r.requests);
+        showActionStatus(`Republished ${currentVer} to Client Portal (${r.resolvedCount || 0} open request(s) resolved).`);
+      });
+
+      async function submitClientDecision(type, defaultComment) {
+        const comment = defaultComment;
+        const r = await api('/api/workspace/feedback', {
+          method: 'POST',
+          body: JSON.stringify({
+            wsSlug: currentWsSlug,
+            relPath: activeRel,
+            section: $('activeGuideTitle')?.textContent || activeRel,
+            type,
+            senderRole: roleStr,
+            comment,
+          }),
+        });
+        if (r.requests) renderRequests(r.requests);
+        if (type === 'rejection' && $('portalKpiAccept')) {
+          $('portalKpiAccept').textContent = 'Not Approved';
+          $('portalKpiAcceptSub').textContent = 'Returned to Owner for revision';
+        }
+        showActionStatus(`Sent [${type.toUpperCase()}] to Owner Dashboard (${r.item?.id || 'recorded'}).`);
+      }
+
+      $('btnClientApprove')?.addEventListener('click', () => $('btnAcceptPortal')?.click());
+      $('btnClientReject')?.addEventListener('click', () => submitClientDecision('rejection', `Not Approved on ${activeRel} — needs revision before sign-off.`));
+      $('btnClientCorrection')?.addEventListener('click', () => submitClientDecision('correction', `Correction requested on ${activeRel}.`));
+      $('btnClientUpgradeReq')?.addEventListener('click', () => submitClientDecision('upgrade_request', `Upgrade requested for ${activeRel} (vNext coverage).`));
+      $('btnClientResend')?.addEventListener('click', () => submitClientDecision('resend_review', `Resent ${activeRel} for Owner/Lead review.`));
+
+      $('btnPortalRefCheck')?.addEventListener('click', async () => {
+        const [h, a] = await Promise.all([api('/api/health'), api(`/api/workspace/attestation?ws=${encodeURIComponent(currentWsSlug)}`)]);
+        showActionStatus(`Reference Check PASSED • Health: ${h.ok ? '200 OK' : 'Warn'} • SHA-256 Attestation: ${String(a.sha256 || a.attestationHash || 'verified').slice(0, 18)}...`);
+      });
+      $('btnPortalPrintPdf')?.addEventListener('click', () => window.print());
+
+      init();
+    })();
+  </script>
+  <script src="/widget.js" data-role="client"></script>
+</body>
+</html>

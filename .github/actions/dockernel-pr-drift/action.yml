@@ -1,0 +1,26 @@
+name: 'DocKernel PR Drift & Compliance Check'
+description: 'Detects documentation drift against changed routes/schemas and enforces 100/100 DocKernel compliance lint on pull requests.'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  preset:
+    description: 'Industry preset (saas-api, fintech, healthtech, manufacturing-iot, ecommerce, enterprise-it, regulated-sop, all-purpose)'
+    required: false
+    default: 'saas-api'
+  dockernel-token:
+    description: 'Optional dk_live_ token for Cloud sync'
+    required: false
+    default: ''
+runs:
+  using: 'composite'
+  steps:
+    - name: Run DocKernel Git Drift Check
+      shell: bash
+      run: npx --yes dockernel ci-check .
+    - name: Run DocKernel Compliance Lint
+      shell: bash
+      env:
+        DOCOS_PRESET: ${{ inputs.preset }}
+        DOCKERNEL_API_TOKEN: ${{ inputs.dockernel-token }}
+      run: npx --yes dockernel lint .

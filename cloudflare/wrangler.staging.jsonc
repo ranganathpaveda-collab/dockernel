@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dockernel-staging",
+  "main": "./staging-worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "routes": [
+    { "pattern": "techwrittech.com", "custom_domain": true },
+    { "pattern": "www.techwrittech.com", "custom_domain": true },
+    { "pattern": "dockernel.techwrittech.com", "custom_domain": true },
+    { "pattern": "studio.techwrittech.com", "custom_domain": true }
+  ],
+  "vars": {
+    "DOCKERNEL_ENV": "production",
+    "PRIMARY_DOMAIN": "techwrittech.com"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DOCKERNEL_KV",
+      "id": "3049c726b444491fae254c24ebd90858"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COLLAB_ROOM",
+        "class_name": "CollabRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CollabRoom"]
+    }
+  ]
+}

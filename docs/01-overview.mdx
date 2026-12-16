@@ -1,0 +1,54 @@
+---
+title: "technical-documentation-os — FinTech, Banking & Payments"
+generatedBy: "DocKernel"
+preset: "fintech"
+generatedAt: "2026-12-15T06:41:29.864Z"
+---
+
+# technical-documentation-os
+
+> **Preset:** FinTech, Banking & Payments  
+> **Target Audience:** Payment integrators, risk/compliance auditors, and platform engineers  
+> **Detected Stack:** JavaScript, Go, Python
+
+## 1. Architecture Overview
+
+```mermaid
+flowchart LR
+  User["User / Client"] --> App["technical-documentation-os"]
+  App --> API["API Layer (5 routes)"]
+  App --> DB[("Database (2 tables)")]
+```
+
+## 2. Workspace Coverage Summary
+
+| Metric | Count |
+| :--- | :--- |
+| Source Files Scanned | 28 |
+| Discovered API Routes | 5 |
+| Database Tables / Models | 2 |
+| Drifted Files | 8 |
+| Undocumented Files | 5 |
+
+## 3. Discovered Modules
+
+- `cloudflare/staging-worker.mjs` (0 exports, 0 routes) — **undocumented**
+- `desktop/electron-main.cjs` (0 exports, 0 routes) — **verified**
+- `desktop/package.json` (0 exports, 0 routes) — **verified**
+- `package.json` (0 exports, 0 routes) — **drifted**
+- `public/app.js` (0 exports, 0 routes) — **drifted**
+- `public/mermaid-lite.js` (0 exports, 0 routes) — **verified**
+- `src/cli.mjs` (0 exports, 0 routes) — **verified**
+- `src/engine/cli-runner.mjs` (1 exports, 0 routes) — **verified**
+- `src/engine/compliance-linter.mjs` (1 exports, 0 routes) — **verified**
+- `src/engine/exporter.mjs` (1 exports, 0 routes) — **drifted**
+- `src/engine/generator.mjs` (3 exports, 0 routes) — **drifted**
+- `src/engine/git-diff.mjs` (2 exports, 0 routes) — **verified**
+- `src/engine/guide-advisor.mjs` (1 exports, 0 routes) — **undocumented**
+- `src/engine/publisher.mjs` (3 exports, 0 routes) — **drifted**
+- `src/engine/release-manager.mjs` (1 exports, 0 routes) — **verified**
+- `src/engine/runner.mjs` (1 exports, 0 routes) — **verified**
+- `src/engine/scanner.mjs` (4 exports, 0 routes) — **verified**
+- `src/engine/search.mjs` (3 exports, 0 routes) — **verified**
+- `src/engine/snippet-verifier.mjs` (1 exports, 0 routes) — **verified**
+- `src/engine/sop-ingestor.mjs` (1 exports, 0 routes) — **verified**

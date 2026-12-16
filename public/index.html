@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocKernel — Local Documentation Studio</title>
+  <meta name="description" content="DocKernel 3-Pane Local Documentation Studio: edit MDX side-by-side with offline Mermaid SVG diagrams, live API/CLI runners, and AI Copilot." />
+  <meta name="keywords" content="DocKernel Studio, 3-pane MDX editor, offline Mermaid diagrams, API runner, UI crawler, technical documentation IDE" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/studio" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+  <meta property="og:title" content="DocKernel — 3-Pane Documentation Studio" />
+  <meta property="og:description" content="Edit MDX, render offline SVG diagrams, and run live API/UI verification in DocKernel Studio." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.techwrittech.com/studio" />
+  <meta property="og:image" content="https://www.techwrittech.com/assets/feat-09-studio.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"DocKernel 3-Pane Studio","url":"https://www.techwrittech.com/studio","applicationCategory":"DeveloperApplication"}</script>
+  <script>
+    (function () {
+      if (['localhost', '127.0.0.1'].includes(location.hostname)) return;
+      try {
+        const s = JSON.parse(localStorage.getItem('dockernel_user_session') || 'null');
+        if (!s || !s.email) location.replace('/?auth=required&next=' + encodeURIComponent(location.pathname));
+      } catch {
+        location.replace('/?auth=required&next=' + encodeURIComponent(location.pathname));
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row-primary">
+      <div class="brand">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <div class="brand-text">
+          <strong>DocKernel Studio</strong>
+          <span class="tagline">Docs that prove they work</span>
+        </div>
+        <span class="badge-local">100% LOCAL</span>
+      </div>
+
+      <nav class="mercury-nav" aria-label="Studio Navigation">
+        <a href="/" class="mercury-link">Home</a>
+        <a href="/dashboard" class="mercury-link">Dashboard</a>
+        <a href="/portal" id="navClientPortalLink" class="mercury-link">Client Portal</a>
+        <a href="/guide" class="mercury-link">User Guide</a>
+        <button id="policyBtn" type="button" class="mercury-link" title="Organization Policy &amp; Product Rules">Policy &amp; Rules</button>
+        <button id="settingsBtn" type="button" class="mercury-link" title="AI &amp; Model Settings">Settings</button>
+        <button id="profileBtn" type="button" class="mercury-link" title="Organization Profile, Logo &amp; Tier">Profile</button>
+      </nav>
+
+      <div class="top-actions">
+        <span id="studioRolePill" class="role-crystal-pill" title="Active Role Workspace">
+          <img id="studioRoleIcon" src="/assets/crystal-org.jpg" alt="Role" />
+          <span id="studioRoleLabel">Role: Lead</span>
+        </span>
+        <button id="studioTierBadge" type="button" class="tier-pill" title="Active Subscription Tier">TIER: SCALE</button>
+        <button id="themeBtn" type="button" class="btn" title="Switch Dark / White Theme">&#9728;&#65039; White</button>
+        <span id="studioUserBadge" class="pill hidden"></span>
+        <button id="studioAuthBtn" type="button" class="btn">Sign In</button>
+        <button id="studioLogoutBtn" type="button" class="btn hidden">Logout</button>
+        <button id="releaseBtn" type="button" class="btn btn-emerald" title="Snapshot Versioned Release &amp; Client Bundle">Release</button>
+      </div>
+    </div>
+
+    <div class="topbar-row-tools">
+      <div class="controls">
+        <select id="studioClientWsSelect" aria-label="Client Workspace" title="Active Client Workspace" style="max-width:170px;">
+          <option value="default">WS: Primary Org</option>
+        </select>
+        <button id="studioNewClientWsBtn" type="button" class="btn btn-sm" title="Create New Client Workspace">+ Client WS</button>
+        <input id="rootDirInput" type="text" placeholder="Local workspace path..." aria-label="Workspace Path" />
+        <select id="presetSelect" aria-label="Industry Preset">
+          <option value="all-purpose">All-Industry (General)</option>
+          <option value="saas-api">SaaS &amp; Developer APIs</option>
+          <option value="fintech">FinTech, Banking &amp; Payments</option>
+          <option value="healthtech">HealthTech &amp; Clinical</option>
+          <option value="manufacturing-iot">Manufacturing, IoT &amp; Hardware</option>
+          <option value="ecommerce">E-Commerce &amp; Retail</option>
+          <option value="enterprise-it">Enterprise IT &amp; Internal</option>
+          <option value="regulated-sop">Regulated / ISO / SOC2 SOP</option>
+        </select>
+        <select id="providerSelect" aria-label="AI Provider">
+          <option value="deterministic">Offline Analyzer (Zero LLM)</option>
+          <option value="managed-cloud">DocKernel Managed Cloud AI (Included)</option>
+          <option value="ollama">Local Ollama (Offline AI)</option>
+          <option value="byok-openai">BYOK OpenAI</option>
+          <option value="byok-anthropic">BYOK Anthropic (Claude)</option>
+          <option value="byok-gemini">BYOK Google Gemini</option>
+        </select>
+        <select id="writingStyleSelect" aria-label="Writing Style" title="Change Presentation Writing Style (Preserves All Your Content)">
+          <option value="developer-first">Style: Developer-First</option>
+          <option value="executive-brief">Style: Executive Brief</option>
+          <option value="step-by-step">Style: Step-by-Step Guide</option>
+          <option value="regulated-audit">Style: Regulated Audit</option>
+        </select>
+        <select id="studioLangSelect" aria-label="Translate Language" title="Translate Guide (Zero-Cost Deterministic + BYOK)">
+          <option value="en">Lang: English</option>
+          <option value="ta">Lang: Tamil (தமிழ்)</option>
+          <option value="hi">Lang: Hindi (हिन्दी)</option>
+          <option value="es">Lang: Spanish (Español)</option>
+          <option value="de">Lang: German (Deutsch)</option>
+          <option value="fr">Lang: French (Français)</option>
+          <option value="ja">Lang: Japanese (日本語)</option>
+          <option value="ur">Lang: Urdu RTL (اردو)</option>
+        </select>
+      </div>
+      <div class="top-actions">
+        <button id="scanBtn" type="button" class="btn">Scan</button>
+        <button id="generateBtn" type="button" class="btn btn-primary">Generate Docs</button>
+        <button id="lintBtn" type="button" class="btn">Lint</button>
+        <button id="historyBtn" type="button" class="btn" title="Version History &amp; Workflow Logs (Zero Raw Code Stored)">History &amp; Logs</button>
+        <button id="exportBtn" type="button" class="btn">Export</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 10-Step Documentation Lifecycle Pipeline Stepper -->
+  <section id="studioPipelineStepper" class="pipeline-stepper" aria-label="10-Step Documentation Pipeline">
+    <div class="pipeline-stepper-row">
+      <div class="pipeline-steps-track">
+        <button type="button" class="p-step-btn active" data-pstep="1" title="Step 1: Sync or Import Code, Docs &amp; Postman">
+          <img src="/assets/crystal-sandbox.jpg" alt="" /><span>1. Sync &amp; Import</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="2" title="Step 2: Generate Industry Documentation Plan">
+          <img src="/assets/crystal-views.jpg" alt="" /><span>2. Industry Plan</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="3" title="Step 3: Finalize Writing Style &amp; Template">
+          <img src="/assets/crystal-twin.jpg" alt="" /><span>3. Style &amp; Template</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="4" title="Step 4: Generate Multi-Format &amp; 8-Language Outputs">
+          <img src="/assets/unique-icon-os.jpg" alt="" /><span>4. Generate &amp; Translate</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="5" title="Step 5: Review, Correct, Release or Rollback">
+          <img src="/assets/crystal-compliance.jpg" alt="" /><span>5. Review &amp; Release</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="6" title="Step 6: Finalize Lock &amp; SHA-256 Attestation">
+          <img src="/assets/crystal-attest.jpg" alt="" /><span>6. Finalize</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="7" title="Step 7: Open Branded Client Portal in New Window">
+          <img src="/assets/crystal-published.jpg" alt="" /><span>7. Client Portal &nearr;</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="8" title="Step 8: Publish to Client &amp; Dashboard">
+          <img src="/assets/crystal-views.jpg" alt="" /><span>8. Publish &nearr;</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="9" title="Step 9: Client Review, Change Request &amp; Role-Wise Fix/Verify/Approve/Republish">
+          <img src="/assets/crystal-org.jpg" alt="" /><span>9. Client Review</span>
+        </button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="p-step-btn" data-pstep="10" title="Step 10: Promised vs Delivered &amp; vNext Increment">
+          <img src="/assets/crystal-agency.jpg" alt="" /><span>10. vNext Increment</span>
+        </button>
+      </div>
+      <button type="button" id="btnNextPipelineStep" class="btn btn-emerald btn-sm">Next Step &rarr;</button>
+    </div>
+
+    <div class="pipeline-gate-bar">
+      <div class="pipeline-gate-group">
+        <strong style="color:var(--text);">Review &amp; Platform Sync:</strong>
+        <select id="pipelineReviewRoleSelect" aria-label="Reviewer Role" style="padding:3px 8px;font-size:11px;">
+          <option value="Peer / Technical Writer">Send to: Peer / Writer</option>
+          <option value="Reviewer">Send to: Reviewer</option>
+          <option value="Manager">Send to: Manager</option>
+          <option value="Technical Lead">Send to: Technical Lead</option>
+          <option value="Developer">Send to: Developer</option>
+          <option value="Client">Send to: Client</option>
+        </select>
+        <button type="button" id="btnPipelineSendReview" class="btn btn-sm btn-primary">Send for Review</button>
+        <button type="button" id="btnPipelineSyncAll" class="btn btn-sm">Sync All Platforms</button>
+        <span id="pipelineSyncStatus" style="color:var(--ok);font-weight:600;"></span>
+      </div>
+      <div class="pipeline-gate-group">
+        <strong style="color:var(--text);">Version &amp; Release:</strong>
+        <input id="pipelineVerInput" type="text" value="v2.4.1" aria-label="Release Version" style="width:74px;padding:3px 7px;font-size:11px;" />
+        <button type="button" id="btnPipelineRepublish" class="btn btn-sm btn-emerald">Republish</button>
+        <button type="button" id="btnPipelineRollback" class="btn btn-sm">Rollback</button>
+        <button type="button" id="btnPipelineRevoke" class="btn btn-sm btn-warn">Revoke</button>
+        <button type="button" id="btnToggleClientCycle" class="btn btn-sm" title="Show Client Change / Correction / Review Stages">Client Requests</button>
+      </div>
+    </div>
+
+    <div id="clientCyclePanel" class="pipeline-gate-bar hidden" style="margin-top:6px;padding-top:8px;border-top:1px dashed var(--border);flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong style="font-size:12px;color:var(--text);">Client Request / Change / Correction:</strong>
+        <select id="clientCycleReqSelect" aria-label="Select Client Request" style="padding:3px 8px;font-size:11px;max-width:280px;"></select>
+        <button type="button" id="btnLogClientChange" class="btn btn-sm" title="Log a Client Change / Correction Request">+ Log Request</button>
+      </div>
+      <div id="clientCycleStages" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" data-cstage="fix" title="Role: Technical Writer / Developer — Fix documentation">1. Fix (Writer/Dev)</button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="btn btn-sm" data-cstage="verify" title="Role: Reviewer / QA — Verify fix &amp; live proof">2. Verify (QA/Reviewer)</button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="btn btn-sm" data-cstage="approve" title="Role: Manager / Technical Lead — Approve for release">3. Approve (Lead/Mgr)</button>
+        <span class="p-step-arrow">&rarr;</span>
+        <button type="button" class="btn btn-sm btn-emerald" data-cstage="republish" title="Role: Technical Lead / Owner — Release for Republish">4. Release &amp; Republish</button>
+      </div>
+      <div id="clientCycleAuditTrail" style="width:100%;font-size:11px;color:var(--ok);"></div>
+    </div>
+  </section>
+
+  <div class="studio-shell">
+    <aside class="crystal-rail" aria-label="Studio Quick Rail">
+      <div class="crystal-rail-top">
+        <button type="button" class="rail-btn active" data-rail-action="files" title="Explorer &amp; Search">
+          <img class="rail-crystal-img" src="/assets/crystal-published.jpg" alt="Files" />
+          <span>Files</span>
+        </button>
+        <button type="button" class="rail-btn" data-rail-tab="api" title="Live API &amp; CLI Proof">
+          <img class="rail-crystal-img" src="/assets/crystal-sandbox.jpg" alt="Proof" />
+          <span>Proof</span>
+        </button>
+        <button type="button" class="rail-btn" data-rail-tab="copilot" title="AI Technical Writing Copilot">
+          <img class="rail-crystal-img" src="/assets/crystal-twin.jpg" alt="Copilot" />
+          <span>AI Copilot</span>
+        </button>
+        <button type="button" class="rail-btn" data-rail-tab="drawings" title="4K Architecture Drawings">
+          <img class="rail-crystal-img" src="/assets/unique-icon-os.jpg" alt="4K Drawings" />
+          <span>4K Draw</span>
+        </button>
+        <button type="button" class="rail-btn" data-rail-tab="plan" title="Gap &amp; Contradiction Auditor">
+          <img class="rail-crystal-img" src="/assets/crystal-views.jpg" alt="Gap Auditor" />
+          <span>Gap Audit</span>
+        </button>
+        <button type="button" class="rail-btn" data-rail-action="policy" title="Organization Policy &amp; Rules">
+          <img class="rail-crystal-img" src="/assets/crystal-compliance.jpg" alt="Policy" />
+          <span>Policy</span>
+        </button>
+      </div>
+      <div class="crystal-rail-bottom">
+        <button type="button" class="rail-btn" id="railSettingsBtn" title="AI &amp; Local Settings">
+          <img class="rail-crystal-img" src="/assets/dockernel-logo.jpg" alt="Settings" />
+          <span>Settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="studio-grid">
+    <!-- Left Pane: Coverage, Search & Drift Map -->
+    <aside class="pane pane-left">
+      <div class="pane-header">
+        <h2>Coverage &amp; Drift</h2>
+        <span id="statusPill" class="pill">Ready</span>
+      </div>
+      <div class="search-wrap">
+        <input id="searchInput" type="search" placeholder="Search code, routes, docs..." aria-label="Workspace Search" />
+      </div>
+      <ul id="searchResults" class="item-list hidden"></ul>
+      <div id="driftBanner" class="drift-banner hidden">
+        <span id="driftText">0 drifted files</span>
+        <button id="patchDriftBtn" class="btn btn-warn btn-sm">Patch Drift</button>
+      </div>
+      <div id="metricsGrid" class="metrics-grid"></div>
+      <div class="section-label">Recommended Guides (<span id="productTypeLabel">Analyzing...</span>)</div>
+      <ul id="recommendedList" class="item-list"></ul>
+      <div class="section-label">Generated Docs (/docs)</div>
+      <ul id="docList" class="item-list"></ul>
+      <div class="section-label">Discovered Routes</div>
+      <ul id="routeList" class="item-list"></ul>
+      <div class="section-label">Source Files</div>
+      <ul id="sourceList" class="item-list"></ul>
+    </aside>
+
+    <!-- Center Pane: MDX & Diagram Editor -->
+    <section class="pane pane-center">
+      <div class="pane-header">
+        <h2 id="activeFileLabel">MDX &amp; Diagram Editor</h2>
+        <div class="editor-actions">
+          <span id="collabPresencePill" class="pill" title="Active collaborators in this workspace">Live: 1 Editor</span>
+          <button id="btnSyncCollabDraft" type="button" class="btn btn-sm" title="Sync collaborative draft across roles">Sync Draft</button>
+          <span class="pill">main</span>
+          <span class="pill" style="color:#34d399;border-color:rgba(16,185,129,0.4);">USER_CONTENT Protected &#10003;</span>
+          <button id="btnSplitEdit" type="button" class="btn btn-sm" title="Toggle Split 50/50 View">Split 50/50</button>
+          <button id="btnFullEdit" type="button" class="btn btn-sm btn-crystal-sm" title="Toggle Full-Screen Editor">&#9974; Full Screen</button>
+          <span id="reviewStatusBadge" class="pill hidden">Needs Review</span>
+          <button id="markReviewedBtn" class="btn btn-sm" disabled>Mark Reviewed</button>
+          <span id="dirtyIndicator" class="pill hidden">Unsaved</span>
+          <button id="saveFileBtn" class="btn btn-sm" disabled>Save to Disk</button>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <div id="editorGutter" class="editor-gutter" aria-hidden="true">1</div>
+        <textarea id="editorArea" spellcheck="false" placeholder="Select a file from /docs or click 'Generate Docs' to start..."></textarea>
+      </div>
+      <div id="fullEditCopilotBar" class="dk-copilot-bar" aria-label="Full-Screen AI Copilot Toolbar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="/assets/unique-icon-os.jpg" alt="" style="width:22px;height:22px;border-radius:6px;" />
+          <strong style="font-size:12px;color:#e2e8f0;">AI Copilot</strong>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button type="button" class="btn btn-sm btn-primary" id="fsCopilotWrite">&#10022; Write Section</button>
+          <button type="button" class="btn btn-sm" id="fsCopilotGrammar">&#10003; Fix Grammar</button>
+          <button type="button" class="btn btn-sm" id="fsCopilotSync">&#8635; Sync with Code</button>
+          <button type="button" class="btn btn-sm" id="fsCopilotTranslate">&#127760; Translate</button>
+          <button type="button" class="btn btn-sm btn-emerald" id="fsCopilotProof">&#9889; Attach [VERIFIED LIVE]</button>
+          <button type="button" class="btn btn-sm" id="fsCopilotSaveLint">&#128190; Save &amp; Lint</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Pane: Live Preview & Multi-Mode Product Runner -->
+    <aside class="pane pane-right">
+      <div class="pane-header">
+        <h2>Live Rendered Documentation</h2>
+        <div class="editor-actions">
+          <button id="btnFullPreview" type="button" class="btn btn-sm btn-crystal-sm" title="Full-Screen Documentation Preview">&#9974; Full Screen</button>
+          <button id="btnPopoutPreview" type="button" class="btn btn-sm btn-crystal-sm" title="Open Full Documentation in New Screen">&#8599; Open Screen</button>
+          <span class="pill verified">VERIFIED &bull; ACTIVE</span>
+        </div>
+      </div>
+      <div class="runner-box">
+        <div class="runner-tabs">
+          <button class="tab-btn active" data-tab="api">API Runner</button>
+          <button class="tab-btn" data-tab="ui">UI Crawler</button>
+          <button class="tab-btn" data-tab="cli">CLI Runner</button>
+          <button class="tab-btn" data-tab="sdk">Inspector SDK</button>
+          <button class="tab-btn" data-tab="copilot">AI Copilot</button>
+          <button class="tab-btn" data-tab="drawings">4K Drawings</button>
+          <button class="tab-btn" data-tab="plan">Doc Plan</button>
+        </div>
+
+        <div id="tab-api" class="tab-panel">
+          <div class="runner-row">
+            <select id="verifyMethod" aria-label="HTTP Method">
+              <option>GET</option>
+              <option>POST</option>
+              <option>PUT</option>
+              <option>DELETE</option>
+            </select>
+            <input id="verifyUrl" type="text" placeholder="http://127.0.0.1:4321/api/health" />
+            <button id="verifyBtn" class="btn btn-primary btn-sm">Run</button>
+          </div>
+        </div>
+
+        <div id="tab-ui" class="tab-panel hidden">
+          <div class="runner-row">
+            <input id="crawlUrl" type="text" placeholder="http://127.0.0.1:4321/" />
+            <button id="crawlBtn" class="btn btn-primary btn-sm">Capture UI</button>
+          </div>
+          <input id="crawlSteps" type="text" style="width:100%;margin-top:6px;" placeholder='Optional flow JSON: [{"action":"click","selector":"#scanBtn","label":"Scan"}]' />
+        </div>
+
+        <div id="tab-cli" class="tab-panel hidden">
+          <div class="runner-row">
+            <input id="cliCmd" type="text" placeholder="node --version" />
+            <button id="cliBtn" class="btn btn-primary btn-sm">Run CLI</button>
+          </div>
+        </div>
+
+        <div id="tab-sdk" class="tab-panel hidden">
+          <div class="runner-row">
+            <input id="sdkUrl" type="text" placeholder="http://127.0.0.1:3000" />
+            <button id="sdkBtn" class="btn btn-primary btn-sm">Probe App</button>
+          </div>
+        </div>
+
+        <div id="tab-copilot" class="tab-panel hidden">
+          <div class="runner-row">
+            <input id="studioCopilotInput" type="text" placeholder="Ask AI Copilot to draft a section or check compliance..." />
+            <button id="studioCopilotBtn" class="btn btn-primary btn-sm">Ask</button>
+          </div>
+        </div>
+
+        <div id="tab-drawings" class="tab-panel hidden">
+          <div class="runner-row" style="flex-wrap:wrap;gap:6px;">
+            <select id="drawModeSelect" aria-label="Diagram Type">
+              <option value="topology">System Topology</option>
+              <option value="er">Database ER Schema</option>
+              <option value="sequence">API Sequence</option>
+              <option value="deployment">Deployment Blueprint</option>
+              <option value="troubleshooting">Troubleshooting Tree</option>
+            </select>
+            <select id="drawThemeSelect" aria-label="Diagram Theme">
+              <option value="dark">4K Dark Crystal</option>
+              <option value="light">Print Light</option>
+            </select>
+            <button id="btnGenDrawing" type="button" class="btn btn-primary btn-sm">Generate 4K</button>
+          </div>
+          <div class="runner-row" style="margin-top:6px;">
+            <input id="drawPromptInput" type="text" placeholder="Prompt-to-Architecture (e.g. Client -> Razorpay -> D1 -> Portal)" />
+          </div>
+          <div id="drawSvgPreview" style="margin-top:8px;border-radius:10px;overflow:hidden;border:1px solid rgba(165,243,252,0.22);min-height:140px;background:#070b18;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+            <button id="btnDownload4kPng" type="button" class="btn btn-sm">Download 4K PNG (3840&times;2160)</button>
+            <button id="btnInsertDrawingMdx" type="button" class="btn btn-primary btn-sm">Insert into MDX</button>
+          </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;">Sketch-to-Diagram Canvas &amp; Optional BYOK Key:</div>
+            <canvas id="sketchDrawCanvas" width="320" height="90" style="width:100%;height:70px;background:#040711;border:1px dashed rgba(56,189,248,0.4);border-radius:8px;cursor:crosshair;"></canvas>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+              <button id="btnConvertSketch" type="button" class="btn btn-sm">Convert Sketch</button>
+              <button id="btnClearSketch" type="button" class="btn btn-sm">Clear</button>
+              <input id="drawByokKey" type="password" placeholder="Optional BYOK Image Key ($0 to DocKernel)" style="flex:1;min-width:120px;font-size:11px;" />
+            </div>
+            <div id="drawStatusText" style="font-size:11px;color:#6ee7b7;margin-top:4px;"></div>
+          </div>
+        </div>
+
+        <div id="tab-plan" class="tab-panel hidden">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Upload an old doc / product roadmap (.md, .txt, .csv, .yaml) or paste below:</div>
+          <input id="roadmapFileInput" type="file" accept=".md,.mdx,.txt,.csv,.html,.json,.yaml,.yml" style="font-size:11px;color:#cbd5e1;margin-bottom:6px;width:100%;" />
+          <textarea id="roadmapTextInput" rows="3" style="width:100%;font-size:11px;" placeholder="Paste product roadmap, release notes, or legacy doc..."></textarea>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <button id="btnBuildDocPlan" type="button" class="btn btn-primary btn-sm">Audit &amp; Build Doc Plan</button>
+            <button id="btnPromisedVsDelivered" type="button" class="btn btn-emerald btn-sm">Promised vs Delivered</button>
+            <button id="btnApplyDocPlan" type="button" class="btn btn-sm hidden">Insert Plan into MDX</button>
+          </div>
+          <div id="docPlanResultList" style="margin-top:8px;max-height:260px;overflow:auto;"></div>
+        </div>
+
+        <div id="verifyResult" class="verify-result hidden"></div>
+        <button id="insertProofBtn" class="btn btn-sm hidden">Insert Verified Proof into Doc</button>
+      </div>
+      <div class="section-label">Document Preview</div>
+      <div id="previewPane" class="preview-pane"></div>
+      <div class="bento-strip">
+        <div class="bento-card">
+          <div class="bento-card-hdr">
+            <span><span class="status-dot"></span>Live API Sandbox</span>
+            <button type="button" id="bentoRunHealthBtn" class="btn btn-sm">Run Request</button>
+          </div>
+          <div id="bentoSandboxOut" style="font-family:ui-monospace,monospace;font-size:10.5px;color:var(--muted);">
+            <code>GET /api/health</code> &rarr; Ready
+          </div>
+        </div>
+        <div class="bento-card">
+          <div class="bento-card-hdr">
+            <span>Multi-Signer Approval</span>
+            <span class="bento-signer-pill">2/2 Multi-Signer</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--muted);">
+            Cryptographically Signed &bull; Consensus: 100% Verified
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+  </div>
+
+  <footer class="mercury-statusbar">
+    <div class="mercury-status-group">
+      <span><span class="status-dot"></span>Mercury Glass Studio Ready</span>
+      <span id="statusBarSync">Sync: Local + Cloud KV</span>
+      <span id="statusBarLint">Lint: 100/100</span>
+    </div>
+    <div class="mercury-status-group">
+      <span id="statusBarTier">Plan: SCALE</span>
+      <span id="statusBarTheme">Theme: Dark</span>
+    </div>
+  </footer>
+
+  <!-- Organization Policy & Product Rules Modal -->
+  <div id="policyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="policyTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="policyTitle">Organization Policy &amp; Product Rules</h3>
+        <button id="closePolicyBtn" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <label>Organization Name
+          <input id="policyOrgInput" type="text" placeholder="Acme Corp" />
+        </label>
+        <label>Tone
+          <select id="policyToneSelect">
+            <option value="developer-first">Developer-First</option>
+            <option value="formal">Formal / Enterprise</option>
+            <option value="concise">Concise / Operational</option>
+            <option value="clinical">Clinical / Regulated</option>
+          </select>
+        </label>
+        <label>Forbidden Terms (comma-separated)
+          <input id="policyForbiddenInput" type="text" placeholder="internal-only, secret-codename, draft-v0" />
+        </label>
+        <label>Required Legal / Product Disclaimer
+          <input id="policyDisclaimerInput" type="text" placeholder="Confidential — Internal &amp; Authorized Clients Only" />
+        </label>
+        <label>Product Rules (one per line)
+          <textarea id="policyRulesInput" rows="3" placeholder="Always include rollback steps.&#10;Never expose internal ports."></textarea>
+        </label>
+        <label>Client Portal Access Code (optional passcode protection)
+          <input id="policyAccessCodeInput" type="text" placeholder="Leave blank for open portal" />
+        </label>
+        <label>Client Delivery Schedule &amp; Webhook URL
+          <select id="policyScheduleSelect">
+            <option value="manual">Manual Delivery</option>
+            <option value="on-release">Auto-Deliver on Every Release</option>
+            <option value="weekly">Weekly Scheduled Digest</option>
+          </select>
+          <input id="policyWebhookInput" type="text" placeholder="https://hooks.example.com/client-release" />
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--text);">
+          <input id="policyGateCheck" type="checkbox" /> Require all docs Marked Reviewed before Release
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="savePolicyBtn" class="btn btn-primary">Save Policy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settingsTitle">DocKernel AI &amp; Local Settings</h3>
+        <button id="closeSettingsBtn" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <label>Local Ollama Model
+          <input id="ollamaModelInput" type="text" placeholder="qwen2.5-coder:7b" />
+        </label>
+        <label>BYOK Cloud API Key (OpenAI / Anthropic / Gemini — stored in browser localStorage only)
+          <input id="apiKeyInput" type="password" placeholder="sk-... / AIza..." />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Sign-In Gate Modal -->
+  <div id="studioAuthGate" class="modal hidden" style="z-index:120;">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <h3>Sign In to DocKernel Studio</h3>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;font-size:13px;color:var(--muted);">Sign in with your organization account or open the Organization Dashboard to manage approvals and invites.</p>
+        <a href="https://avanananban.com/auth?next=https://studio.techwrittech.com/studio" class="btn btn-primary" style="text-align:center;text-decoration:none;">Continue with Google / Avana SSO</a>
+        <div style="text-align:center;font-size:11px;color:var(--muted);">or quick workspace sign-in</div>
+        <input id="studioGateName" type="text" placeholder="Your Name (e.g. Priya Sharma)" />
+        <input id="studioGateOrg" type="text" placeholder="Organization Name" />
+        <button id="studioGateSubmitBtn" type="button" class="btn btn-primary">Enter 3-Pane Studio &rarr;</button>
+        <a href="/dashboard" class="btn btn-sm" style="text-align:center;text-decoration:none;">Go to Organization Dashboard</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade / Downgrade Plan Modal -->
+  <div id="upgradeGateModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="upgradeGateTitle">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <h3 id="upgradeGateTitle">Manage Subscription Tier (Upgrade / Downgrade)</h3>
+        <button id="closeUpgradeGateBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <p id="upgradeGateDesc" style="margin:0;font-size:13px;color:var(--muted);line-height:1.5;">
+          Upgrade or downgrade your workspace plan anytime. Changes sync instantly across Studio, Client Portal, and <code>dk_live_</code> CLI tokens.
+        </p>
+        <div style="padding:10px 12px;border-radius:10px;background:var(--panel-alt);border:1px solid var(--border);font-size:12px;">
+          <strong id="upgradeGatePlanLabel">Current Plan: SCALE ($199 / seat / mo)</strong>
+          <div style="color:var(--muted);margin-top:4px;">Instant Razorpay checkout (INR UPI/NetBanking &amp; Global USD Cards) updates your workspace tier in <code>DOCKERNEL_KV</code>.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);display:flex;flex-direction:column;gap:6px;">
+            <strong style="font-size:13px;">Starter</strong>
+            <span style="font-size:12px;color:var(--muted);">$39 / seat / mo</span>
+            <span style="font-size:11px;color:var(--muted);">2 products · 3-Pane Studio · 1 Lang</span>
+            <a href="https://avanananban.com/pricing?product=dockernel&plan=starter" class="btn btn-sm" style="text-decoration:none;text-align:center;margin-top:auto;">Switch to Starter</a>
+            <button type="button" class="btn btn-sm hidden qa-tier-switch-btn" data-tier-switch="starter" style="font-size:11px;">QA Preview: Starter</button>
+          </div>
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--accent,#6366f1);background:var(--panel-alt);display:flex;flex-direction:column;gap:6px;">
+            <strong style="font-size:13px;">Pro / Team</strong>
+            <span style="font-size:12px;color:var(--muted);">$99 / seat / mo</span>
+            <span style="font-size:11px;color:var(--muted);">10 products · Crawler · Releases · 3 Langs</span>
+            <a href="https://avanananban.com/pricing?product=dockernel&plan=pro" class="btn btn-sm btn-primary" style="text-decoration:none;text-align:center;margin-top:auto;">Switch to Pro</a>
+            <button type="button" class="btn btn-sm hidden qa-tier-switch-btn" data-tier-switch="pro" style="font-size:11px;">QA Preview: Pro</button>
+          </div>
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);display:flex;flex-direction:column;gap:6px;">
+            <strong style="font-size:13px;">Scale</strong>
+            <span style="font-size:12px;color:var(--muted);">$249 / seat / mo</span>
+            <span style="font-size:11px;color:var(--muted);">Custom Domains SSL · HIPAA/SOC2 · 8+ Langs</span>
+            <a href="https://avanananban.com/pricing?product=dockernel&plan=scale" class="btn btn-sm btn-emerald" style="text-decoration:none;text-align:center;margin-top:auto;">Switch to Scale</a>
+            <button type="button" class="btn btn-sm hidden qa-tier-switch-btn" data-tier-switch="scale" style="font-size:11px;">QA Preview: Scale</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelUpgradeGateBtn" type="button" class="btn">Close</button>
+        <a id="upgradeGateCta" href="https://avanananban.com/pricing?product=dockernel&plan=pro" class="btn btn-primary" style="text-decoration:none;">Manage Billing via Razorpay &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Organization Profile & Logo Modal -->
+  <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header">
+        <h3 id="profileModalTitle">Organization Profile &amp; Branding</h3>
+        <button id="closeProfileBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+          <span>Organization Name</span>
+          <input id="profOrgName" type="text" placeholder="Your Organization Name" />
+        </label>
+        <div style="display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);">
+          <img id="profLogoPreview" src="/assets/dockernel-logo.jpg" alt="Organization Logo Preview" style="width:48px;height:48px;border-radius:10px;object-fit:cover;border:1px solid var(--border);" />
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
+            <span style="font-size:12px;font-weight:600;">Upload Organization Logo (PNG / JPG / SVG)</span>
+            <input id="profLogoFile" type="file" accept="image/*" style="font-size:12px;" />
+          </div>
+          <button id="profLogoResetBtn" type="button" class="btn btn-sm" title="Reset to default logo">Reset</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--panel-alt);">
+          <div style="font-size:12px;">
+            <div style="font-weight:600;">Active Subscription Tier</div>
+            <div id="profCurrentTierText" style="color:var(--muted);">SCALE ($249 / seat / mo)</div>
+          </div>
+          <button id="profManageTierBtn" type="button" class="btn btn-sm btn-primary">Upgrade / Downgrade</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelProfileBtn" type="button" class="btn">Cancel</button>
+        <button id="saveProfileBtn" type="button" class="btn btn-primary">Save Profile &amp; Logo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Full-Page Step Workspace (/studio?step=<n>&view=step) -->
+  <section id="stepWorkspaceView" class="hidden" aria-label="Dedicated Step Workspace" style="max-width:1180px;margin:14px auto;padding:18px 22px;border-radius:16px;background:var(--panel);border:1px solid var(--border);box-shadow:0 18px 40px rgba(0,0,0,0.28);">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <img id="stepWsIcon" src="/assets/crystal-sandbox.jpg" alt="" style="width:42px;height:42px;border-radius:12px;object-fit:cover;border:1px solid var(--border);" />
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2 id="stepWsTitle" style="margin:0;font-size:18px;">Step 1: Sync &amp; Import</h2>
+            <span id="stepWsProgressPill" class="pill">0 / 3 Completed</span>
+          </div>
+          <p id="stepWsSubtitle" style="margin:3px 0 0;font-size:12px;color:var(--muted);">Complete each sub-step below to automatically mark this pipeline step complete.</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="btnBackToStudio" type="button" class="btn btn-sm">&larr; Back to 3-Pane Studio</button>
+        <button id="btnCompleteStepAndNext" type="button" class="btn btn-sm btn-emerald">Complete Step &amp; Next &rarr;</button>
+      </div>
+    </div>
+    <div id="stepWsSubList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px;"></div>
+  </section>
+
+  <!-- Create New Client Workspace Modal -->
+  <div id="newClientWsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newClientWsTitle">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 id="newClientWsTitle">Create Client Delivery Workspace</h3>
+        <button id="closeNewClientWsBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+          <span>Client / Workspace Name</span>
+          <input id="newClientWsName" type="text" placeholder="e.g. Acme FinTech Corp" />
+        </label>
+        <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+          <span>Industry Preset</span>
+          <select id="newClientWsIndustry">
+            <option value="saas-api">SaaS &amp; Developer APIs</option>
+            <option value="fintech">FinTech, Banking &amp; Payments</option>
+            <option value="healthtech">HealthTech &amp; Clinical</option>
+            <option value="ecommerce">E-Commerce &amp; Retail</option>
+            <option value="all-purpose">All-Purpose</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelNewClientWsBtn" type="button" class="btn">Cancel</button>
+        <button id="saveNewClientWsBtn" type="button" class="btn btn-primary">Create &amp; Switch Workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Version History & Workflow Logs Modal -->
+  <div id="historyLogsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyLogsTitle">
+    <div class="modal-card" style="max-width:720px;width:94vw;">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/assets/crystal-views.jpg" alt="Version History Crystal" style="width:36px;height:36px;border-radius:10px;object-fit:cover;border:1px solid rgba(99,102,241,0.35);" />
+          <div>
+            <h3 id="historyLogsTitle" style="margin:0;">Version History &amp; Workflow Logs</h3>
+            <div style="font-size:11px;opacity:0.75;">Compact doc snapshots (last 5) &bull; Zero raw source code stored on server</div>
+          </div>
+        </div>
+        <button id="closeHistoryLogsBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;max-height:68vh;overflow-y:auto;">
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Saved Doc Versions (1-Click Restore)</h4>
+          <div id="historySnapshotsList" style="display:flex;flex-direction:column;gap:8px;font-size:12px;">Loading snapshots...</div>
+        </div>
+        <div>
+          <h4 style="margin:0 0 8px 0;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Workflow &amp; Sync Logs</h4>
+          <div id="historyWorkflowLogsList" style="display:flex;flex-direction:column;gap:6px;font-size:12px;">Loading logs...</div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <span style="font-size:11px;opacity:0.7;">Restoring automatically saves a backup of your current docs first.</span>
+        <button id="refreshHistoryLogsBtn" type="button" class="btn btn-sm btn-primary">Refresh</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/mermaid-lite.js"></script>
+  <script src="/mercury-loader.js"></script>
+  <script src="/app.js"></script>
+  <script src="/step-workspace.js"></script>
+  <script src="/studio-drawings.js"></script>
+  <script src="/studio-roadmap.js"></script>
+  <script src="/widget.js" data-role="developer"></script>
+</body>
+</html>

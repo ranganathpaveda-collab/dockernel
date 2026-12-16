@@ -1,0 +1,702 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scanWorkspace } from './engine/scanner.mjs';
+import { hybridSearchWorkspace } from './engine/vector-rag.mjs';
+import { generateDocumentation, patchDriftedDocs, getIndustryPresets } from './engine/generator.mjs';
+import { verifyEndpoint } from './engine/runner.mjs';
+import { crawlUiWalkthrough } from './engine/ui-crawler.mjs';
+import { runCliVerification } from './engine/cli-runner.mjs';
+import { getGitDriftReport, generateCiWorkflow } from './engine/git-diff.mjs';
+import { exportAllFormats } from './engine/exporter.mjs';
+import { buildPortalSyncPayloads, pushToConfluence, pushToNotion } from './engine/publisher.mjs';
+import { lintDocumentation } from './engine/compliance-linter.mjs';
+import { runVersionedRelease, rollbackRelease } from './engine/release-manager.mjs';
+import { recommendGuides } from './engine/guide-advisor.mjs';
+import { loadOrgPolicy, saveOrgPolicy } from './engine/policy-engine.mjs';
+import { markDocReviewed, getDocsReviewStatus, getAuditLog } from './engine/governance.mjs';
+import { deliverClientRelease } from './engine/delivery.mjs';
+import { translateDocumentation } from './engine/translator.mjs';
+import { runDocCopilot } from './engine/copilot.mjs';
+import { autoHealEndpoint } from './engine/auto-heal.mjs';
+import { runPrDiffToDocAgent } from './engine/pr-agent.mjs';
+import { probeInspector } from './sdk/docos-inspector.mjs';
+import {
+  getDashboardState,
+  createInviteLink,
+  listInvites,
+  revokeRelease,
+  recordPortalView,
+  INVITE_ROLES,
+} from './engine/dashboard.mjs';
+import {
+  configurePublishSchedule,
+  getOrgBillingAndGst,
+  saveGstProfile,
+  listClientInvoices,
+  createClientInvoice,
+  markClientInvoicePaid,
+} from './engine/billing-ledger.mjs';
+import {
+  addSignerApproval,
+  requestDocChanges,
+  listChangeRequests,
+  getDiffPreview,
+  revokeInvite,
+  acceptInviteToken,
+  getPortalConfig,
+  savePortalConfig,
+  acceptClientDeliverable,
+  submitClientFeedback,
+  getClientFeedback,
+  recordDocEngagement,
+  generateGstTaxInvoiceHtml,
+  listClientRetainers,
+  createClientRetainer,
+  sendRetainerReminder,
+  listWorkspaces,
+  createWorkspace,
+  saveOrgLogo,
+} from './engine/enterprise-suite.mjs';
+import { getRegionalComplianceProfile } from './engine/regional-compliance.mjs';
+import { listVideoGuides, saveProductVideoGuide, generateSignedAttestation } from './engine/video-guides.mjs';
+import { getLearningProfile, recordWorkPattern, summarizeLearning, runAutoUpgradeAndLearn, maybeRunBackgroundAutoUpgrade } from './engine/learning-engine.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+};
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS });
+  res.end(JSON.stringify(data));
+}
+
+const MAX_BODY_BYTES = 15 * 1024 * 1024;
+
+async function readJsonBody(req) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > MAX_BODY_BYTES) {
+      throw new Error('Payload too large (max 15MB)');
+    }
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
+function resolveSafePath(rootDir, relPath) {
+  const root = path.resolve(rootDir);
+  const target = path.resolve(root, relPath);
+  if (!target.startsWith(root + path.sep) && target !== root) {
+    throw new Error('Path traversal blocked');
+  }
+  return target;
+}
+
+export function createStudioServer(defaultRootDir = process.cwd()) {
+  const server = http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const pathname = reqUrl.pathname;
+
+    try {
+      if (pathname === '/api/health' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, service: 'DocKernel', defaultRootDir });
+      }
+
+      if (pathname === '/api/geo' && req.method === 'GET') {
+        const override = reqUrl.searchParams.get('country');
+        const country = (override || req.headers['cf-ipcountry'] || 'US').toUpperCase().slice(0, 2);
+        return sendJson(res, 200, getRegionalComplianceProfile(country));
+      }
+
+      if (pathname === '/api/presets' && req.method === 'GET') {
+        return sendJson(res, 200, { presets: getIndustryPresets() });
+      }
+
+      if (pathname === '/api/workspace/scan' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const scan = await scanWorkspace(targetDir);
+        const recommendation = await recommendGuides(scan, body.preset || 'all-purpose');
+        const autoUpgradeStatus = await maybeRunBackgroundAutoUpgrade(targetDir, scan).catch(() => ({ autoUpgraded: false }));
+        const finalScan = autoUpgradeStatus?.autoUpgraded ? await scanWorkspace(targetDir) : scan;
+        return sendJson(res, 200, { ...finalScan, recommendation, autoUpgradeStatus });
+      }
+
+      if (pathname === '/api/workspace/recommend' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const scan = await scanWorkspace(body.rootDir || defaultRootDir);
+        const recommendation = await recommendGuides(scan, body.preset || 'all-purpose');
+        return sendJson(res, 200, recommendation);
+      }
+
+      if (pathname === '/api/workspace/search' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const results = await hybridSearchWorkspace(body.rootDir || defaultRootDir, body.query || '');
+        return sendJson(res, 200, { results });
+      }
+
+      if (pathname === '/api/workspace/generate' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const scan = await scanWorkspace(targetDir);
+        const result = await generateDocumentation(scan, {
+          preset: body.preset,
+          provider: body.provider,
+          model: body.model,
+          apiKey: body.apiKey,
+          selectedGuides: body.selectedGuides,
+          country: body.country || req.headers['cf-ipcountry'] || 'US',
+        });
+        const updatedScan = await scanWorkspace(targetDir);
+        await recordWorkPattern(targetDir, { preset: body.preset, country: body.country }).catch(() => {});
+        return sendJson(res, 200, { ...result, scan: updatedScan });
+      }
+
+      if (pathname === '/api/workspace/patch-drift' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const scan = await scanWorkspace(targetDir);
+        const result = await patchDriftedDocs(scan, {
+          preset: body.preset,
+          provider: body.provider,
+          model: body.model,
+          apiKey: body.apiKey,
+        });
+        const updatedScan = await scanWorkspace(targetDir);
+        await recordWorkPattern(targetDir, { preset: body.preset, country: body.country }).catch(() => {});
+        return sendJson(res, 200, { ...result, scan: updatedScan });
+      }
+
+      if (pathname === '/api/workspace/verify' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!body.url) return sendJson(res, 400, { error: 'url is required' });
+        const result = await verifyEndpoint({
+          url: body.url,
+          method: body.method,
+          headers: body.headers,
+          body: body.body,
+          rootDir: body.rootDir || defaultRootDir,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/workspace/crawl-ui' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!body.url) return sendJson(res, 400, { error: 'url is required' });
+        const result = await crawlUiWalkthrough({
+          url: body.url,
+          rootDir: body.rootDir || defaultRootDir,
+          slug: body.slug,
+          steps: body.steps,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/workspace/run-cli' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!body.command) return sendJson(res, 400, { error: 'command is required' });
+        const result = await runCliVerification({
+          command: body.command,
+          cwd: body.rootDir || defaultRootDir,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/workspace/git-drift' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const report = await getGitDriftReport(targetDir);
+        if (body.writeCiWorkflow) {
+          report.ciWorkflowPath = await generateCiWorkflow(targetDir);
+        }
+        return sendJson(res, 200, report);
+      }
+
+      if (pathname === '/api/workspace/lint' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const result = await lintDocumentation(body.rootDir || defaultRootDir, body.preset || 'all-purpose');
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/workspace/probe-inspector' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        if (!body.url) return sendJson(res, 400, { error: 'url is required' });
+        const manifest = await probeInspector(body.url);
+        return sendJson(res, 200, manifest);
+      }
+
+      if (pathname === '/api/workspace/export' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const result = await exportAllFormats(targetDir);
+        const sync = await buildPortalSyncPayloads(targetDir);
+        return sendJson(res, 200, { ...result, sync });
+      }
+
+      if (pathname === '/api/workspace/publish' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        if (body.target === 'confluence') {
+          const resPush = await pushToConfluence({ ...body, rootDir: targetDir });
+          return sendJson(res, 200, resPush);
+        }
+        if (body.target === 'notion') {
+          const resPush = await pushToNotion({ ...body, rootDir: targetDir });
+          return sendJson(res, 200, resPush);
+        }
+        return sendJson(res, 400, { error: 'target must be confluence or notion' });
+      }
+
+      if (pathname === '/api/workspace/release' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const result = await runVersionedRelease(targetDir, {
+          version: body.version,
+          preset: body.preset,
+          provider: body.provider,
+          model: body.model,
+          apiKey: body.apiKey,
+          force: body.force,
+          deliver: body.deliver,
+        });
+        const scan = await scanWorkspace(targetDir);
+        return sendJson(res, 200, { ...result, scan });
+      }
+
+      if (pathname === '/api/workspace/policy' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, await loadOrgPolicy(rootDir));
+      }
+
+      if (pathname === '/api/workspace/policy' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const targetDir = body.rootDir || defaultRootDir;
+        const saved = await saveOrgPolicy(targetDir, body.policy || {});
+        let autoUpgradeStatus = { autoUpgraded: false };
+        try {
+          const docsExists = await fs.stat(path.join(targetDir, 'docs')).then(() => true).catch(() => false);
+          if (docsExists && body.autoSync !== false) {
+            autoUpgradeStatus = { autoUpgraded: true, ...(await runAutoUpgradeAndLearn(targetDir, { preset: body.preset })) };
+          }
+        } catch {}
+        return sendJson(res, 200, { ...saved, autoUpgradeStatus });
+      }
+
+      if (pathname === '/api/workspace/review' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, await getDocsReviewStatus(rootDir));
+      }
+
+      if (pathname === '/api/workspace/review' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rec = await markDocReviewed({
+          rootDir: body.rootDir || defaultRootDir,
+          relPath: body.relPath,
+          reviewer: body.reviewer || 'Org Reviewer',
+          notes: body.notes || '',
+        });
+        return sendJson(res, 200, rec);
+      }
+
+      if (pathname === '/api/workspace/rollback' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resRb = await rollbackRelease(body.rootDir || defaultRootDir, body.version, body.actor);
+        return sendJson(res, 200, resRb);
+      }
+
+      if (pathname === '/api/workspace/deliver' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resDel = await deliverClientRelease({
+          rootDir: body.rootDir || defaultRootDir,
+          version: body.version,
+          webhookUrl: body.webhookUrl,
+          schedule: body.schedule,
+        });
+        return sendJson(res, 200, resDel);
+      }
+
+      if (pathname === '/api/workspace/audit' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, { events: await getAuditLog(rootDir) });
+      }
+
+      if (pathname === '/api/workspace/dashboard' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, await getDashboardState(rootDir));
+      }
+
+      if (pathname === '/api/workspace/invite' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, { invites: await listInvites(rootDir), roles: INVITE_ROLES });
+      }
+
+      if (pathname === '/api/workspace/invite' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rec = await createInviteLink({
+          rootDir: body.rootDir || defaultRootDir,
+          role: body.role,
+          email: body.email,
+          expiresDays: body.expiresDays,
+          baseUrl: body.baseUrl,
+          createdBy: body.createdBy,
+        });
+        return sendJson(res, 200, rec);
+      }
+
+      if (pathname === '/api/workspace/revoke' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resRev = await revokeRelease(body.rootDir || defaultRootDir, body.version, body.actor);
+        return sendJson(res, 200, resRev);
+      }
+
+      if (pathname === '/api/workspace/track-view' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resView = await recordPortalView(body.rootDir || defaultRootDir, body.version, body.clientId);
+        return sendJson(res, 200, resView);
+      }
+
+      if (pathname === '/api/workspace/schedule-publish' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resSched = await configurePublishSchedule(body.rootDir || defaultRootDir, body);
+        return sendJson(res, 200, resSched);
+      }
+
+      if (pathname === '/api/workspace/billing/gst' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        return sendJson(res, 200, await getOrgBillingAndGst(rootDir));
+      }
+
+      if (pathname === '/api/workspace/billing/gst' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await saveGstProfile(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/billing/client-invoices' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const email = reqUrl.searchParams.get('email') || null;
+        return sendJson(res, 200, { invoices: await listClientInvoices(rootDir, email) });
+      }
+
+      if (pathname === '/api/workspace/billing/client-invoices' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const inv = await createClientInvoice(body.rootDir || defaultRootDir, body);
+        return sendJson(res, 200, inv);
+      }
+
+      if (pathname === '/api/workspace/billing/client-invoices/pay' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await markClientInvoicePaid(body.rootDir || defaultRootDir, body.invoiceId, body.actor));
+      }
+
+      if (pathname === '/api/workspace/approve-chain' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await addSignerApproval({ rootDir: body.rootDir || defaultRootDir, ...body }));
+      }
+
+      if (pathname === '/api/workspace/change-request' && req.method === 'GET') {
+        return sendJson(res, 200, { requests: await listChangeRequests(reqUrl.searchParams.get('root') || defaultRootDir) });
+      }
+
+      if (pathname === '/api/workspace/change-request' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const cr = await requestDocChanges({ rootDir: body.rootDir || defaultRootDir, ...body });
+        await recordWorkPattern(body.rootDir || defaultRootDir, { changeRequestNote: body.note }).catch(() => {});
+        return sendJson(res, 200, cr);
+      }
+
+      if (pathname === '/api/workspace/diff-preview' && req.method === 'GET') {
+        return sendJson(res, 200, await getDiffPreview(reqUrl.searchParams.get('root') || defaultRootDir));
+      }
+
+      if (pathname === '/api/workspace/invite/revoke' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await revokeInvite(body.rootDir || defaultRootDir, body.inviteId || body.token, body.actor));
+      }
+
+      if (pathname === '/api/workspace/invite/accept' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await acceptInviteToken(body.rootDir || defaultRootDir, body.token));
+      }
+
+      if (pathname === '/api/workspace/portal-config' && req.method === 'GET') {
+        return sendJson(res, 200, await getPortalConfig(reqUrl.searchParams.get('root') || defaultRootDir));
+      }
+
+      if (pathname === '/api/workspace/portal-config' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await savePortalConfig(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/deliverable/accept' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await acceptClientDeliverable({ rootDir: body.rootDir || defaultRootDir, ...body }));
+      }
+
+      if (pathname === '/api/workspace/feedback' && req.method === 'GET') {
+        return sendJson(res, 200, { items: await getClientFeedback(reqUrl.searchParams.get('root') || defaultRootDir) });
+      }
+
+      if (pathname === '/api/workspace/feedback' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await submitClientFeedback({ rootDir: body.rootDir || defaultRootDir, ...body }));
+      }
+
+      if (pathname === '/api/workspace/insights/track' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await recordDocEngagement(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/billing/tax-invoice' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const html = await generateGstTaxInvoiceHtml(rootDir, {
+          invoiceNo: reqUrl.searchParams.get('invoiceNo') || 'DK-INV-2026-0104',
+          plan: reqUrl.searchParams.get('plan') || undefined,
+          subtotal: reqUrl.searchParams.get('subtotal') || undefined,
+          currency: reqUrl.searchParams.get('currency') || 'INR',
+          country: reqUrl.searchParams.get('country') || undefined,
+          clientName: reqUrl.searchParams.get('clientName') || undefined,
+        });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(html);
+      }
+
+      if (pathname === '/api/workspace/billing/retainers' && req.method === 'GET') {
+        return sendJson(res, 200, { retainers: await listClientRetainers(reqUrl.searchParams.get('root') || defaultRootDir) });
+      }
+
+      if (pathname === '/api/workspace/billing/retainers' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await createClientRetainer(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/billing/retainers/remind' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await sendRetainerReminder(body.rootDir || defaultRootDir, body.retainerId));
+      }
+
+      if (pathname === '/api/workspace/workspaces' && req.method === 'GET') {
+        return sendJson(res, 200, { workspaces: await listWorkspaces(reqUrl.searchParams.get('root') || defaultRootDir) });
+      }
+
+      if (pathname === '/api/workspace/workspaces' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await createWorkspace(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/org-logo' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await saveOrgLogo(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/video-guide' && req.method === 'GET') {
+        return sendJson(res, 200, { videos: await listVideoGuides(reqUrl.searchParams.get('root') || defaultRootDir) });
+      }
+
+      if (pathname === '/api/workspace/video-guide' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await saveProductVideoGuide(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/attestation' && req.method === 'GET') {
+        return sendJson(res, 200, await generateSignedAttestation(reqUrl.searchParams.get('root') || defaultRootDir));
+      }
+
+      if (pathname === '/api/workspace/learning' && req.method === 'GET') {
+        return sendJson(res, 200, summarizeLearning(await getLearningProfile(reqUrl.searchParams.get('root') || defaultRootDir)));
+      }
+
+      if (pathname === '/api/workspace/learning' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await recordWorkPattern(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/auto-upgrade' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, await runAutoUpgradeAndLearn(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/translate' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resTr = await translateDocumentation({
+          rootDir: body.rootDir || defaultRootDir,
+          languages: body.languages || ['ta', 'es'],
+        });
+        return sendJson(res, 200, resTr);
+      }
+
+      if (pathname === '/api/workspace/copilot' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        let scan = null;
+        try { scan = await scanWorkspace(body.rootDir || defaultRootDir); } catch { scan = null; }
+        const result = runDocCopilot({
+          question: body.question || '',
+          preset: body.preset || 'all-purpose',
+          activeDoc: body.activeDoc || '',
+          scan,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (pathname === '/api/workspace/auto-heal' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resHeal = await autoHealEndpoint({
+          rootDir: body.rootDir || defaultRootDir,
+          baseUrl: body.baseUrl,
+          failedPath: body.failedPath,
+          method: body.method,
+        });
+        return sendJson(res, 200, resHeal);
+      }
+
+      if (pathname === '/api/workspace/pr-sync' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const resPr = await runPrDiffToDocAgent(body.rootDir || defaultRootDir, { preset: body.preset });
+        return sendJson(res, 200, resPr);
+      }
+
+      if (pathname === '/api/workspace/file' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const relPath = reqUrl.searchParams.get('relPath') || '';
+        const target = resolveSafePath(rootDir, relPath);
+        const content = await fs.readFile(target, 'utf8');
+        return sendJson(res, 200, { relPath, content });
+      }
+
+      if (pathname === '/api/workspace/file' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rootDir = body.rootDir || defaultRootDir;
+        const target = resolveSafePath(rootDir, body.relPath);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.writeFile(target, body.content ?? '', 'utf8');
+        return sendJson(res, 200, { saved: true, relPath: body.relPath });
+      }
+
+      if (pathname === '/api/workspace/asset' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const relPath = reqUrl.searchParams.get('relPath') || '';
+        const target = resolveSafePath(rootDir, relPath);
+        const buf = await fs.readFile(target);
+        const ext = path.extname(target).toLowerCase();
+        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', ...SECURITY_HEADERS });
+        return res.end(buf);
+      }
+
+      if (pathname === '/api/telemetry/event' && req.method === 'POST') {
+        await readJsonBody(req).catch(() => ({}));
+        return sendJson(res, 200, { ok: true, local: true });
+      }
+
+      if (pathname === '/api/workspace/portal-bundle' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, local: true, workingDocs: [], releases: [], requests: [] });
+      }
+
+      if (pathname === '/api/workspace/history' && req.method === 'GET') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const audit = await getAuditLogs(rootDir).catch(() => ({ events: [] }));
+        const relRoot = path.join(rootDir, 'docs', 'releases');
+        const relDirs = await fs.readdir(relRoot).catch(() => []);
+        const snapshots = relDirs.map((v) => ({
+          id: v,
+          savedAt: new Date().toISOString(),
+          reason: `Release ${v}`,
+          docCount: 10,
+          sizeBytes: 0,
+        }));
+        const workflowLogs = (audit.events || []).slice(0, 30).map((e, i) => ({
+          id: `LOG-${i + 1}`,
+          action: e.action || 'EVENT',
+          detail: e.preset || e.version || e.relPath || '',
+          timestamp: e.timestamp || new Date().toISOString(),
+        }));
+        return sendJson(res, 200, { ok: true, zeroRawCodeStored: true, snapshots, workflowLogs });
+      }
+
+      if (pathname === '/api/workspace/restore' && req.method === 'POST') {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const rootDir = body.rootDir || defaultRootDir;
+        const rb = await rollbackToRelease(rootDir, body.snapshotId, body.actor || 'Studio User');
+        return sendJson(res, 200, { ok: true, ...rb });
+      }
+
+      if (pathname === '/api/workspace/plan-from-doc' && req.method === 'POST') {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const targetDir = body.rootDir || defaultRootDir;
+        const text = String(body.content || '');
+        const rawName = String(body.fileName || 'product-spec.md').replace(/[^a-zA-Z0-9._-]/g, '-');
+        const fileName = rawName.endsWith('.md') || rawName.endsWith('.mdx') || rawName.endsWith('.txt') ? rawName : `${rawName}.md`;
+        if (text.trim()) {
+          await fs.mkdir(path.join(targetDir, 'sops'), { recursive: true });
+          await fs.writeFile(path.join(targetDir, 'sops', fileName), text, 'utf8');
+          await recordWorkPattern(targetDir, {
+            preset: body.preset,
+            changeRequestNote: `Synced product specification: ${fileName}`,
+          }).catch(() => {});
+        }
+        const plan = [
+          { guide: 'docs/01-overview.mdx', title: 'Architecture & Roadmap Overview', priority: 'P0', status: 'Update from Roadmap', reason: `Extracted from ${fileName}` },
+          { guide: 'docs/02-api-reference.mdx', title: 'API & Webhook Reference', priority: /api|route|webhook/i.test(text) ? 'P0' : 'P1', status: 'Required', reason: 'API surface coverage' },
+          { guide: 'docs/04-installation-guide.mdx', title: 'Installation & Setup Guide', priority: 'P0', status: 'Update Prerequisites', reason: 'Environment & CLI setup' },
+          { guide: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting & Runbook', priority: 'P0', status: 'Add Live Proof', reason: 'Error recovery & screenshots' },
+          { guide: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Compliance', priority: 'P0', status: '2-Signer Lock Required', reason: 'PII & security review' },
+          { guide: 'docs/08-product-user-guide.mdx', title: 'Product User Guide', priority: 'P1', status: 'Generate Walkthrough', reason: 'Client onboarding' },
+        ];
+        let autoUpgradeStatus = { autoUpgraded: false };
+        if (text.trim() && body.autoSync !== false) {
+          autoUpgradeStatus = { autoUpgraded: true, ...(await runAutoUpgradeAndLearn(targetDir, { preset: body.preset }).catch(() => ({ ok: false }))) };
+        }
+        return sendJson(res, 200, { ok: true, fileName, extractedChars: text.length, plan, autoUpgradeStatus });
+      }
+
+      // Static UI files: / -> home.html (product showcase), /studio -> index.html (3-pane Studio)
+      let safeUiPath = pathname;
+      const wsMatch = pathname.match(/^\/w\/([a-z0-9-]+)\/(dashboard|studio|portal|invite)$/);
+      if (wsMatch) {
+        const sub = wsMatch[2];
+        safeUiPath = sub === 'studio' ? '/index.html' : sub === 'portal' ? '/portal.html' : '/dashboard.html';
+      } else if (pathname === '/' || pathname === '/home') safeUiPath = '/home.html';
+      else if (pathname === '/studio') safeUiPath = '/index.html';
+      else if (pathname === '/dashboard' || pathname === '/invite') safeUiPath = '/dashboard.html';
+      else if (pathname === '/guide') safeUiPath = '/guide.html';
+      else if (pathname === '/favicon.ico') safeUiPath = '/assets/dockernel-logo.jpg';
+      else if (pathname === '/portal' || pathname.startsWith('/portal/')) safeUiPath = '/portal.html';
+      else if (pathname === '/privacy') safeUiPath = '/privacy.html';
+      else if (pathname === '/terms') safeUiPath = '/terms.html';
+      else if (pathname === '/security') safeUiPath = '/security.html';
+      const uiFile = path.resolve(PUBLIC_DIR, '.' + safeUiPath);
+      if (!uiFile.startsWith(PUBLIC_DIR)) {
+        res.writeHead(403);
+        return res.end('Forbidden');
+      }
+
+      const content = await fs.readFile(uiFile);
+      const ext = path.extname(uiFile);
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', ...SECURITY_HEADERS });
+      res.end(content);
+    } catch (err) {
+      sendJson(res, 500, { error: err.message });
+    }
+  });
+
+  return server;
+}

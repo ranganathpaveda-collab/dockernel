@@ -1,0 +1,22 @@
+{
+  "zone": "techwrittech.com",
+  "zoneId": "8c471da1db181a0ea83c9282209a57b6",
+  "sslMode": "strict",
+  "stagingSubdomains": [
+    {
+      "hostname": "dockernel.techwrittech.com",
+      "purpose": "DocKernel Home Page, Features, Pricing & Local Installer Download",
+      "proxied": true
+    },
+    {
+      "hostname": "studio.techwrittech.com",
+      "purpose": "DocKernel Hosted Staging Control Plane",
+      "proxied": true
+    },
+    {
+      "hostname": "clients.techwrittech.com",
+      "purpose": "Published Client Release Bundles (docs/client-release/<version>/)",
+      "proxied": true
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Security &amp; Air-Gap Policy — DocKernel by Avana Nanban</title>
+  <meta name="description" content="DocKernel Security &amp; Air-Gap Policy: secret exclusion (.env, .pem), SHA-256 drift detection, 2-signer compliance locks, and signed agent attestations." />
+  <meta name="keywords" content="DocKernel security policy, air-gap documentation, SHA-256 attestation, 2-signer compliance lock, secret exclusion" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/security" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+  <meta property="og:title" content="Security &amp; Air-Gap Policy — DocKernel by Avana Nanban" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.techwrittech.com/security" />
+  <link rel="stylesheet" href="/home.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <div class="nav-brand">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <strong>DocKernel</strong>
+      </div>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/studio" class="btn btn-primary">Launch Studio &rarr;</a>
+      </div>
+    </div>
+  </nav>
+  <main class="container" style="padding:56px 24px;max-width:860px;">
+    <h1>Security &amp; Air-Gap Architecture</h1>
+    <p style="color:#94a3b8;">Effective Date: December 15, 2026 &bull; DocKernel Enterprise Governance</p>
+    <div class="feature-card" style="margin-top:24px;">
+      <h3>1. Secret Exclusion &amp; Path Safety</h3>
+      <p>The local scanner automatically ignores `.env*`, `.pem`, `.key`, `.p12`, `.pfx`, and `credentials.json`. All local file APIs enforce strict path-traversal guards.</p>
+    </div>
+    <div class="feature-card" style="margin-top:16px;">
+      <h3>2. Release Gate, Review Sign-Off &amp; Audit Trail</h3>
+      <p>Organizations can enforce SHA-256 hash-bound reviewer approvals (`Mark Reviewed`) and log every review, release, client delivery, and rollback to `.docos/audit-log.jsonl`.</p>
+    </div>
+    <div class="feature-card" style="margin-top:16px;">
+      <h3>3. Passcode-Protected Client Portals</h3>
+      <p>Exported HTML portals support `clientAccessCode` gating so sensitive customer manuals are protected before distribution.</p>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <span><strong>DocKernel</strong> &bull; Powered by <a href="https://avanananban.com" target="_blank" rel="noopener">Avana Nanban</a></span>
+      </div>
+      <div style="display:flex;gap:16px;">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/security">Security</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

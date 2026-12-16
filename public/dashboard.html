@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocKernel — Organization Dashboard, Client Portal &amp; Billing</title>
+  <meta name="description" content="DocKernel Organization Governance Dashboard: 2/2 multi-signer approvals, 5-role scoped invites, auto-publish scheduling, client billing, and GSTIN tax claims." />
+  <meta name="keywords" content="DocKernel dashboard, 2-signer compliance lock, 5-role invite links, documentation governance, GST billing SAC 998314" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/dashboard" />
+  <meta property="og:title" content="DocKernel — Organization Governance &amp; Release Dashboard" />
+  <meta property="og:description" content="Manage 2/2 multi-signer approvals, 5-role invite links, scheduled releases, and GST tax invoices." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.techwrittech.com/dashboard" />
+  <meta property="og:image" content="https://www.techwrittech.com/assets/guide-step-dashboard.jpg" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"DocKernel Governance Dashboard","url":"https://www.techwrittech.com/dashboard","applicationCategory":"BusinessApplication"}</script>
+  <link rel="stylesheet" href="/dashboard.css" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="dk-nav">
+    <div class="dk-nav-left">
+      <a href="/" class="dk-brand">
+        <img src="/assets/dockernel-logo.jpg" alt="DocKernel" class="dk-logo" />
+        <div>
+          <span class="dk-brand-title">DocKernel</span>
+          <span class="dk-brand-sub">Workspace &amp; Governance</span>
+        </div>
+      </a>
+      <!-- Multi-Workspace Switcher (Freelancer / Agency / Multi-Org) -->
+      <div id="wsSwitcherWrap" class="dk-ws-wrap">
+        <select id="workspaceSwitcher" class="dk-select-sm" aria-label="Switch Workspace">
+          <option value="ws-default">Primary Organization</option>
+        </select>
+        <button type="button" id="btnNewWorkspace" class="dk-btn-ghost-sm" title="Add Client Workspace">+ Workspace</button>
+      </div>
+      <span id="roleWorkspaceBadge" class="dk-badge-live">ORGANIZATION</span>
+    </div>
+    <nav class="dk-nav-links" aria-label="Workspace Sections">
+      <button type="button" class="dk-nav-tab active" data-tab="overview">Overview &amp; Approvals</button>
+      <button type="button" class="dk-nav-tab" data-tab="client-portal">Client Portal &amp; Billing</button>
+      <button type="button" class="dk-nav-tab" data-tab="gst">Purchases &amp; GST Claims</button>
+      <button type="button" class="dk-nav-tab hidden" data-tab="admin-attribution" id="btnTabAdminAttribution">Admin: Marketplace &amp; Logs</button>
+      <a id="navStudioLink" href="/studio" class="dk-nav-link">3-Pane Studio</a>
+      <a id="navPortalLink" href="/portal" target="_blank" class="dk-nav-link">Live Client Portal &nearr;</a>
+    </nav>
+    <div class="dk-nav-right">
+      <select id="rolePreviewSelect" class="dk-select-sm" title="Switch Role Workspace View" aria-label="Role Workspace">
+        <option value="Technical Lead">Role: Technical Lead</option>
+        <option value="Technical Writer">Role: Technical Writer</option>
+        <option value="Reviewer">Role: Reviewer</option>
+        <option value="Manager">Role: Manager</option>
+        <option value="Freelancer">Role: Freelancer</option>
+        <option value="Agency">Role: Agency</option>
+        <option value="Compliance Auditor">Role: Compliance Auditor</option>
+        <option value="Client">Role: Client</option>
+      </select>
+      <div id="userChip" class="dk-user-chip hidden">
+        <span id="userAvatar" class="dk-avatar">DK</span>
+        <div class="dk-user-meta">
+          <span id="userName" class="dk-user-name">Workspace Member</span>
+          <span id="userRole" class="dk-user-role">Technical Lead</span>
+        </div>
+        <button id="btnSignOut" class="dk-btn-ghost-sm" title="Sign Out">Sign Out</button>
+      </div>
+      <button id="btnOpenAuth" class="dk-btn-primary-sm">Sign In</button>
+      <a id="btnHeaderStudio" href="/studio" class="dk-btn-accent-sm">Open Studio &rarr;</a>
+    </div>
+  </header>
+
+  <main class="dk-container">
+    <!-- Invite Welcome Banner -->
+    <div id="inviteBanner" class="dk-invite-banner hidden">
+      <div>
+        <strong>Invite Session Active:</strong> You joined as <span id="inviteBannerRole" class="dk-pill-role">Client</span>
+        <span id="inviteBannerToken" class="dk-mono-muted"></span>
+      </div>
+      <a id="inviteBannerStudio" href="/studio" class="dk-btn-accent-sm">Jump to Studio &rarr;</a>
+    </div>
+
+    <!-- Scheduled Release Countdown Banner -->
+    <div id="scheduleCountdownBanner" class="dk-invite-banner hidden">
+      <div>
+        <strong>Scheduled Release Active:</strong> <span id="countdownText">Release queued</span>
+      </div>
+      <span class="dk-pill-reviewed">Slack &amp; Client Alerts Armed</span>
+    </div>
+
+    <!-- Role Focus Strip -->
+    <div id="roleFocusStrip" class="dk-role-strip">
+      <div>
+        <strong id="roleFocusTitle">Technical Lead Workspace</strong>
+        <span id="roleFocusDesc" class="dk-subtitle">Architecture Sign-Off, Auto-Approve &amp; Versioned Releases</span>
+      </div>
+      <button type="button" id="btnReopenOnboard" class="dk-btn-ghost-sm">Onboarding Setup</button>
+      <button type="button" id="btnOpenClientsRoles" class="dk-btn-accent-sm">+ Clients &amp; Roles</button>
+    </div>
+
+    <!-- Header & Quick Release Bar -->
+    <section class="dk-hero-bar">
+      <div>
+        <h1>Organization Governance &amp; Release Insights</h1>
+        <p id="workspaceSubtitle" class="dk-subtitle">Multi-stage approvals, diff previews, white-label client portals, retainers &amp; GST claims.</p>
+      </div>
+      <div class="dk-hero-actions" id="heroReleaseActions">
+        <button id="btnViewDiff" type="button" class="dk-btn-ghost">View Diff vs. Release</button>
+        <input id="releaseVersionInput" type="text" class="dk-input-sm" placeholder="v2.4.1" value="v2.4.1" aria-label="Release version" />
+        <button id="btnPublishRelease" class="dk-btn-emerald">Publish Release</button>
+        <button id="btnRefreshDash" class="dk-btn-ghost">Refresh</button>
+      </div>
+    </section>
+
+    <!-- Diff Preview Drawer -->
+    <div id="diffPreviewBox" class="dk-diff-box hidden">
+      <div class="dk-panel-header">
+        <strong>Changes Since Last Release (<span id="diffBaseVer">v2.4.0</span>)</strong>
+        <button type="button" id="btnCloseDiff" class="dk-btn-ghost-sm">Close</button>
+      </div>
+      <p id="diffSummaryText" class="dk-panel-sub"></p>
+      <div id="diffFilesList" class="dk-doc-path" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- 4 KPI Cards with 5D Liquid-Mercury Icons -->
+    <section class="dk-kpi-grid" aria-label="Organization KPIs">
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-pending.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Pending Approval</div>
+          <div id="kpiPending" class="dk-kpi-value">--</div>
+          <div id="kpiPendingSub" class="dk-kpi-sub">Docs awaiting sign-off</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-published.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Published Releases</div>
+          <div id="kpiPublished" class="dk-kpi-value">--</div>
+          <div id="kpiCurrentVer" class="dk-kpi-sub">Latest: --</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-views.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Client Views</div>
+          <div id="kpiViews" class="dk-kpi-value">--</div>
+          <div id="kpiClients" class="dk-kpi-sub">-- Active Clients</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-compliance.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Compliance Score</div>
+          <div id="kpiCompliance" class="dk-kpi-value">--</div>
+          <div id="kpiComplianceSub" class="dk-kpi-sub">Rule &amp; Drift Gate</div>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 1: OVERVIEW & APPROVALS -->
+    <section id="tab-overview" class="dk-main-grid dk-tab-panel">
+      <div class="dk-panel">
+        <div class="dk-panel-header">
+          <div class="dk-hdr-with-icon">
+            <div class="dk-hdr-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <div>
+              <h2>2/2 Multi-Signer Approval &amp; Queue</h2>
+              <p class="dk-panel-sub">2-step sign-off (Lead + Reviewer), Change Requests, and Auto-Publish scheduling.</p>
+            </div>
+          </div>
+          <span id="docsCountPill" class="dk-pill-muted">0 docs</span>
+        </div>
+
+        <!-- Auto-Approve & Schedule Card -->
+        <div id="scheduleBar" class="dk-auto-card">
+          <div class="dk-auto-top">
+            <div class="dk-hdr-with-icon">
+              <div class="dk-hdr-icon" aria-hidden="true" style="width:32px;height:32px;border-radius:9px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+              </div>
+              <div>
+                <strong style="font-size:13px;color:#f8fafc;">Auto-Approve &amp; Schedule</strong>
+                <div style="font-size:11px;color:#94a3b8;">Auto-approve when lint = 100 &bull; Scheduled cron release</div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label class="dk-toggle-wrap" title="Auto-approve when lint = 100">
+                <input type="checkbox" id="chkAutoApprove" style="position:absolute;opacity:0;width:1px;height:1px;" />
+                <span class="dk-toggle-pill"></span>
+                <span style="font-size:11px;font-weight:700;color:#6ee7b7;">AUTO</span>
+              </label>
+              <input type="datetime-local" id="scheduleDateTime" class="dk-input-dt" aria-label="Schedule Release Time" />
+              <button type="button" id="btnSaveSchedule" class="dk-btn-ghost-sm">Save Schedule</button>
+              <button type="button" id="btnAutoApprovePublish" class="dk-btn-emerald-sm">Auto-Approve &amp; Publish Selected</button>
+            </div>
+          </div>
+          <div class="dk-release-timeline" aria-label="Release Trigger Pipeline">
+            <div class="dk-tl-step done"><span class="dk-tl-dot"></span><span>1. Draft</span></div>
+            <div class="dk-tl-step done"><span class="dk-tl-dot"></span><span>2. Review</span></div>
+            <div class="dk-tl-step done"><span class="dk-tl-dot"></span><span>3. Sign-Off</span></div>
+            <div class="dk-tl-step"><span class="dk-tl-dot"></span><span>4. Auto-Release</span></div>
+          </div>
+        </div>
+
+        <div class="dk-table-wrap">
+          <table class="dk-table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="chkSelectAllDocs" title="Select all docs" /></th>
+                <th>Document</th>
+                <th>Version</th>
+                <th>Approval</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="workingDocsBody">
+              <tr><td colspan="5" class="dk-empty">Loading working docs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Doc Engagement Heatmap & Zero-Result Searches -->
+        <div class="dk-panel-header dk-mt">
+          <div>
+            <h2>Doc-Level Engagement Heatmap &amp; Search Gaps</h2>
+            <p class="dk-panel-sub">Top viewed guides, average read time, and zero-result client searches.</p>
+          </div>
+        </div>
+        <div id="heatmapBox" class="dk-invites-list"></div>
+        <div id="zeroSearchBox" class="dk-doc-path" style="margin-top:8px;"></div>
+
+        <div id="releasesSection" class="dk-mt">
+          <div class="dk-panel-header">
+            <div>
+              <h2>Versioned Releases &amp; Portal Control</h2>
+              <p class="dk-panel-sub">Publish, revoke client access, or rollback to any prior release snapshot.</p>
+            </div>
+          </div>
+          <div class="dk-table-wrap">
+            <table class="dk-table">
+              <thead>
+                <tr>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>Docs</th>
+                  <th>Governance</th>
+                </tr>
+              </thead>
+              <tbody id="releasesBody">
+                <tr><td colspan="4" class="dk-empty">Loading releases...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- AI Video-to-MDX Extractor & Screen Recorder -->
+        <div class="dk-auto-card dk-mt">
+          <div class="dk-panel-header" style="margin-bottom:8px;">
+            <div>
+              <h2 style="font-size:15px;">AI Video-to-MDX Extractor &amp; Screen Recorder</h2>
+              <p class="dk-panel-sub">Upload a product recording or capture your screen to extract keyframes &amp; <code>08-product-user-guide.mdx</code>.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="videoUploadInput" type="file" accept="video/*" style="font-size:11px;color:#cbd5e1;" />
+            <button type="button" id="btnStartScreenRec" class="dk-btn-ghost-sm">Record Screen</button>
+            <button type="button" id="btnExtractVideoMdx" class="dk-btn-emerald-sm">Extract Video to MDX</button>
+          </div>
+          <div id="videoExtractStatus" style="font-size:11px;color:#6ee7b7;margin-top:6px;"></div>
+          <video id="videoPreviewEl" controls style="display:none;width:100%;max-height:180px;border-radius:10px;margin-top:8px;"></video>
+          <div id="videoFramesGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;"></div>
+          <pre id="videoMdxOutput" style="display:none;margin-top:8px;padding:10px;border-radius:8px;background:#040711;color:#a5f3fc;font-size:11px;white-space:pre-wrap;max-height:140px;overflow:auto;"></pre>
+        </div>
+
+      </div>
+
+      <!-- Right: Team & Client Invite Links + Change Requests -->
+      <aside class="dk-panel">
+        <div id="invitePanelWrap">
+          <div class="dk-panel-header">
+            <div class="dk-hdr-with-icon">
+              <div class="dk-hdr-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </div>
+              <div>
+                <h2>5-Role Invite Links</h2>
+                <p class="dk-panel-sub">Generate &amp; manage secure role-based invitation links.</p>
+              </div>
+            </div>
+          </div>
+
+          <form id="inviteForm" class="dk-invite-form">
+            <label class="dk-label">Select Role</label>
+            <div id="roleChips" class="dk-role-stack" role="radiogroup" aria-label="Invite Role">
+              <button type="button" class="dk-role-chip dk-role-row active" data-role="Technical Writer">
+                <span class="dk-role-left"><span class="dk-role-ico">&#9998;</span><span class="dk-role-meta"><strong>Technical Writer</strong><span>Content &amp; Drafts</span></span></span>
+                <span class="dk-role-badge">Writer</span>
+              </button>
+              <button type="button" class="dk-role-chip dk-role-row" data-role="Reviewer">
+                <span class="dk-role-left"><span class="dk-role-ico">&#128269;</span><span class="dk-role-meta"><strong>Reviewer</strong><span>Audit &amp; Comment</span></span></span>
+                <span class="dk-role-badge">Reviewer</span>
+              </button>
+              <button type="button" class="dk-role-chip dk-role-row" data-role="Technical Lead">
+                <span class="dk-role-left"><span class="dk-role-ico">&#9733;</span><span class="dk-role-meta"><strong>Technical Lead</strong><span>Team &amp; Approvals</span></span></span>
+                <span class="dk-role-badge">Lead</span>
+              </button>
+              <button type="button" class="dk-role-chip dk-role-row" data-role="Manager">
+                <span class="dk-role-left"><span class="dk-role-ico">&#128188;</span><span class="dk-role-meta"><strong>Manager</strong><span>Org &amp; Billing</span></span></span>
+                <span class="dk-role-badge">Manager</span>
+              </button>
+              <button type="button" class="dk-role-chip dk-role-row" data-role="Client">
+                <span class="dk-role-left"><span class="dk-role-ico">&#128100;</span><span class="dk-role-meta"><strong>Client</strong><span>View &amp; Sign Only</span></span></span>
+                <span class="dk-role-badge">Client</span>
+              </button>
+            </div>
+
+            <label class="dk-label" for="inviteEmail">Recipient Email (Optional)</label>
+            <input id="inviteEmail" type="email" class="dk-input" placeholder="lead@company.com" />
+
+            <label class="dk-label" for="inviteExpires">Link Expiration</label>
+            <select id="inviteExpires" class="dk-input">
+              <option value="7">7 Days</option>
+              <option value="30">30 Days</option>
+              <option value="0">Never Expires</option>
+            </select>
+
+            <button type="submit" id="btnCreateInvite" class="dk-btn-primary-full">Generate &amp; Copy Invite Link</button>
+          </form>
+
+          <div id="inviteResultBox" class="dk-invite-result hidden">
+            <div class="dk-invite-result-label">Invite Link Ready (Copied):</div>
+            <input id="inviteResultUrl" type="text" readonly class="dk-input dk-mono-sm" />
+          </div>
+
+          <div class="dk-panel-header dk-mt">
+            <h3>Active Invites &amp; Access Logs</h3>
+          </div>
+          <div id="invitesList" class="dk-invites-list">
+            <div class="dk-empty">No active invites yet.</div>
+          </div>
+        </div>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Open Change Requests</h3>
+        </div>
+        <div id="changeRequestsList" class="dk-invites-list">
+          <div class="dk-empty">No open change requests.</div>
+        </div>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Self-Learning &amp; Auto-Upgrade</h3>
+        </div>
+        <div id="learningCard" class="dk-invite-form" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12px;">Engine <span id="learnVerBadge">v2.5.0</span></strong>
+            <label class="dk-check-label"><input type="checkbox" id="chkAutoUpgrade" checked /><span>Auto-Upgrade</span></label>
+          </div>
+          <div id="learnSummaryText" class="dk-doc-path">Learning preferred preset, reviewer rules &amp; doc patterns...</div>
+          <button type="button" id="btnApplyAutoUpgrade" class="dk-btn-emerald-sm">Apply Learned Upgrades Now</button>
+        </div>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Recent Audit Trail</h3>
+        </div>
+        <div id="auditList" class="dk-audit-list">
+          <div class="dk-empty">Loading audit events...</div>
+        </div>
+      </aside>
+
+      <!-- Full-Width Bottom Row: Sync, Widget & Platform Connectors (Zero Gap) -->
+      <div class="dk-panel" style="grid-column: 1 / -1;">
+        <div class="dk-row-2" style="gap:14px;">
+          <div class="dk-auto-card" style="margin-bottom:0;">
+            <h2 style="font-size:14px;margin-bottom:4px;">1-Click GitHub PR Drift Bot</h2>
+            <p class="dk-panel-sub" style="margin-bottom:8px;">Auto-comments surgical doc patches on every PR.</p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btnFetchGhManifest" class="dk-btn-ghost-sm">Get App Manifest</button>
+              <button type="button" id="btnSimGhPr" class="dk-btn-emerald-sm">Simulate PR Check</button>
+            </div>
+            <pre id="ghAppOut" style="display:none;margin-top:8px;padding:8px;border-radius:8px;background:#040711;color:#6ee7b7;font-size:10.5px;white-space:pre-wrap;max-height:110px;overflow:auto;"></pre>
+          </div>
+          <div class="dk-auto-card" style="margin-bottom:0;">
+            <h2 style="font-size:14px;margin-bottom:4px;">Customer &ldquo;Ask Docs&rdquo; Widget</h2>
+            <p class="dk-panel-sub" style="margin-bottom:8px;">Embed zero-hallucination verified chat in your app.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input id="widgetEmbedCode" type="text" readonly class="dk-input dk-mono-sm" value='<script src="https://www.techwrittech.com/widget.js" data-org="default"></script>' style="flex:1;min-width:180px;" />
+              <button type="button" id="btnCopyWidgetCode" class="dk-btn-ghost-sm">Copy Embed Script</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="dk-auto-card dk-mt">
+          <div class="dk-panel-header" style="margin-bottom:8px;">
+            <div>
+              <h2 style="font-size:15px;">Local Code Sync &amp; Workspace API Token (<code>dk_live_...</code>)</h2>
+              <p class="dk-panel-sub">Push local <code>/docs/*.mdx</code> &amp; proofs from CLI or CI/CD without uploading source code.</p>
+            </div>
+            <span id="tokenPlanBadge" class="dk-pill-muted">PLAN GATE</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="btnGenApiToken" class="dk-btn-emerald-sm">Generate dk_live_ Token</button>
+            <a href="https://avanananban.com/pricing?product=dockernel" class="dk-btn-ghost-sm">Upgrade Plan &rarr;</a>
+          </div>
+          <input id="apiTokenCmdOut" type="text" readonly class="dk-input dk-mono-sm hidden" style="margin-top:8px;" />
+          <div id="apiTokenList" style="font-size:11px;color:#94a3b8;margin-top:6px;"></div>
+        </div>
+
+        <div class="dk-auto-card dk-mt" style="margin-bottom:0;">
+          <div class="dk-panel-header" style="margin-bottom:8px;">
+            <div>
+              <h2 style="font-size:15px;">Platform &amp; IDE Connectors (CI/CD, Slack/Teams, Jira/Linear, Postman, VS Code)</h2>
+              <p class="dk-panel-sub">Connect local IDEs, CI pipelines, team alerts, issue trackers, and API collections.</p>
+            </div>
+          </div>
+
+          <div class="dk-row-2" style="gap:12px;">
+            <div style="padding:12px;border-radius:10px;background:#040711;border:1px solid #1e293b;">
+              <strong style="font-size:12px;color:#ecfeff;">CI/CD &amp; VS Code / Cursor Config</strong>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                <select id="ciPlatformSelect" class="dk-input" style="flex:1;min-width:140px;font-size:11px;">
+                  <option value="gitlab">GitLab CI (.gitlab-ci.yml)</option>
+                  <option value="bitbucket">Bitbucket Pipelines</option>
+                  <option value="azure">Azure DevOps</option>
+                  <option value="github">GitHub Actions</option>
+                </select>
+                <button type="button" id="btnLoadCiYaml" class="dk-btn-ghost-sm">Get CI YAML</button>
+                <button type="button" id="btnLoadVscodeCfg" class="dk-btn-ghost-sm">VS Code / MCP</button>
+              </div>
+              <pre id="ciVscodeOut" style="display:none;margin-top:8px;padding:8px;border-radius:8px;background:#070b18;color:#a5f3fc;font-size:10.5px;white-space:pre-wrap;max-height:115px;overflow:auto;"></pre>
+            </div>
+
+            <div style="padding:12px;border-radius:10px;background:#040711;border:1px solid #1e293b;">
+              <strong style="font-size:12px;color:#ecfeff;">Slack / MS Teams Alerts</strong>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                <select id="notifyChannelSelect" class="dk-input" style="width:110px;font-size:11px;">
+                  <option value="slack">Slack</option>
+                  <option value="teams">MS Teams</option>
+                </select>
+                <input id="notifyWebhookInput" type="url" class="dk-input" placeholder="https://hooks.slack.com/services/..." style="flex:1;min-width:140px;font-size:11px;" />
+                <button type="button" id="btnTestNotify" class="dk-btn-emerald-sm">Send Alert</button>
+              </div>
+              <div id="notifyOut" style="font-size:11px;color:#6ee7b7;margin-top:6px;"></div>
+            </div>
+
+            <div style="padding:12px;border-radius:10px;background:#040711;border:1px solid #1e293b;">
+              <strong style="font-size:12px;color:#ecfeff;">Jira / Linear Issue Sync</strong>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                <select id="ticketProviderSelect" class="dk-input" style="width:100px;font-size:11px;">
+                  <option value="jira">Jira</option>
+                  <option value="linear">Linear</option>
+                </select>
+                <input id="ticketSummaryInput" type="text" class="dk-input" placeholder="Ticket summary (e.g. Update v2 auth docs)" style="flex:1;min-width:140px;font-size:11px;" />
+                <button type="button" id="btnCreateTicket" class="dk-btn-ghost-sm">Create Ticket</button>
+              </div>
+              <div id="ticketOut" style="font-size:11px;color:#a5f3fc;margin-top:6px;"></div>
+            </div>
+
+            <div style="padding:12px;border-radius:10px;background:#040711;border:1px solid #1e293b;">
+              <strong style="font-size:12px;color:#ecfeff;">Postman / Insomnia Importer</strong>
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+                <input id="postmanFileInput" type="file" accept=".json" style="font-size:11px;color:#cbd5e1;flex:1;min-width:140px;" />
+                <button type="button" id="btnImportPostman" class="dk-btn-emerald-sm">Import to MDX</button>
+              </div>
+              <div id="postmanOut" style="font-size:11px;color:#6ee7b7;margin-top:6px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dk-auto-card dk-mt" style="margin-bottom:0;">
+          <div class="dk-panel-header" style="margin-bottom:8px;">
+            <div>
+              <h2 style="font-size:15px;">DocKernel Intelligence Suite (Breaking Diff, Search-Gap FAQ, SLA, SOW, Link Graph)</h2>
+              <p class="dk-panel-sub">Autonomous release auditing, unanswered-question FAQ drafting, latency regression alerts, and SOW sign-off.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" id="btnIntelBreakingDiff" class="dk-btn-ghost-sm">Breaking-Change Diff</button>
+            <button type="button" id="btnIntelAutoFaq" class="dk-btn-emerald-sm">Draft Search-Gap FAQ</button>
+            <button type="button" id="btnIntelSlaCheck" class="dk-btn-ghost-sm">SLA Latency Check</button>
+            <button type="button" id="btnIntelSowMatch" class="dk-btn-ghost-sm">SOW Deliverable Match</button>
+            <button type="button" id="btnIntelLinkGraph" class="dk-btn-ghost-sm">Link &amp; Anchor Graph</button>
+          </div>
+          <pre id="intelSuiteOut" style="display:none;margin:0;padding:10px;border-radius:8px;background:#040711;color:#a5f3fc;font-size:11px;white-space:pre-wrap;max-height:160px;overflow:auto;"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CLIENT PORTAL, BRANDING, ACCEPTANCE & CLIENT BILLING -->
+    <section id="tab-client-portal" class="dk-main-grid dk-tab-panel hidden">
+      <div class="dk-panel">
+        <div class="dk-panel-header">
+          <div>
+            <h2>Branded Client Deliverables &amp; Sign-Off</h2>
+            <p class="dk-panel-sub">Published manuals, client acceptance sign-off, and feedback.</p>
+          </div>
+          <a href="/portal" target="_blank" class="dk-btn-accent-sm">Open White-Label Portal &nearr;</a>
+        </div>
+        <div id="clientPortalReleases" class="dk-invites-list"></div>
+
+        <div class="dk-panel-header dk-mt">
+          <div>
+            <h2>Client Invoices &amp; Recurring Retainers</h2>
+            <p class="dk-panel-sub">Download GST Tax Invoice PDFs, mark paid, or send automated retainer reminders.</p>
+          </div>
+        </div>
+        <div class="dk-table-wrap">
+          <table class="dk-table">
+            <thead>
+              <tr>
+                <th>Invoice ID</th>
+                <th>Client</th>
+                <th>Deliverable</th>
+                <th>Total (incl. GST)</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="clientInvoicesBody">
+              <tr><td colspan="6" class="dk-empty">No client invoices yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Recurring Retainers</h3>
+        </div>
+        <div id="retainersList" class="dk-invites-list"></div>
+      </div>
+
+      <aside class="dk-panel" id="clientBillingAside">
+        <div class="dk-panel-header">
+          <div>
+            <h2>Bill a Client / Create Retainer</h2>
+            <p class="dk-panel-sub">Create a GST-compliant invoice (SAC 998314) &amp; payment link.</p>
+          </div>
+        </div>
+        <form id="clientInvoiceForm" class="dk-invite-form">
+          <label class="dk-label" for="cliName">Client / Company Name</label>
+          <input id="cliName" type="text" class="dk-input" placeholder="Acme FinTech Ltd" required />
+          <label class="dk-label" for="cliEmail">Client Email</label>
+          <input id="cliEmail" type="email" class="dk-input" placeholder="billing@acme.io" required />
+          <label class="dk-label" for="cliTitle">Deliverable / Milestone</label>
+          <input id="cliTitle" type="text" class="dk-input" placeholder="API Portal &amp; Compliance Manual v2.4" required />
+          <div class="dk-row-2">
+            <div>
+              <label class="dk-label" for="cliAmount">Subtotal Amount</label>
+              <input id="cliAmount" type="number" class="dk-input" value="25000" min="1" required />
+            </div>
+            <div>
+              <label class="dk-label" for="cliCurrency">Currency</label>
+              <select id="cliCurrency" class="dk-input">
+                <option value="INR">INR (&#8377;)</option>
+                <option value="USD">USD ($)</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" id="btnCreateClientInvoice" class="dk-btn-emerald">Create &amp; Send Client Invoice</button>
+        </form>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Product Video Guides (.MP4 / .WEBM)</h3>
+        </div>
+        <div class="dk-invite-form" style="margin-bottom:14px;">
+          <input id="videoTitleInput" type="text" class="dk-input" placeholder="Video Title (e.g. Onboarding & API Setup)" />
+          <input id="videoChaptersInput" type="text" class="dk-input" placeholder="Chapters (e.g. 00:05 Setup, 00:30 API Key)" />
+          <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime" class="dk-input" />
+          <button type="button" id="btnUploadVideoGuide" class="dk-btn-primary-full">Upload Video &amp; Embed in Docs</button>
+        </div>
+        <div id="videoGuidesList" class="dk-invites-list" style="margin-bottom:14px;"></div>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Organization Logo, Portal Branding &amp; NDA</h3>
+        </div>
+        <div class="dk-invite-form" style="margin-bottom:14px;">
+          <label class="dk-label" for="orgLogoFileInput">Upload Organization Logo (Imbibed in Docs &amp; Client Portal)</label>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img id="orgLogoPreview" src="/assets/dockernel-logo.jpg" alt="Org Logo Preview" class="dk-logo" />
+            <input id="orgLogoFileInput" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="dk-input" />
+          </div>
+          <button type="button" id="btnUploadOrgLogo" class="dk-btn-emerald">Upload &amp; Imbibe Logo in Docs</button>
+        </div>
+        <form id="portalConfigForm" class="dk-invite-form">
+          <label class="dk-label" for="pcOrgName">Portal Brand Name</label>
+          <input id="pcOrgName" type="text" class="dk-input" placeholder="Acme Docs Portal" />
+          <label class="dk-label" for="pcDomain">Custom Domain (CNAME &rarr; <code>dockernel.techwrittech.com</code>)</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="pcDomain" type="text" class="dk-input" placeholder="docs.acme.io" style="flex:1;" />
+            <button type="button" id="btnVerifyCustomDomain" class="dk-btn-accent-sm">Verify DNS &amp; SSL</button>
+          </div>
+          <div id="pcDomainStatus" class="dk-doc-path" style="margin-top:4px;margin-bottom:4px;"></div>
+          <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px dashed rgba(148,163,184,0.3);font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px;">
+            <strong>2-Step Custom Domain Setup (Scale \$249/mo):</strong><br/>
+            1. Add a <code>CNAME</code> record in your DNS provider: <code>docs.yourdomain.com</code> &rarr; <code>dockernel.techwrittech.com</code><br/>
+            2. Enter <code>docs.yourdomain.com</code> above and click <strong>Verify DNS &amp; SSL</strong> (Cloudflare Edge TLS activates automatically).
+          </div>
+          <label class="dk-label" for="pcWatermark">PDF / Portal Watermark</label>
+          <input id="pcWatermark" type="text" class="dk-input" placeholder="CONFIDENTIAL — CLIENT DELIVERY" />
+          <label class="dk-check-label">
+            <input type="checkbox" id="pcRequirePasscode" />
+            <span>Require NDA Passcode on Client Portal</span>
+          </label>
+          <input id="pcPasscode" type="text" class="dk-input" placeholder="Optional NDA Passcode (e.g. 4829)" />
+          <button type="submit" class="dk-btn-primary-full">Save Portal Branding &amp; NDA</button>
+        </form>
+
+        <div class="dk-panel-header dk-mt">
+          <h3>Enterprise SAML 2.0 / OIDC SSO (Scale Tier)</h3>
+        </div>
+        <div id="ssoConfigForm" class="dk-invite-form">
+          <select id="ssoProvider" class="dk-input" aria-label="SSO Provider">
+            <option value="okta">Okta SAML 2.0 / OIDC</option>
+            <option value="azure-ad">Microsoft Entra ID (Azure AD)</option>
+            <option value="google-workspace">Google Workspace SAML</option>
+          </select>
+          <input id="ssoEntityId" type="text" class="dk-input" placeholder="IdP Entity ID / Issuer URL" />
+          <input id="ssoLoginUrl" type="url" class="dk-input" placeholder="IdP SSO Login URL (https://...)" />
+          <div class="dk-doc-path">ACS Callback URL: <code>https://www.techwrittech.com/api/auth/sso/callback</code></div>
+          <button type="button" id="btnSaveSsoConfig" class="dk-btn-accent-sm">Save Enterprise SSO</button>
+          <div id="ssoStatusOut" class="dk-doc-path"></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- TAB 3: PURCHASES & GST CLAIMS -->
+    <section id="tab-gst" class="dk-main-grid dk-tab-panel hidden">
+      <div class="dk-panel">
+        <div class="dk-panel-header">
+          <div>
+            <h2>DocKernel Purchase History &amp; Tax Invoices</h2>
+            <p class="dk-panel-sub">Download GST Tax Invoices (SAC 998314, CGST/SGST vs. IGST split) for your seats.</p>
+          </div>
+        </div>
+        <div class="dk-table-wrap">
+          <table class="dk-table">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Date</th>
+                <th>Plan</th>
+                <th>Subtotal</th>
+                <th>GST (18%)</th>
+                <th>Total</th>
+                <th>Tax Invoice</th>
+              </tr>
+            </thead>
+            <tbody id="purchasesBody">
+              <tr><td colspan="7" class="dk-empty">Loading purchases...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="dk-panel">
+        <div class="dk-panel-header">
+          <div>
+            <h2>GSTIN &amp; Tax Claim Profile</h2>
+            <p class="dk-panel-sub">Add your GSTIN to claim 18% Input Tax Credit on all DocKernel invoices.</p>
+          </div>
+        </div>
+        <form id="gstProfileForm" class="dk-invite-form">
+          <label class="dk-label" for="gstinInput">GSTIN (15-digit)</label>
+          <input id="gstinInput" type="text" class="dk-input" placeholder="33AAACD1234E1Z5" maxlength="15" />
+          <label class="dk-label" for="gstLegalInput">Registered Legal Entity</label>
+          <input id="gstLegalInput" type="text" class="dk-input" placeholder="Acme Cloud India Pvt Ltd" />
+          <label class="dk-label" for="gstStateInput">State / Place of Supply</label>
+          <input id="gstStateInput" type="text" class="dk-input" value="Tamil Nadu (33)" />
+          <button type="submit" id="btnSaveGst" class="dk-btn-primary-full">Save GST Claim Profile</button>
+        </form>
+      </aside>
+    </section>
+
+    <!-- TAB 4 (ADMIN ONLY): MARKETPLACE ATTRIBUTION, VISITS, ACCOUNTS, USAGES, PURCHASES & LOGS -->
+    <section id="tab-admin-attribution" class="dk-main-grid dk-tab-panel hidden">
+      <div class="dk-panel" style="grid-column: 1 / -1;">
+        <div class="dk-panel-header">
+          <div>
+            <h2>Admin Attribution: Marketplaces, Accounts, Visits, Usages &amp; Purchases</h2>
+            <p class="dk-panel-sub">Tracks npm CLI, GitHub Marketplace, VS Code Marketplace, OpenAI GPT, and Direct Web traffic &amp; conversions.</p>
+          </div>
+          <button type="button" id="btnRefreshAdminAttr" class="dk-btn-ghost-sm">Refresh Admin Telemetry</button>
+        </div>
+        <div class="dk-table-wrap">
+          <table class="dk-table">
+            <thead><tr><th>Marketplace / Source</th><th>Visits</th><th>Accounts Created</th><th>Usages</th><th>Purchases</th><th>Revenue</th></tr></thead>
+            <tbody id="adminMktSummaryBody"><tr><td colspan="6">Loading marketplace attribution...</td></tr></tbody>
+          </table>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px;">
+          <div>
+            <h3 style="font-size:13px;margin:0 0 8px;">Recent Accounts &amp; Purchases</h3>
+            <div class="dk-table-wrap"><table class="dk-table"><thead><tr><th>Type</th><th>Marketplace</th><th>User / Org</th><th>Time</th></tr></thead><tbody id="adminAccountsPurchasesBody"><tr><td colspan="4">Loading...</td></tr></tbody></table></div>
+          </div>
+          <div>
+            <h3 style="font-size:13px;margin:0 0 8px;">Recent Visits, Usages &amp; Error Logs</h3>
+            <div class="dk-table-wrap"><table class="dk-table"><thead><tr><th>Event</th><th>Marketplace</th><th>Path / Action</th><th>Geo / IP</th></tr></thead><tbody id="adminLogsBody"><tr><td colspan="4">Loading...</td></tr></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- First-Time Onboarding Modal (4K Mercury Style) -->
+  <div id="onboardingModal" class="dk-modal hidden" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <div class="dk-modal-card dk-modal-wide">
+      <div class="dk-modal-head">
+        <img src="/assets/dockernel-logo.jpg" alt="DocKernel" class="dk-logo-sm" />
+        <div>
+          <h2 id="obTitle">Welcome to DocKernel — Choose Your Workspace</h2>
+          <p>Tailor approvals, client portals, and GST billing to how you ship documentation.</p>
+        </div>
+      </div>
+
+      <div id="obStep1">
+        <div class="dk-ob-cards" id="obTypeCards">
+          <button type="button" class="dk-ob-card active" data-type="Organization" data-role="Technical Lead">
+            <div class="dk-ob-icon dk-crystal-frame">
+              <img src="/assets/crystal-org.jpg" alt="" class="dk-crystal-img" />
+            </div>
+            <strong>Organization / Enterprise</strong>
+            <span>Team approvals, compliance gates, SSO &amp; GST claims.</span>
+          </button>
+
+          <button type="button" class="dk-ob-card" data-type="Freelancer" data-role="Freelancer">
+            <div class="dk-ob-icon dk-crystal-frame">
+              <img src="/assets/crystal-freelancer.jpg" alt="" class="dk-crystal-img" />
+            </div>
+            <strong>Freelancer / Consultant</strong>
+            <span>Solo studio, direct client invoicing &amp; multi-repo docs.</span>
+          </button>
+
+          <button type="button" class="dk-ob-card" data-type="Agency" data-role="Agency">
+            <div class="dk-ob-icon dk-crystal-frame">
+              <img src="/assets/crystal-agency.jpg" alt="" class="dk-crystal-img" />
+            </div>
+            <strong>Agency / Multi-Client</strong>
+            <span>White-label client portals, retainers &amp; writer invites.</span>
+          </button>
+        </div>
+
+        <form id="onboardingForm" class="dk-auth-form">
+          <div class="dk-row-2">
+            <div>
+              <label class="dk-label" for="obWorkspaceName">Organization / Studio Name</label>
+              <input id="obWorkspaceName" type="text" class="dk-input" placeholder="Acme Cloud Corp" required />
+            </div>
+            <div>
+              <label class="dk-label" for="obGstin">Optional GSTIN (for Tax Claims)</label>
+              <input id="obGstin" type="text" class="dk-input" placeholder="33AAACD1234E1Z5" maxlength="15" />
+            </div>
+          </div>
+          <button type="submit" id="btnFinishOnboarding" class="dk-btn-primary-full">Next: Add Clients &amp; Team Roles &rarr;</button>
+        </form>
+      </div>
+
+      <div id="obStep2" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="dk-row-2">
+          <div style="padding:12px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.5);">
+            <h3 style="margin:0 0 8px;font-size:14px;">Add Client Workspace (Anytime)</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <input id="obNewClientName" type="text" class="dk-input" placeholder="Client Name (e.g. Acme FinTech)" />
+              <select id="obNewClientIndustry" class="dk-input">
+                <option value="saas-api">SaaS &amp; Developer APIs</option>
+                <option value="fintech">FinTech &amp; Payments</option>
+                <option value="healthtech">HealthTech &amp; Clinical</option>
+                <option value="all-purpose">All-Purpose</option>
+              </select>
+              <button type="button" id="btnObAddClient" class="dk-btn-accent-sm">+ Add Client Workspace</button>
+            </div>
+            <div id="obAddedClientsList" style="margin-top:8px;font-size:12px;color:#94a3b8;"></div>
+          </div>
+          <div style="padding:12px;border-radius:10px;border:1px solid rgba(148,163,184,0.22);background:rgba(15,23,42,0.5);">
+            <h3 style="margin:0 0 8px;font-size:14px;">Add Team Role / Member (Anytime)</h3>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <select id="obNewRoleName" class="dk-input">
+                <option value="Technical Writer">Technical Writer (Working / Author)</option>
+                <option value="Developer">Developer (Working / Code Sync)</option>
+                <option value="Reviewer">Reviewer / QA (Verify)</option>
+                <option value="Manager">Manager (Approve)</option>
+                <option value="Technical Lead">Technical Lead (Approve &amp; Release)</option>
+                <option value="Client">Client (Portal Review)</option>
+              </select>
+              <input id="obNewRoleEmail" type="email" class="dk-input" placeholder="member@company.com (optional)" />
+              <button type="button" id="btnObAddRole" class="dk-btn-accent-sm">+ Add Role &amp; Generate Link</button>
+            </div>
+            <div id="obAddedRolesList" style="margin-top:8px;font-size:12px;color:#94a3b8;"></div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:10px;">
+          <button type="button" id="btnObBackStep1" class="dk-btn-ghost-sm">&larr; Back</button>
+          <button type="button" id="btnObFinishStep2" class="dk-btn-primary-full" style="flex:1;">Save &amp; Launch Dashboard &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sign-In Gate Modal (Enforced on Cloud) -->
+  <div id="authGateModal" class="dk-modal hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="dk-modal-card">
+      <div class="dk-modal-head">
+        <img src="/assets/dockernel-logo.jpg" alt="DocKernel" class="dk-logo-sm" />
+        <div>
+          <h2 id="authTitle">Sign In to DocKernel Workspace</h2>
+          <p>Use your company email or Google / Avana SSO to enter.</p>
+        </div>
+      </div>
+
+      <div class="dk-auth-actions">
+        <button id="btnGoogleSso" type="button" class="dk-btn-google" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+          Continue with Google (1-Click Sign-On)
+        </button>
+      </div>
+      <div id="googleOneClickPanel" class="hidden" style="margin-top:10px;padding:12px;border-radius:10px;background:rgba(15,23,42,0.92);border:1px solid rgba(165,243,252,0.3);">
+        <div style="font-size:11.5px;color:#a5f3fc;font-weight:700;margin-bottom:8px;">Google Single-Click Sign-On</div>
+        <input id="googleOneClickEmail" type="email" class="dk-input" placeholder="you@gmail.com or company@workspace.com" style="margin-bottom:8px;" />
+        <button id="btnConfirmGoogleOneClick" type="button" class="dk-btn-primary-full">Sign In with Google Now &rarr;</button>
+      </div>
+
+      <div class="dk-divider"><span>or sign in with company / Gmail address</span></div>
+
+      <form id="localSignInForm" class="dk-auth-form">
+        <label class="dk-label" for="authName">Full Name</label>
+        <input id="authName" type="text" class="dk-input" placeholder="Priya Sharma" required />
+        <label class="dk-label" for="authEmail">Company Email or Gmail</label>
+        <input id="authEmail" type="email" class="dk-input" placeholder="priya@company.com" required />
+        <label class="dk-label" for="authOrg">Organization / Practice Name</label>
+        <input id="authOrg" type="text" class="dk-input" placeholder="Acme Cloud Corp" required />
+        <button type="submit" class="dk-btn-primary-full">Continue to Onboarding &rarr;</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="dk-toast hidden" role="status"></div>
+  <script src="/mercury-loader.js"></script>
+  <script src="/dashboard.js"></script>
+  <script src="/video-extractor.js"></script>
+  <script>
+    document.getElementById('btnFetchGhManifest')?.addEventListener('click', async () => {
+      const r = await fetch('/api/integrations/github/manifest');
+      const d = await r.json();
+      const out = document.getElementById('ghAppOut');
+      if (out) { out.style.display = 'block'; out.textContent = d.workflowYaml || JSON.stringify(d, null, 2); }
+    });
+    document.getElementById('btnSimGhPr')?.addEventListener('click', async () => {
+      const r = await fetch('/api/integrations/github/webhook', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ changedFiles: ['src/billing.js', 'src/routes.ts'] }),
+      });
+      const d = await r.json();
+      const out = document.getElementById('ghAppOut');
+      if (out) { out.style.display = 'block'; out.textContent = d.prComment || JSON.stringify(d, null, 2); }
+    });
+    document.getElementById('btnCopyWidgetCode')?.addEventListener('click', () => {
+      const inp = document.getElementById('widgetEmbedCode');
+      inp?.select();
+      navigator.clipboard?.writeText(inp?.value || '').catch(() => {});
+    });
+    document.getElementById('btnGenApiToken')?.addEventListener('click', async () => {
+      let sess = {};
+      try { sess = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch {}
+      const wsSlug = new URLSearchParams(window.location.search).get('ws') || 'default';
+      const r = await fetch('/api/workspace/tokens', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ wsSlug, email: sess.email || '', plan: sess.plan || '' }),
+      });
+      const d = await r.json();
+      const cmdInp = document.getElementById('apiTokenCmdOut');
+      const badge = document.getElementById('tokenPlanBadge');
+      const list = document.getElementById('apiTokenList');
+      if (cmdInp && d.cliCommand) {
+        cmdInp.value = d.cliCommand;
+        cmdInp.classList.remove('hidden');
+      }
+      if (badge && d.plan) badge.textContent = `TIER: ${String(d.plan).toUpperCase()}`;
+      if (list && d.masked) list.textContent = `Active token: ${d.masked} (PR Drift Bot ${d.plan === 'starter' ? 'locked on Starter — upgrade to Pro/Scale' : 'unlocked'})`;
+    });
+  </script>
+  <div id="dashUpgradeGateModal" class="dk-modal hidden" role="dialog" aria-modal="true" aria-labelledby="dashUpgradeTitle">
+    <div class="dk-modal-card" style="max-width:440px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 id="dashUpgradeTitle" style="margin:0;">Unlock Pro / Scale Feature</h3>
+        <button type="button" id="btnCloseDashUpgrade" class="dk-btn-ghost-sm">Close</button>
+      </div>
+      <p id="dashUpgradeDesc" style="font-size:13px;color:#94a3b8;line-height:1.5;margin:0 0 12px;">
+        This feature requires an active Pro / Team or Scale &amp; Compliance plan.
+      </p>
+      <div style="padding:10px 12px;border-radius:10px;background:#0f172a;border:1px solid #334155;font-size:12px;margin-bottom:14px;">
+        <strong id="dashUpgradePlanLbl" style="color:#ecfeff;">Recommended: Pro / Team ($99 / seat / mo)</strong>
+        <div style="color:#94a3b8;margin-top:4px;">Instant Razorpay checkout unlocks your dashboard, client portal &amp; <code>dk_live_</code> CLI tokens.</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" id="btnCancelDashUpgrade" class="dk-btn-ghost-sm">Later</button>
+        <a id="dashUpgradeCta" href="https://avanananban.com/pricing?product=dockernel&plan=pro" class="dk-btn-emerald" style="text-decoration:none;">Upgrade via Razorpay &rarr;</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    (async function () {
+      const TIER_RANK = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 };
+      let dashPlan = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'scale' : 'starter';
+      let dashTrialExpired = false;
+      let dashDaysLeft = null;
+      try {
+        const sess = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
+        if (sess.plan) dashPlan = String(sess.plan).toLowerCase();
+        const qp = new URLSearchParams(window.location.search);
+        const wsSlug = qp.get('ws') || sess.wsSlug || 'default';
+        if (!['localhost', '127.0.0.1'].includes(location.hostname)) {
+          const r = await fetch(`/api/auth/entitlement?email=${encodeURIComponent(sess.email || '')}&ws=${encodeURIComponent(wsSlug)}${qp.get('simulateTrialDay') ? `&simulateTrialDay=${encodeURIComponent(qp.get('simulateTrialDay'))}` : ''}`);
+          const d = await r.json().catch(() => ({}));
+          if (d.plan) dashPlan = String(d.plan).toLowerCase();
+          dashTrialExpired = Boolean(d.trialExpired);
+          dashDaysLeft = d.daysLeft ?? null;
+        }
+      } catch {}
+      const badge = document.getElementById('tokenPlanBadge');
+      if (badge) {
+        if (dashPlan === 'trial' || dashPlan === 'free') {
+          badge.textContent = dashTrialExpired ? 'TRIAL EXPIRED' : `TRIAL: ${dashDaysLeft ?? 15}d left`;
+        } else {
+          badge.textContent = `TIER: ${dashPlan.toUpperCase()}`;
+        }
+      }
+
+      // Production Workspace & Role Isolation (only ranganathpaveda@gmail.com can review all workspaces/roles)
+      try {
+        const sessIso = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
+        const isoEmail = String(sessIso.email || '').trim().toLowerCase();
+        const isReviewerAdmin = isoEmail === 'ranganathpaveda@gmail.com' || ['localhost', '127.0.0.1'].includes(location.hostname);
+        const roleSelect = document.getElementById('rolePreviewSelect');
+        const wsSwitcher = document.getElementById('workspaceSwitcher');
+        const btnNewWs = document.getElementById('btnNewWorkspace');
+        const userRoleStr = String(sessIso.role || sessIso.accountType || '').toLowerCase();
+
+        if (isReviewerAdmin) {
+          const adminTabBtn = document.getElementById('btnTabAdminAttribution');
+          if (adminTabBtn) adminTabBtn.classList.remove('hidden');
+          const loadAdminAttr = async () => {
+            try {
+              const r = await fetch('/api/admin/telemetry').then((res) => res.json());
+              const escA = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              const mBody = document.getElementById('adminMktSummaryBody');
+              if (mBody) {
+                const rows = r.marketplaceSummary || [];
+                mBody.innerHTML = rows.length
+                  ? rows.map((m) => `<tr><td><strong>${escA(m.marketplace)}</strong></td><td>${m.visits}</td><td>${m.accounts}</td><td>${m.usages}</td><td>${m.purchases}</td><td>$${Number(m.revenue || 0).toFixed(2)}</td></tr>`).join('')
+                  : '<tr><td colspan="6">No marketplace attribution events recorded yet.</td></tr>';
+              }
+              const apBody = document.getElementById('adminAccountsPurchasesBody');
+              if (apBody) {
+                const combined = [...(r.purchases || []), ...(r.accountsCreated || [])].slice(0, 15);
+                apBody.innerHTML = combined.length
+                  ? combined.map((x) => `<tr><td>${escA(x.type)}</td><td>${escA(x.marketplace || 'direct-web')}</td><td>${escA(x.email || x.org || '-')}</td><td>${escA((x.timestamp || '').slice(0, 19).replace('T', ' '))}</td></tr>`).join('')
+                  : '<tr><td colspan="4">No accounts or purchases logged yet.</td></tr>';
+              }
+              const lBody = document.getElementById('adminLogsBody');
+              if (lBody) {
+                const logs = [...(r.usages || []), ...(r.pageVisits || []), ...(r.errors || [])].slice(0, 20);
+                lBody.innerHTML = logs.length
+                  ? logs.map((x) => `<tr><td>${escA(x.type)}</td><td>${escA(x.marketplace || 'direct-web')}</td><td>${escA(x.action || x.path || x.errorMessage || '-')}</td><td>${escA((x.city || '') + ' ' + (x.country || ''))}</td></tr>`).join('')
+                  : '<tr><td colspan="4">No usage or visit logs yet.</td></tr>';
+              }
+            } catch {}
+          };
+          adminTabBtn?.addEventListener('click', loadAdminAttr);
+          document.getElementById('btnRefreshAdminAttr')?.addEventListener('click', loadAdminAttr);
+        }
+
+        if (!isReviewerAdmin) {
+          if (userRoleStr === 'client') {
+            location.replace(`/w/${encodeURIComponent(sessIso.wsSlug || 'default')}/portal`);
+            return;
+          }
+          if (roleSelect) roleSelect.classList.add('hidden');
+          const ownWs = sessIso.wsSlug || '';
+          const curWsParam = new URLSearchParams(window.location.search).get('ws');
+          if (ownWs && curWsParam && curWsParam !== ownWs) {
+            location.replace(`/dashboard?ws=${encodeURIComponent(ownWs)}`);
+            return;
+          }
+          if (wsSwitcher && ownWs) {
+            wsSwitcher.innerHTML = `<option value="${ownWs}">${sessIso.orgName || ownWs}</option>`;
+            wsSwitcher.disabled = true;
+          }
+          if (btnNewWs && userRoleStr !== 'agency' && userRoleStr !== 'lead' && userRoleStr !== 'manager') {
+            btnNewWs.classList.add('hidden');
+          }
+        }
+      } catch {}
+
+      const PRO_GATES = {
+        btnPublishRelease: 'Versioned Release Publishing',
+        btnAutoApprovePublish: 'Auto-Approve & Scheduled Publish',
+        btnSaveSchedule: 'Scheduled Client Delivery',
+        btnExtractVideoMdx: 'AI Video-to-MDX Extractor',
+        btnSimGhPr: 'GitHub PR Drift Bot',
+        btnCreateClientInvoice: 'Client Invoicing & GST Billing',
+        btnLoadCiYaml: 'Multi-Platform CI/CD Templates (GitLab/Bitbucket/Azure)',
+        btnTestNotify: 'Slack & MS Teams Webhook Alerts',
+        btnCreateTicket: 'Jira & Linear Issue Sync',
+        btnImportPostman: 'Postman / Insomnia API Importer',
+        btnIntelBreakingDiff: 'Breaking-Change & Deprecation Diff Engine',
+        btnIntelAutoFaq: 'Search-Gap Auto-FAQ Writer',
+        btnIntelSlaCheck: 'SLA & Latency Regression Alert',
+        btnIntelSowMatch: 'SOW / Contract Deliverable Matcher',
+        btnIntelLinkGraph: 'Cross-Doc Link & Anchor Graph Validator',
+      };
+      const SCALE_GATES = {
+        btnVerifyCustomDomain: 'Custom Domain SSL (docs.client.com)',
+        btnSaveSsoConfig: 'Enterprise SAML 2.0 / OIDC SSO',
+      };
+      const STARTER_GATES = {
+        btnLoadVscodeCfg: 'VS Code & MCP Config',
+      };
+      const modal = document.getElementById('dashUpgradeGateModal');
+      document.getElementById('btnCloseDashUpgrade')?.addEventListener('click', () => modal?.classList.add('hidden'));
+      document.getElementById('btnCancelDashUpgrade')?.addEventListener('click', () => modal?.classList.add('hidden'));
+
+      const wsSlugCur = new URLSearchParams(window.location.search).get('ws') || 'default';
+      document.getElementById('btnLoadCiYaml')?.addEventListener('click', async () => {
+        const plat = document.getElementById('ciPlatformSelect')?.value || 'gitlab';
+        const r = await fetch(`/api/integrations/ci/templates?ws=${encodeURIComponent(wsSlugCur)}`);
+        const d = await r.json();
+        const out = document.getElementById('ciVscodeOut');
+        if (out) { out.style.display = 'block'; out.textContent = d[plat] || ''; }
+      });
+      document.getElementById('btnLoadVscodeCfg')?.addEventListener('click', async () => {
+        const r = await fetch(`/api/integrations/vscode/config?ws=${encodeURIComponent(wsSlugCur)}`);
+        const d = await r.json();
+        const out = document.getElementById('ciVscodeOut');
+        if (out) { out.style.display = 'block'; out.textContent = JSON.stringify({ tasksJson: d.tasksJson, mcpJson: d.mcpJson }, null, 2); }
+      });
+      document.getElementById('btnTestNotify')?.addEventListener('click', async () => {
+        const channel = document.getElementById('notifyChannelSelect')?.value || 'slack';
+        const webhookUrl = document.getElementById('notifyWebhookInput')?.value || '';
+        const r = await fetch('/api/integrations/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wsSlug: wsSlugCur, channel, webhookUrl }),
+        });
+        const d = await r.json();
+        const out = document.getElementById('notifyOut');
+        if (out) out.textContent = `Prepared ${channel.toUpperCase()} alert${d.delivered ? ' (delivered live)' : ' (preview ready)'}: ${JSON.stringify(d.previewPayload)}`;
+      });
+      document.getElementById('btnCreateTicket')?.addEventListener('click', async () => {
+        const provider = document.getElementById('ticketProviderSelect')?.value || 'jira';
+        const summary = document.getElementById('ticketSummaryInput')?.value || 'Sync updated API docs';
+        const r = await fetch('/api/integrations/tickets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wsSlug: wsSlugCur, provider, summary }),
+        });
+        const d = await r.json();
+        const out = document.getElementById('ticketOut');
+        if (out && d.ticket) out.innerHTML = `Created <strong>${d.ticket.ticketId}</strong> (${provider.toUpperCase()}) &bull; ${d.ticket.url}`;
+      });
+      document.getElementById('btnImportPostman')?.addEventListener('click', async () => {
+        const fileEl = document.getElementById('postmanFileInput');
+        const out = document.getElementById('postmanOut');
+        let raw = JSON.stringify({
+          info: { name: 'Sample Payment API' },
+          item: [{ name: 'Create Order', request: { method: 'POST', url: '/api/v2/orders' } }],
+        });
+        if (fileEl?.files?.[0]) raw = await fileEl.files[0].text();
+        const r = await fetch('/api/integrations/postman/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wsSlug: wsSlugCur, collection: raw, saveToWorkspace: true }),
+        });
+        const d = await r.json();
+        if (out) out.textContent = `Imported ${d.importedCount} endpoint(s) into docs/02-api-reference.mdx`;
+      });
+
+      const showIntelOut = (obj) => {
+        const el = document.getElementById('intelSuiteOut');
+        if (el) { el.style.display = 'block'; el.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); }
+      };
+      document.getElementById('btnIntelBreakingDiff')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/intel/breaking-diff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wsSlug: wsSlugCur }) });
+        showIntelOut(await r.json());
+      });
+      document.getElementById('btnIntelAutoFaq')?.addEventListener('click', async () => {
+        const gRes = await fetch(`/api/workspace/intel/search-gaps?ws=${encodeURIComponent(wsSlugCur)}`);
+        const gData = await gRes.json();
+        const q = gData.gaps?.[0]?.question || 'How to configure HMAC-SHA256 webhook retry headers?';
+        const r = await fetch('/api/workspace/intel/auto-faq', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wsSlug: wsSlugCur, question: q }) });
+        showIntelOut(await r.json());
+      });
+      document.getElementById('btnIntelSlaCheck')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/intel/sla-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wsSlug: wsSlugCur }) });
+        showIntelOut(await r.json());
+      });
+      document.getElementById('btnIntelSowMatch')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/intel/sow-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wsSlug: wsSlugCur }) });
+        showIntelOut(await r.json());
+      });
+      document.getElementById('btnIntelLinkGraph')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/intel/link-graph', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ wsSlug: wsSlugCur }) });
+        showIntelOut(await r.json());
+      });
+
+      document.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.('button');
+        if (!btn || !btn.id) return;
+        const isScaleGate = Boolean(SCALE_GATES[btn.id]);
+        const isProGate = Boolean(PRO_GATES[btn.id]);
+        const isStarterGate = Boolean(STARTER_GATES[btn.id]);
+        if (!isScaleGate && !isProGate && !isStarterGate) return;
+        const reqRank = isScaleGate ? 3 : isProGate ? 2 : 1;
+        if (!dashTrialExpired && (TIER_RANK[dashPlan] || 0) >= reqRank) return;
+        const featName = SCALE_GATES[btn.id] || PRO_GATES[btn.id] || STARTER_GATES[btn.id];
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const title = document.getElementById('dashUpgradeTitle');
+        const desc = document.getElementById('dashUpgradeDesc');
+        if (title) title.textContent = dashTrialExpired ? `15-Day Trial Ended — Unlock ${featName}` : `Unlock ${featName}`;
+        if (desc) desc.textContent = dashTrialExpired
+          ? `Your 15-day DocKernel trial has ended. Upgrade to Starter ($39/mo), Pro ($99/mo), or Scale ($249/mo) via Razorpay to continue.`
+          : `${featName} requires the ${isScaleGate ? 'Scale & Compliance ($249/mo)' : isProGate ? 'Pro / Team ($99/mo) or Scale ($249/mo)' : 'Starter ($39/mo)'} tier. Current workspace tier: ${dashPlan.toUpperCase()}.`;
+        modal?.classList.remove('hidden');
+      }, true);
+    })();
+  </script>
+  <script>
+    (function () {
+      const gBtn = document.getElementById('btnGoogleSso');
+      const gPanel = document.getElementById('googleOneClickPanel');
+      const gConfirm = document.getElementById('btnConfirmGoogleOneClick');
+      const gEmail = document.getElementById('googleOneClickEmail');
+
+      // Handle Google OAuth callback redirect (?oauth=ok&email=...)
+      const qpOauth = new URLSearchParams(window.location.search);
+      if (qpOauth.get('oauth') === 'ok' && qpOauth.get('email')) {
+        const email = qpOauth.get('email').trim().toLowerCase();
+        const isFull = email === 'ranganathpaveda@gmail.com';
+        const name = qpOauth.get('name') || email.split('@')[0];
+        const isOnboarded = qpOauth.get('onboarded') === '1' || isFull;
+        localStorage.setItem('dockernel_user_session', JSON.stringify({
+          name,
+          email,
+          orgName: qpOauth.get('org') || (isFull ? 'DocKernel Full-Access QA' : 'Google Workspace'),
+          wsSlug: qpOauth.get('ws') || 'default',
+          mode: 'organization',
+          role: qpOauth.get('role') || 'Technical Lead',
+          plan: isFull ? 'scale' : 'pro',
+          allFeaturesUnlocked: isFull,
+          onboarded: isOnboarded,
+          provider: 'google',
+          signedInAt: new Date().toISOString(),
+        }));
+        window.history.replaceState({}, '', '/dashboard');
+        window.location.reload();
+      }
+
+      gBtn?.addEventListener('click', async () => {
+        try {
+          const r = await fetch('/api/auth/google/url');
+          const d = await r.json().catch(() => ({}));
+          if (d.configured && d.authUrl) {
+            window.location.href = d.authUrl;
+            return;
+          }
+        } catch {}
+        if (!gPanel) return;
+        gPanel.classList.remove('hidden');
+        document.getElementById('localSignInForm')?.classList.add('hidden');
+        document.querySelector('#authGateModal .dk-divider')?.classList.add('hidden');
+        gEmail?.focus();
+      });
+
+      gConfirm?.addEventListener('click', async () => {
+        const email = (gEmail?.value.trim() || 'user@gmail.com').toLowerCase();
+        const isFull = email === 'ranganathpaveda@gmail.com';
+        const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        let prof = null;
+        try {
+          const pr = await fetch(`/api/auth/profile?email=${encodeURIComponent(email)}`);
+          const pd = await pr.json().catch(() => ({}));
+          if (pd.onboarded && pd.profile) prof = pd.profile;
+        } catch {}
+        let localMap = {};
+        try { localMap = JSON.parse(localStorage.getItem('dockernel_onboarded_profiles') || '{}'); } catch {}
+        const saved = prof || localMap[email] || null;
+        const isOnboarded = Boolean(saved?.onboarded || isFull);
+        localStorage.setItem('dockernel_user_session', JSON.stringify({
+          name: saved?.name || name,
+          email,
+          org: saved?.org || (isFull ? 'DocKernel Full-Access QA' : 'Google Workspace'),
+          orgName: saved?.org || (isFull ? 'DocKernel Full-Access QA' : 'Google Workspace'),
+          wsSlug: saved?.wsSlug || 'default',
+          mode: saved?.accountType || 'organization',
+          accountType: saved?.accountType || 'organization',
+          role: saved?.role || 'Technical Lead',
+          plan: isFull ? 'scale' : 'pro',
+          allFeaturesUnlocked: isFull,
+          onboarded: isOnboarded,
+          provider: 'google',
+          signedInAt: new Date().toISOString(),
+        }));
+        window.location.reload();
+      });
+    })();
+  </script>
+  <script src="/widget.js" data-role="reviewer"></script>
+</body>
+</html>

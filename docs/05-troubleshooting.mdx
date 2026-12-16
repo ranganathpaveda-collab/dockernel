@@ -1,0 +1,36 @@
+---
+title: "technical-documentation-os — Troubleshooting Guide"
+generatedBy: "DocKernel"
+---
+
+# Troubleshooting Guide
+
+## 1. Required Environment Variables
+
+- `PORT`
+- `DOCOS_PRESET`
+- `DOCOS_PROVIDER`
+- `OLLAMA_HOST`
+- `NODE_ENV`
+- `API_TOKEN`
+- `STRIPE_KEY`
+
+## 2. Detected Error Codes & Failure Modes
+
+| Code | Message / Trigger | Source File |
+| :--- | :--- | :--- |
+| `ERR` | Ollama error (${res.status}) | `src/engine/generator.mjs` |
+| `ERR` | OpenAI API error (${res.status}) | `src/engine/generator.mjs` |
+| `ERR` | Anthropic API error (${res.status}) | `src/engine/generator.mjs` |
+| `ERR` | Gemini API error (${res.status}) | `src/engine/generator.mjs` |
+| `ERR` | Inspector probe failed (${res.status}) at ${target} | `src/sdk/docos-inspector.mjs` |
+| `ERR` | Path traversal blocked | `src/server.mjs` |
+| `ERR` | Missing token | `tests/e2e-browser.test.mjs` |
+| `ERR` | Payment timeout | `tests/engine.test.mjs` |
+| `429` | HTTP 429 | `tests/engine.test.mjs` |
+
+## 3. Diagnostic Commands
+
+1. Run `dockernel scan .` to verify source-to-doc drift.
+2. Run `dockernel verify <endpoint-url>` to test live API health and latency.
+3. Run `dockernel lint .` to catch broken file references or missing configuration.

@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "lastGeneratedAt": "2026-12-15T06:41:29.867Z",
+  "preset": "fintech",
+  "files": {
+    "desktop/electron-main.cjs": {
+      "hash": "6a90cb8d8167c2d5",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "desktop/package.json": {
+      "hash": "c114124d41a5ba60",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "package.json": {
+      "hash": "112b565195c33ce4",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "public/app.js": {
+      "hash": "36a8bc269131e7bd",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "public/mermaid-lite.js": {
+      "hash": "5c45ecdd624606a6",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/cli.mjs": {
+      "hash": "4e1a86cf8ea3926b",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/cli-runner.mjs": {
+      "hash": "a71c6ce0b1f08550",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/compliance-linter.mjs": {
+      "hash": "b8f71f3ebf2b0bc8",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/exporter.mjs": {
+      "hash": "16de8add35ae542c",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/generator.mjs": {
+      "hash": "7c945d16e55c10f7",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/git-diff.mjs": {
+      "hash": "0181be46830acda3",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/publisher.mjs": {
+      "hash": "b7ec3074dbc0a753",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/release-manager.mjs": {
+      "hash": "ec69409bc64f02c2",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/runner.mjs": {
+      "hash": "f303a6bccaf12b60",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/scanner.mjs": {
+      "hash": "8233da536b0b8a18",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/search.mjs": {
+      "hash": "ca3dd90381760440",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/snippet-verifier.mjs": {
+      "hash": "2c0d78731950ca11",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/sop-ingestor.mjs": {
+      "hash": "775861fd6f2190ef",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/ui-crawler.mjs": {
+      "hash": "615313bb6d2b778e",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/index.mjs": {
+      "hash": "6639b14785bcecc3",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/sdk/docos-inspector.mjs": {
+      "hash": "18dc0302e5157ad6",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/server.mjs": {
+      "hash": "3a469ece301d825e",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "tests/engine.test.mjs": {
+      "hash": "62865a7113d2f4a1",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "cloudflare/staging-worker.mjs": {
+      "hash": "200878802efdea72",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/engine/guide-advisor.mjs": {
+      "hash": "924f2d5b0902ae3c",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/sdk/go/docos_inspector.go": {
+      "hash": "cfc62815dd5e4acb",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "src/sdk/python/docos_inspector.py": {
+      "hash": "2d0bde134276924e",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    },
+    "tests/e2e-browser.test.mjs": {
+      "hash": "7a369445cc523847",
+      "documentedAt": "2026-12-15T06:41:29.867Z"
+    }
+  },
+  "verifications": {}
+}

@@ -1,0 +1,36 @@
+{
+  "name": "dockernel-desktop",
+  "version": "0.1.0",
+  "description": "Electron Desktop Wrapper for DocKernel Local Studio",
+  "main": "electron-main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:linux": "electron-builder --linux AppImage",
+    "dist:all": "electron-builder -mwl"
+  },
+  "build": {
+    "appId": "com.techwrittech.dockernel",
+    "productName": "DocKernel",
+    "directories": {
+      "output": "../dist-desktop"
+    },
+    "files": [
+      "electron-main.cjs",
+      "../src/**/*",
+      "../public/**/*"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "publisherName": "TechWritTech",
+      "verifyUpdateCodeSignature": false
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    }
+  }
+}

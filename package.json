@@ -1,0 +1,38 @@
+{
+  "name": "dockernel",
+  "version": "0.1.4",
+  "description": "DocKernel — The local-first documentation engine that proves your product works. Standalone engine & 3-pane Studio workspace.",
+  "type": "module",
+  "bin": {
+    "dockernel": "src/cli.mjs"
+  },
+  "files": [
+    "src/",
+    "public/",
+    "desktop/",
+    "DocKernel.bat",
+    "dockernel.sh",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node ./src/cli.mjs studio",
+    "studio": "node ./src/cli.mjs studio",
+    "scan": "node ./src/cli.mjs scan",
+    "generate": "node ./src/cli.mjs generate",
+    "test": "node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs",
+    "release": "node ./scripts/release.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "documentation",
+    "local-first",
+    "ai",
+    "mdx",
+    "llms-txt",
+    "verification",
+    "studio"
+  ],
+  "license": "MIT"
+}

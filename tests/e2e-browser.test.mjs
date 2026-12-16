@@ -1,0 +1,223 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { createStudioServer } from '../src/index.mjs';
+
+const require = createRequire(import.meta.url);
+const pw = require('c:/avana-family-recovery-v3/node_modules/playwright');
+
+test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Export Portal', async () => {
+  const tempProject = await fs.mkdtemp(path.join(os.tmpdir(), 'dockernel-e2e-'));
+  await fs.mkdir(path.join(tempProject, 'src'), { recursive: true });
+  await fs.mkdir(path.join(tempProject, 'sops'), { recursive: true });
+
+  await fs.writeFile(
+    path.join(tempProject, 'package.json'),
+    JSON.stringify({ name: 'e2e-sample-app', version: '1.2.0' }, null, 2),
+    'utf8'
+  );
+  await fs.writeFile(
+    path.join(tempProject, 'src', 'app.js'),
+    `export function init(app) {\n  const secret = process.env.API_TOKEN;\n  app.get('/api/billing', () => { if (!secret) throw new Error('Missing token'); });\n}\n`,
+    'utf8'
+  );
+  await fs.writeFile(
+    path.join(tempProject, 'src', 'schema.sql'),
+    `CREATE TABLE customers (id INT PRIMARY KEY, email VARCHAR(255));\n`,
+    'utf8'
+  );
+  await fs.writeFile(
+    path.join(tempProject, 'sops', 'runbook.txt'),
+    'Emergency billing rollback procedure step 1.',
+    'utf8'
+  );
+
+  const server = createStudioServer(tempProject);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const browser = await pw.chromium.launch({ headless: true });
+  const consoleErrors = [];
+  const pageErrors = [];
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    page.on('dialog', async (dialog) => {
+      await dialog.accept('v1.2.0');
+    });
+
+    // 1. Home Page E2E
+    await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+    const homeImagesOk = await page.evaluate(() =>
+      Array.from(document.images).every((img) => img.complete && img.naturalWidth > 0)
+    );
+    assert.equal(homeImagesOk, true, 'All Home Page images must load');
+
+    // Test Monthly / Yearly pricing toggle
+    assert.match(await page.locator('#pricing').innerText(), /\$99/);
+    await page.click('#billYearly');
+    assert.match(await page.locator('#pricing').innerText(), /\$950/);
+
+    // Navigate from Home -> Dashboard -> Studio
+    await Promise.all([
+      page.waitForURL(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' }),
+      page.click('a[href="/dashboard"].btn-primary'),
+    ]);
+    await page.waitForSelector('#kpiPending');
+    await Promise.all([
+      page.waitForURL(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' }),
+      page.click('a[href="/studio"].dk-btn-accent-sm'),
+    ]);
+    await page.waitForSelector('#metricsGrid .metric-card');
+    await page.waitForSelector('#recommendedList li');
+
+    // 2. Generate Docs + Verify SVG Mermaid Diagram
+    await page.click('#generateBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('activeFileLabel')?.textContent?.includes('01-overview.mdx')
+    );
+    const svgCount = await page.locator('#previewPane svg').count();
+    assert.ok(svgCount >= 1, 'Offline Mermaid SVG diagram should render in preview');
+
+    // 3. Search Bar
+    await page.fill('#searchInput', 'billing');
+    await page.waitForSelector('#searchResults:not(.hidden) li');
+    const searchCount = await page.locator('#searchResults li').count();
+    assert.ok(searchCount >= 1, 'Search should return matching results');
+
+    // 4. Live API Runner + Insert Proof + Save to Disk
+    await page.click('#verifyBtn');
+    await page.waitForSelector('#insertProofBtn:not(.hidden)');
+    await page.click('#insertProofBtn');
+    const previewHtml = await page.locator('#previewPane').innerHTML();
+    assert.match(previewHtml, /VERIFIED LIVE/);
+    await page.click('#saveFileBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('dirtyIndicator')?.classList.contains('hidden')
+    );
+
+    // 5. CLI Runner Tab
+    await page.click('button[data-tab="cli"]');
+    await page.click('#cliBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('verifyResult')?.textContent?.includes('Exit 0')
+    );
+
+    // 6. Compliance Linter
+    await page.click('#lintBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('verifyResult')?.textContent?.includes('100/100')
+    );
+
+    // 7. Theme Toggle & Settings Modal
+    await page.click('#themeBtn');
+    assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+    await page.click('#settingsBtn');
+    await page.waitForSelector('#settingsModal:not(.hidden)');
+    await page.fill('#ollamaModelInput', 'qwen2.5-coder:14b');
+    await page.click('#saveSettingsBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('settingsModal')?.classList.contains('hidden')
+    );
+
+    // 8. Versioned Release & Export
+    await page.click('#releaseBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('activeFileLabel')?.textContent?.includes('07-release-notes.mdx')
+    );
+    const clientPortalPath = path.join(tempProject, 'docs', 'client-release', 'v1.2.0', 'index.html');
+    const clientPortalHtml = await fs.readFile(clientPortalPath, 'utf8');
+    assert.match(clientPortalHtml, /Interactive API Explorer/);
+
+    // 9. Open Exported Portal HTML in browser & test filter
+    await page.setContent(clientPortalHtml, { waitUntil: 'load' });
+    await page.fill('#filter', 'Release Notes');
+    const visibleSections = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('.doc-section')).filter((el) => el.style.display !== 'none').length
+    );
+    assert.ok(visibleSections >= 1, 'Portal section filter should match Release Notes');
+
+    // 10. Organization Dashboard, 5-Role Invites, Revoke & Open in Studio flow
+    await page.goto(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#kpiPending');
+    const roleChipsCount = await page.locator('.dk-role-chip').count();
+    assert.equal(roleChipsCount, 5, 'Dashboard should display all 5 invite role chips');
+
+    await page.click('.dk-role-chip[data-role="Client"]');
+    await page.fill('#inviteEmail', 'client@enterprise.io');
+    await page.click('#btnCreateInvite');
+    await page.waitForSelector('#inviteResultBox:not(.hidden)');
+    const inviteUrlVal = await page.inputValue('#inviteResultUrl');
+    assert.match(inviteUrlVal, /\/invite\?token=dk_inv_.*role=Client/);
+
+    // Revoke v1.2.0 release from dashboard
+    const revokeBtn = page.locator('.btn-revoke-rel[data-version="v1.2.0"]');
+    if ((await revokeBtn.count()) > 0) {
+      await revokeBtn.first().click();
+      await page.waitForFunction(() => document.body.innerText.includes('Revoked'));
+    }
+
+    // Open in Studio directly from Working Docs table
+    const openStudioLink = page.locator('#workingDocsBody a:has-text("Open in Studio")').first();
+    await Promise.all([
+      page.waitForURL(/\/studio\?doc=/, { waitUntil: 'domcontentloaded' }),
+      openStudioLink.click(),
+    ]);
+    await page.waitForSelector('#activeFileLabel');
+
+    // Invite link landing sets invite session & shows invite banner
+    await page.goto(inviteUrlVal, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#inviteBanner:not(.hidden)');
+    const bannerRole = await page.textContent('#inviteBannerRole');
+    assert.equal(bannerRole?.trim(), 'Client');
+
+    // Strict Role Isolation: Client hides Overview & GST tabs
+    const clientOverviewHidden = await page.evaluate(() =>
+      document.querySelector('.dk-nav-tab[data-tab="overview"]')?.classList.contains('hidden')
+    );
+    assert.equal(clientOverviewHidden, true, 'Client role must hide Overview & Approvals tab');
+
+    // Switch back to Admin / Technical Lead session for governance, billing & GST tests
+    await page.evaluate(() => localStorage.removeItem('dockernel_user_session'));
+    await page.goto(`${baseUrl}/dashboard`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#rolePreviewSelect:not([disabled])');
+    await page.selectOption('#rolePreviewSelect', 'Technical Lead');
+
+    // 11. Test Auto-Approve & Publish, Client Billing Tab, and GST Claim Tab
+    await page.click('.dk-nav-tab[data-tab="overview"]');
+    await page.click('#btnAutoApprovePublish');
+    await page.waitForFunction(() => document.body.innerText.includes('Auto-approved'));
+
+    await page.click('.dk-nav-tab[data-tab="client-portal"]');
+    await page.fill('#cliName', 'Beta Corp');
+    await page.fill('#cliEmail', 'beta@corp.io');
+    await page.fill('#cliTitle', 'SDK Manual');
+    await page.fill('#cliAmount', '15000');
+    await page.click('#btnCreateClientInvoice');
+    await page.waitForFunction(() => document.getElementById('clientInvoicesBody')?.innerText.includes('Beta Corp'));
+
+    await page.click('.dk-nav-tab[data-tab="gst"]');
+    await page.fill('#gstinInput', '33AAACD1234E1Z5');
+    await page.fill('#gstLegalInput', 'Acme India Pvt Ltd');
+    await page.click('#btnSaveGst');
+    await page.waitForFunction(() => document.body.innerText.includes('GSTIN & tax claim profile saved!'));
+
+    // 12. White-Label Client Portal (/portal)
+    await page.goto(`${baseUrl}/portal`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#portalOrgTitle');
+    await page.click('#btnAcceptPortal');
+    await page.waitForFunction(() => document.body.innerText.includes('accepted!'));
+
+    assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
+    assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(tempProject, { recursive: true, force: true });
+  }
+});

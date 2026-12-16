@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocKernel — Docs That Prove They Work</title>
+  <meta name="description" content="DocKernel is a 100% local-first Technical Documentation OS that scans codebases, proves live API &amp; UI behavior, enforces 2-signer compliance, supports Custom Domain SSL (docs.client.com), and delivers white-label client portals with GST billing." />
+  <meta name="keywords" content="DocKernel, TechWritTech, technical documentation OS, local-first docs, custom domain docs SSL, Cloudflare for SaaS docs, 10-step documentation studio, OpenAPI multi-language playground, GitHub repo docs sync, SAML SSO docs, API verification, Playwright UI crawler, llms.txt, MCP manifest, GST invoicing, Avana Nanban" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://www.techwrittech.com/" />
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" sizes="any" />
+  <link rel="shortcut icon" href="/assets/dockernel-logo.jpg" />
+  <link rel="apple-touch-icon" href="/assets/dockernel-logo.jpg" />
+  <meta property="og:title" content="DocKernel — Docs That Prove They Work" />
+  <meta property="og:description" content="Local-first Technical Documentation OS with live runtime proof, 3-pane MDX Studio, 2-signer compliance gates, and white-label client portals." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://www.techwrittech.com/" />
+  <meta property="og:image" content="https://www.techwrittech.com/assets/why-unique-4k.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DocKernel","applicationCategory":"DeveloperApplication","operatingSystem":"Windows, macOS, Linux, Web","url":"https://www.techwrittech.com/","publisher":{"@type":"Organization","name":"Avana Nanban","url":"https://avanananban.com"}}</script>
+  <link rel="stylesheet" href="/home.css" />
+  <style>
+    @keyframes dkRaySweep {
+      0% { transform: translateX(-120%) skewX(-22deg); opacity: 0; }
+      25% { opacity: 0.75; }
+      75% { opacity: 0.75; }
+      100% { transform: translateX(220%) skewX(-22deg); opacity: 0; }
+    }
+    @keyframes dkRayRotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes dkCrystalPulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 14px rgba(99, 102, 241, 0.45)); }
+      50% { transform: scale(1.06); filter: drop-shadow(0 0 28px rgba(16, 185, 129, 0.75)); }
+    }
+    @keyframes dkLoadBar {
+      0% { width: 12%; }
+      60% { width: 78%; }
+      100% { width: 100%; }
+    }
+    .dk-ray-stage { position: relative; overflow: hidden; }
+    .dk-ray-beam {
+      position: absolute; inset: 0; pointer-events: none; z-index: 2;
+      background: linear-gradient(105deg, transparent 25%, rgba(165, 243, 252, 0.16) 45%, rgba(16, 185, 129, 0.22) 50%, rgba(165, 243, 252, 0.12) 55%, transparent 75%);
+      animation: dkRaySweep 5.5s ease-in-out infinite;
+    }
+    .dk-crystal-hover { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+    .dk-crystal-hover:hover { transform: translateY(-4px); box-shadow: 0 18px 42px rgba(99, 102, 241, 0.22); }
+    #signInRayLoader {
+      display: none; position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at center, rgba(18, 28, 56, 0.86), rgba(4, 7, 17, 0.92)); backdrop-filter: blur(14px);
+      align-items: center; justify-content: center; flex-direction: column; gap: 20px;
+    }
+    .dk-loader-orb {
+      position: relative; width: 172px; height: 172px; border-radius: 38px;
+      display: grid; place-items: center; overflow: hidden;
+      background: linear-gradient(145deg, rgba(226,232,240,0.16), rgba(99,102,241,0.18));
+      border: 1.5px solid rgba(226, 232, 240, 0.55);
+      box-shadow: 0 0 55px rgba(99, 102, 241, 0.55), inset 0 0 32px rgba(226, 232, 240, 0.32);
+    }
+    .dk-loader-rays {
+      position: absolute; inset: -45%;
+      background: conic-gradient(from 0deg, transparent 0deg, rgba(226,232,240,0.7) 25deg, rgba(165, 243, 252, 0.65) 55deg, transparent 90deg, rgba(16, 185, 129, 0.55) 160deg, transparent 210deg, rgba(129, 140, 248, 0.65) 280deg, transparent 340deg);
+      animation: dkRayRotate 2s linear infinite;
+    }
+    .dk-loader-orb img {
+      position: relative; z-index: 2; width: 120px; height: 120px; border-radius: 26px;
+      object-fit: cover; animation: dkCrystalPulse 1.4s ease-in-out infinite; border: 1px solid rgba(255,255,255,0.45);
+    }
+    .dk-loader-bar-wrap { width: 260px; height: 5px; background: rgba(148,163,184,0.22); border-radius: 999px; overflow: hidden; }
+    .dk-loader-bar-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #10b981, #a5f3fc); animation: dkLoadBar 0.7s ease-out forwards; }
+    @keyframes dkWsMarquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .dk-ws-marquee-wrap {
+      overflow: hidden;
+      position: relative;
+      padding: 14px 0;
+      mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+    }
+    .dk-ws-track {
+      display: flex;
+      gap: 20px;
+      width: max-content;
+      animation: dkWsMarquee 36s linear infinite;
+    }
+    .dk-ws-marquee-wrap:hover .dk-ws-track {
+      animation-play-state: paused;
+    }
+    .dk-ws-slide {
+      width: 460px;
+      max-width: 82vw;
+      flex-shrink: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      background: rgba(8, 13, 28, 0.9);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+    .dk-ws-slide:hover {
+      transform: translateY(-4px);
+      border-color: rgba(16, 185, 129, 0.65);
+    }
+    .dk-ws-slide img {
+      width: 100%;
+      height: 265px;
+      object-fit: cover;
+      display: block;
+    }
+    .dk-ws-caption {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #e0f2fe;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="container nav-inner">
+      <div class="nav-brand">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" />
+        <div class="dk-brand-text-wrap">
+          <strong class="dk-brand-word">DocKernel</strong>
+          <span class="dk-brand-tagline">Docs That Prove They Work</span>
+        </div>
+        <span class="pill-local">100% LOCAL-FIRST &bull; VERIFIED</span>
+      </div>
+      <button id="mobileMenuToggle" type="button" class="dk-mobile-menu-btn" aria-label="Toggle Menu" aria-expanded="false">&#9776;</button>
+      <div id="primaryNavLinks" class="nav-links">
+        <a href="#how-it-works">How It Works</a>
+        <a href="#features">Features</a>
+        <a href="#why-unique">Why Unique</a>
+        <a href="/guide">User Guide</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#copilot">AI Copilot</a>
+        <a href="#faq">FAQs</a>
+        <button id="authTriggerBtn" type="button" class="btn btn-ghost">Sign In / Google</button>
+        <button id="logoutHomeBtn" type="button" class="btn btn-ghost" style="display:none;">Logout</button>
+        <a href="/dashboard" class="btn btn-primary dk-gated-link" data-target="/dashboard">Open Dashboard &rarr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <div class="hero-eyebrow">Built for Engineering, Product &amp; Regulated Teams</div>
+        <h1>Docs that <span>prove</span> they work.</h1>
+        <p class="hero-sub">
+          The local-first documentation studio that runs through your live product—turning code, APIs, databases, and running UIs into verified manuals, interactive portals, and AI-ready knowledge without leaving your machine.
+        </p>
+        <div class="hero-ctas">
+          <a href="/dashboard" class="btn btn-primary btn-lg">Open DocKernel Dashboard</a>
+          <a href="#how-it-works" class="btn btn-ghost btn-lg">See Architecture</a>
+        </div>
+        <div class="hero-trust">
+          <span>Zero Cloud Lock-In</span> &bull;
+          <span>Offline Ollama + BYOK</span> &bull;
+          <span>Playwright UI Verification</span>
+        </div>
+      </div>
+      <div class="hero-media">
+        <div class="frame-window">
+          <div class="frame-dots"><span></span><span></span><span></span><em id="heroSlideTitle">DocKernel 3-Pane Studio</em></div>
+          <div class="hero-carousel">
+            <img class="hero-slide active" src="/assets/studio-live.png" data-title="DocKernel 3-Pane Studio" alt="DocKernel 3-Pane Studio" />
+            <img class="hero-slide" src="/assets/feat-09-studio.jpg" data-title="Live MDX &amp; Offline SVG Diagrams" alt="Live MDX &amp; SVG Diagrams" />
+            <img class="hero-slide" src="/assets/feat-03-runtime.jpg" data-title="Live API &amp; CLI Runtime Proof" alt="Live API &amp; CLI Proof" />
+            <img class="hero-slide" src="/assets/feat-04-crawler.jpg" data-title="Multi-Step Playwright UI Crawler" alt="Playwright UI Crawler" />
+          </div>
+          <div class="carousel-dots">
+            <button type="button" class="c-dot active" aria-label="Slide 1"></button>
+            <button type="button" class="c-dot" aria-label="Slide 2"></button>
+            <button type="button" class="c-dot" aria-label="Slide 3"></button>
+            <button type="button" class="c-dot" aria-label="Slide 4"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Auto-Scrolling Workspace Showcase -->
+  <section id="workspace-showcase" class="section" style="padding-top:46px;padding-bottom:46px;">
+    <div class="container">
+      <div style="border:1px solid rgba(56,189,248,0.3);border-radius:22px;background:linear-gradient(145deg,rgba(12,19,38,0.92),rgba(5,8,20,0.96));padding:30px 22px;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+        <div class="section-head" style="margin-bottom:18px;">
+          <div style="display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;font-size:11px;font-weight:800;letter-spacing:0.06em;margin-bottom:10px;">
+            INTELLIGENT &bull; EFFICIENT &bull; AI-AUTONOMOUS + HUMAN-VERIFIED
+          </div>
+          <h2>Try Our Workspace Now</h2>
+          <p>Experience the Mercury Glass 5D Crystal Studio in Obsidian Dark &amp; Pearl White modes, Executive Bento Governance, and 2/2 Multi-Signer Verification.</p>
+        </div>
+
+        <div class="dk-ws-marquee-wrap" aria-label="Auto-scrolling Workspace Gallery">
+          <div class="dk-ws-track">
+            <div class="dk-ws-slide">
+              <img src="/assets/studio-showcase-1-mercury.jpg" alt="Mercury Glass 5D Crystal Studio Design" />
+              <div class="dk-ws-caption"><span>Mercury Glass 5D Crystal Studio</span><span style="color:#6ee7b7;">Option 2</span></div>
+            </div>
+            <div class="dk-ws-slide">
+              <img src="/assets/studio-showcase-2-bento.jpg" alt="Executive Bento Studio Design" />
+              <div class="dk-ws-caption"><span>Executive Bento &amp; 2/2 Multi-Signer</span><span style="color:#a5f3fc;">Option 3</span></div>
+            </div>
+            <div class="dk-ws-slide">
+              <img src="/assets/studio-showcase-3-live-dark.png" alt="Live Studio Dark Mode" />
+              <div class="dk-ws-caption"><span>Live Studio — Obsidian Dark Mode</span><span style="color:#6ee7b7;">Live Now</span></div>
+            </div>
+            <div class="dk-ws-slide">
+              <img src="/assets/studio-showcase-4-live-white.png" alt="Live Studio Pearl White Mode" />
+              <div class="dk-ws-caption"><span>Live Studio — Pearl White Mode</span><span style="color:#a5f3fc;">Live Now</span></div>
+            </div>
+            <div class="dk-ws-slide">
+              <img src="/assets/guide-step-dashboard.jpg" alt="Organization Governance Dashboard" />
+              <div class="dk-ws-caption"><span>Organization Governance &amp; 5-Role Invites</span><span style="color:#6ee7b7;">Dashboard</span></div>
+            </div>
+            <!-- Duplicate set for seamless infinite loop -->
+            <div class="dk-ws-slide" aria-hidden="true">
+              <img src="/assets/studio-showcase-1-mercury.jpg" alt="" />
+              <div class="dk-ws-caption"><span>Mercury Glass 5D Crystal Studio</span><span style="color:#6ee7b7;">Option 2</span></div>
+            </div>
+            <div class="dk-ws-slide" aria-hidden="true">
+              <img src="/assets/studio-showcase-2-bento.jpg" alt="" />
+              <div class="dk-ws-caption"><span>Executive Bento &amp; 2/2 Multi-Signer</span><span style="color:#a5f3fc;">Option 3</span></div>
+            </div>
+            <div class="dk-ws-slide" aria-hidden="true">
+              <img src="/assets/studio-showcase-3-live-dark.png" alt="" />
+              <div class="dk-ws-caption"><span>Live Studio — Obsidian Dark Mode</span><span style="color:#6ee7b7;">Live Now</span></div>
+            </div>
+            <div class="dk-ws-slide" aria-hidden="true">
+              <img src="/assets/studio-showcase-4-live-white.png" alt="" />
+              <div class="dk-ws-caption"><span>Live Studio — Pearl White Mode</span><span style="color:#a5f3fc;">Live Now</span></div>
+            </div>
+            <div class="dk-ws-slide" aria-hidden="true">
+              <img src="/assets/guide-step-dashboard.jpg" alt="" />
+              <div class="dk-ws-caption"><span>Organization Governance &amp; 5-Role Invites</span><span style="color:#6ee7b7;">Dashboard</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:16px;">
+          <a href="/studio" class="btn btn-primary" style="text-decoration:none;">Try Our Workspace Now &rarr;</a>
+          <a href="/dashboard" class="btn btn-ghost" style="text-decoration:none;">Open Governance Dashboard</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works -->
+  <section id="how-it-works" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <h2>How DocKernel Works</h2>
+        <p>From raw local sources to runtime-verified documentation in 4 deterministic, live-deployed steps.</p>
+      </div>
+      <div class="dk-arch-crystal-stage">
+        <div class="dk-ray-beam" aria-hidden="true"></div>
+        <div class="dk-arch-grid">
+          <div class="dk-arch-step">
+            <div class="f-pic" style="margin-bottom:14px;"><img src="/assets/feat-06-ingestion.jpg" alt="1. Connect Local Sources" /></div>
+            <span class="dk-arch-step-num">1 &bull; CONNECT LOCAL SOURCES</span>
+            <h3>Code, APIs, SQL &amp; SOPs</h3>
+            <ul>
+              <li>JS/TS/Python/Go AST &amp; <code>npx dockernel push</code></li>
+              <li>OpenAPI YAML/JSON &amp; SQL/Prisma</li>
+              <li>Legacy SOPs + Roadmap Gap &amp; Contradiction Audit</li>
+            </ul>
+          </div>
+          <div class="dk-arch-step">
+            <div class="f-pic" style="margin-bottom:14px;"><img src="/assets/feat-03-runtime.jpg" alt="2. Local AI and Live Runner" /></div>
+            <span class="dk-arch-step-num">2 &bull; LOCAL AI + LIVE RUNNER</span>
+            <h3>Verify &amp; Capture Proof</h3>
+            <ul>
+              <li>Offline Analyzer, Ollama, or BYOK</li>
+              <li>Live HTTP/CLI runner embeds <code>[VERIFIED LIVE]</code></li>
+              <li>Playwright UI screenshots &amp; 4K Architecture Drawings</li>
+            </ul>
+          </div>
+          <div class="dk-arch-step">
+            <div class="f-pic" style="margin-bottom:14px;"><img src="/assets/guide-step-dashboard.jpg" alt="3. 3-Pane Studio and Locks" /></div>
+            <span class="dk-arch-step-num">3 &bull; 3-PANE STUDIO &amp; LOCKS</span>
+            <h3>Draft, Lint &amp; Sign-Off</h3>
+            <ul>
+              <li>Live MDX, 1-click audit patches &amp; SVG diagrams</li>
+              <li>100/100 Compliance Linter &amp; Org Policy Rules</li>
+              <li>2/2 Multi-Signer &amp; Auto-Approve</li>
+            </ul>
+          </div>
+          <div class="dk-arch-step">
+            <div class="f-pic" style="margin-bottom:14px;"><img src="/assets/feat-08-exports.jpg" alt="4. Multi-Format Delivery" /></div>
+            <span class="dk-arch-step-num">4 &bull; MULTI-FORMAT DELIVERY</span>
+            <h3>Portal, PDF, AI &amp; GST</h3>
+            <ul>
+              <li>White-label Client Portal, Video &amp; Deliverable Sign-Off</li>
+              <li>Branded A4 PDF, DOCX &amp; GST Tax Invoices</li>
+              <li><code>llms.txt</code>, MCP &amp; SHA-256 Attestation</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- All Features -->
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>Everything Needed to Replace 4 Separate Doc Tools</h2>
+        <p>Built to beat cloud portals, static code wikis, manual screen recorders, and raw IDE prompts.</p>
+      </div>
+      <div class="features-grid">
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-01-privacy.jpg" alt="100% Local-First & Air-Gap Privacy" /></div>
+          <div class="f-tag">Privacy</div>
+          <h3>100% Local-First &amp; Air-Gap Ready</h3>
+          <p>Runs locally on your machine with zero cloud upload. Automatically excludes <code>.env</code>, <code>.pem</code>, and secret files while saving clean <code>.mdx</code> and <code>.pdf</code> files to your folder.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-02-hybrid-ai.jpg" alt="Hybrid AI Engine" /></div>
+          <div class="f-tag">Hybrid AI</div>
+          <h3>Offline, Ollama, BYOK &amp; Managed Cloud AI</h3>
+          <p>Works out of the box with zero LLM, 100% offline via local Ollama, with your own OpenAI/Claude/Gemini key, or via built-in <strong>DocKernel Managed Cloud AI</strong>.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-03-runtime.jpg" alt="Live API & CLI Verification" /></div>
+          <div class="f-tag">Runtime Proof</div>
+          <h3>Live API &amp; CLI Verification</h3>
+          <p>Executes real HTTP requests and CLI commands against your local or staging product, embedding <code>[VERIFIED LIVE]</code> status, latency, and JSON proof blocks.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-04-crawler.jpg" alt="Multi-Step Playwright UI Crawler" /></div>
+          <div class="f-tag">Visual Guides</div>
+          <h3>Multi-Step Playwright UI Crawler</h3>
+          <p>Clicks through multi-step user flows in headless Chromium, draws red highlight boxes on target controls, and generates step-by-step visual walkthroughs.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-05-drift.jpg" alt="SHA-256 Drift & Surgical Patching" /></div>
+          <div class="f-tag">Zero Stale Docs</div>
+          <h3>SHA-256 Drift, Gap Auditor &amp; 1-Click Patches</h3>
+          <p>Detects exact file drift via Git &amp; SHA-256 hashes, audits old docs/roadmaps for stale routes and missing env vars, and applies 1-click MDX upgrade patches.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-06-ingestion.jpg" alt="Code, OpenAPI, SQL & Legacy SOPs" /></div>
+          <div class="f-tag">All-Industry</div>
+          <h3>Code, OpenAPI, SQL &amp; Legacy SOPs</h3>
+          <p>Parses JS/TS/Python/Go, OpenAPI JSON &amp; YAML, SQL/Prisma schemas, plus non-code <code>.txt</code>, <code>.csv</code>, <code>.html</code>, and <code>.xml</code> SOPs into a local TF-IDF search index.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-07-compliance.jpg" alt="Code-Ref & Regulated SOP Linter" /></div>
+          <div class="f-tag">Compliance</div>
+          <h3>Code-Ref &amp; Regulated SOP Linter</h3>
+          <p>Catches placeholder text (<code>TODO</code>/<code>TBD</code>), broken <code>src/</code> file references, and missing audit sections before any release ships.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-08-exports.jpg" alt="Interactive Portal, PDF & AI Bundles" /></div>
+          <div class="f-tag">Outputs</div>
+          <h3>Interactive Portal, PDF &amp; AI Bundles</h3>
+          <p>Exports an interactive Try-It HTML portal, branded A4 PDF manual, <code>llms.txt</code>, <code>llms-full.txt</code>, MCP manifest, and Confluence/Notion payloads.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-09-studio.jpg" alt="3-Pane Studio + Offline SVG Diagrams" /></div>
+          <div class="f-tag">Studio &amp; Diagrams</div>
+          <h3>3-Pane Studio + 4K Architecture Drawings</h3>
+          <p>Live MDX editor, TF-IDF local search, Dark/Light themes, zero-dependency offline Mermaid SVG blueprints, and optional BYOK 4K architecture diagrams.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-10-sdk.jpg" alt="Product Inspector & Desktop Launcher" /></div>
+          <div class="f-tag">Inspector SDK</div>
+          <h3>Inspector SDK &amp; <code>dk_live_</code> CLI Push</h3>
+          <p>Drop-in <code>/__docos/manifest</code> middleware plus SHA-256-hashed <code>dk_live_</code> tokens for <code>npx dockernel push</code>—syncing finished docs with <code>401</code>/<code>402</code> tier gates and zero raw code upload.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-11-release.jpg" alt="Release Control & Client Delivery" /></div>
+          <div class="f-tag">Release Control</div>
+          <h3>Org Policy, Release Gate &amp; Client Sign-Off</h3>
+          <p>Persists workspace Policy &amp; Product Rules, enforces 2/2 multi-signer locks, snapshots <code>docs/releases/&lt;v&gt;/</code>, and records client Deliverable Acceptance &amp; GST invoices.</p>
+        </article>
+        <article class="feature-card">
+          <div class="f-pic"><img src="/assets/feat-12-mcp.jpg" alt="Multi-Language & MCP Server" /></div>
+          <div class="f-tag">Global &amp; MCP</div>
+          <h3>8 Languages (RTL Urdu) + Built-in MCP</h3>
+          <p>Localizes client portals (Tamil, Hindi, Urdu RTL, Spanish, German, French, Japanese) and exposes <code>dockernel mcp</code> for Cursor &amp; Claude Code.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Competitive Matrix -->
+  <!-- Why DocKernel Is Unique (4K + 5D Crystal-Mercury Boxed Showcase) -->
+  <section id="why-unique" class="section">
+    <div class="container">
+      <div style="border:1px solid rgba(99,102,241,0.35);border-radius:22px;background:linear-gradient(145deg,rgba(18,28,56,0.92),rgba(7,11,24,0.96));padding:36px 28px;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+        <div class="section-head" style="margin-bottom:28px;">
+          <span style="display:inline-block;padding:5px 14px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;font-size:11px;font-weight:700;letter-spacing:0.06em;margin-bottom:10px;">10-YEAR FUTURE-READY ARCHITECTURE</span>
+          <h2>Why DocKernel Is Unique in the AI Era</h2>
+          <p>Most AI tools generate plausible text that hallucinates endpoints and goes stale in a week. DocKernel&rsquo;s moat is <strong>Verification + Local Privacy + Business OS</strong>.</p>
+        </div>
+
+        <div class="dk-ray-stage" style="margin-bottom:28px;border-radius:16px;overflow:hidden;border:1px solid rgba(165,243,252,0.22);">
+          <div class="dk-ray-beam" aria-hidden="true"></div>
+          <img src="/assets/why-unique-4k.jpg" alt="Why DocKernel Is Unique — 4K Architecture" style="width:100%;max-height:420px;object-fit:cover;display:block;" />
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-bottom:28px;">
+          <article class="dk-crystal-hover" style="background:rgba(13,20,40,0.88);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:20px;">
+            <img src="/assets/unique-icon-proof.jpg" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:12px;" />
+            <h3 style="margin:0 0 8px;font-size:17px;">Docs That Prove They Work</h3>
+            <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.55;">Executes real HTTP, CLI, and Playwright UI checks against your product—embedding <code>[VERIFIED LIVE]</code> status, latency, and JSON proof instead of guessing.</p>
+          </article>
+          <article style="background:rgba(13,20,40,0.88);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:20px;">
+            <img src="/assets/unique-icon-privacy.jpg" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:12px;" />
+            <h3 style="margin:0 0 8px;font-size:17px;">100% Local-First &amp; Air-Gap Ready</h3>
+            <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.55;">Unlike cloud-only portals, private codebases and <code>.env</code> secrets never leave your machine. Works offline, via Ollama, or with BYOK.</p>
+          </article>
+          <article style="background:rgba(13,20,40,0.88);border:1px solid rgba(148,163,184,0.18);border-radius:16px;padding:20px;">
+            <img src="/assets/unique-icon-os.jpg" alt="" style="width:56px;height:56px;border-radius:14px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:12px;" />
+            <h3 style="margin:0 0 8px;font-size:17px;">Full Agency &amp; Enterprise Business OS</h3>
+            <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.55;">Combines code-to-docs, 2-signer compliance gates, 5-role isolated workspaces (<code>/w/&lt;org&gt;/...</code>), client sign-off, and India GST / Global invoicing.</p>
+          </article>
+        </div>
+
+        <div style="border-top:1px solid rgba(148,163,184,0.16);padding-top:22px;">
+          <h3 style="margin:0 0 14px;font-size:16px;color:#e0e7ff;">Built 10 Years Ahead: Human + Autonomous AI Agent Ready</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:13px;">
+            <div style="background:rgba(7,11,24,0.7);border:1px solid rgba(99,102,241,0.25);border-radius:12px;padding:14px;">
+              <img src="/assets/crystal-video.jpg" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:10px;" />
+              <strong style="color:#a5b4fc;display:block;margin-bottom:4px;">Video-to-Guide Walkthroughs</strong>
+              <span style="color:#94a3b8;">Upload product videos with timestamped step chapters embedded into MDX, PDF &amp; Client Portals.</span>
+            </div>
+            <div style="background:rgba(7,11,24,0.7);border:1px solid rgba(99,102,241,0.25);border-radius:12px;padding:14px;">
+              <img src="/assets/crystal-attest.jpg" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:10px;" />
+              <strong style="color:#a5b4fc;display:block;margin-bottom:4px;">Signed Agent Attestations</strong>
+              <span style="color:#94a3b8;">Pairs <code>llms.txt</code> &amp; <code>mcp-manifest.json</code> with SHA-256 <code>attestation.json</code> proof signatures.</span>
+            </div>
+            <div style="background:rgba(7,11,24,0.7);border:1px solid rgba(99,102,241,0.25);border-radius:12px;padding:14px;">
+              <img src="/assets/crystal-twin.jpg" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:10px;" />
+              <strong style="color:#a5b4fc;display:block;margin-bottom:4px;">Self-Healing Doc Twin</strong>
+              <span style="color:#94a3b8;">Every PR &amp; release re-verifies endpoints, patches drift, and adapts compliance by region.</span>
+            </div>
+            <div style="background:rgba(7,11,24,0.7);border:1px solid rgba(99,102,241,0.25);border-radius:12px;padding:14px;">
+              <img src="/assets/crystal-sandbox.jpg" alt="" style="width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid rgba(165,243,252,0.3);margin-bottom:10px;" />
+              <strong style="color:#a5b4fc;display:block;margin-bottom:4px;">Embedded Live Sandboxes</strong>
+              <span style="color:#94a3b8;">Clients execute live API checks directly inside the branded Client Portal.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <h2>Why Teams Switch to DocKernel</h2>
+        <p>10 years ahead of traditional cloud portals, static code wikis, manual screen recorders, and raw AI coding agents.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th class="col-us">DocKernel <span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.25);border:1px solid rgba(52,211,153,0.6);font-size:9.5px;color:#a7f3d0;">ALL-IN-ONE OS</span></th>
+              <th>Cloud Doc Portals</th>
+              <th>Static Code Wikis</th>
+              <th>Screen Recorders</th>
+              <th>AI Coding Agents</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>100% Local-First &amp; Air-Gap</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Yes (Zero Upload)</span></span></td>
+              <td>Cloud SaaS</td>
+              <td>Cloud + IDE</td>
+              <td>Cloud SaaS</td>
+              <td>Local IDE</td>
+            </tr>
+            <tr>
+              <td>Live API, CLI &amp; Playwright Proof</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Yes ([VERIFIED LIVE])</span></span></td>
+              <td>Explorer only</td>
+              <td>No</td>
+              <td>Manual click</td>
+              <td>Manual</td>
+            </tr>
+            <tr>
+              <td>4K Architecture &amp; Auto-Diagrams (From Code)</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>5 Modes + 4K PNG</span></span></td>
+              <td>Manual</td>
+              <td>Manual</td>
+              <td>No</td>
+              <td>Text only</td>
+            </tr>
+            <tr>
+              <td>Video-to-Guide + Synced Chapters</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Keyframes + MDX</span></span></td>
+              <td>No</td>
+              <td>No</td>
+              <td>Video only</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>Code-Ref + Regulated SOP Linter</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Yes (100/100 Gate)</span></span></td>
+              <td>No</td>
+              <td>Code refs only</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>2-Signer Locks + 5-Role Client Portal + GST</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Full Business OS</span></span></td>
+              <td>Basic RBAC</td>
+              <td>No</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>PDF + Portal + llms.txt + MCP + Attestation</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>All-in-One (SHA-256)</span></span></td>
+              <td>Web only</td>
+              <td>Wiki only</td>
+              <td>PDF / Embed</td>
+              <td>Raw .md</td>
+            </tr>
+            <tr>
+              <td>Custom Domain SSL (<code>docs.client.com</code>)</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Unlimited + Auto Edge TLS</span></span></td>
+              <td>$250+/mo tier</td>
+              <td>$399+/mo tier</td>
+              <td>Paid add-on</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>1-Click GitHub Picker + Multi-Lang API Playground</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>cURL / JS / Python / Go</span></span></td>
+              <td>GitHub + Try-It</td>
+              <td>OpenAPI Try-It</td>
+              <td>Git sync only</td>
+              <td>IDE/PR only</td>
+            </tr>
+            <tr>
+              <td>10-Step Sub-Workspaces + Role-Wise Cycle</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Fix &rarr; Verify &rarr; Approve</span></span></td>
+              <td>PR comments</td>
+              <td>Suggested edits</td>
+              <td>Change requests</td>
+              <td>PR reviews</td>
+            </tr>
+            <tr>
+              <td>Enterprise SAML 2.0 / OIDC SSO</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>Okta / Entra / Google</span></span></td>
+              <td>Enterprise</td>
+              <td>Enterprise</td>
+              <td>Enterprise</td>
+              <td>Enterprise</td>
+            </tr>
+            <tr>
+              <td>Transparent Seat Pricing</td>
+              <td class="col-us"><span class="dk-crystal-tick"><span class="dk-crystal-tick-orb">&#10003;</span><span>$39 / seat / mo</span></span></td>
+              <td>$150&ndash;$399+/mo</td>
+              <td>Team tiers</td>
+              <td>$23&ndash;$39+/seat</td>
+              <td>IDE only</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing (Moved above Copilot) -->
+  <section id="pricing" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>Simple, Transparent Pricing</h2>
+        <p>No free gimmicks—commercial-grade local-first documentation with 20% off on annual billing.</p>
+        <div class="billing-toggle" role="group" aria-label="Billing Cycle" style="display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;">
+          <button id="billMonthly" class="bill-btn active" type="button">Monthly</button>
+          <button id="billYearly" class="bill-btn" type="button">Yearly <span class="save-badge">Save 20%</span></button>
+          <select id="homeCurrencySelect" aria-label="Currency" style="background:#0f172a;color:#f8fafc;border:1px solid #243154;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600;">
+            <option value="USD">Global (USD $)</option>
+            <option value="INR">India (INR ₹)</option>
+            <option value="GBP">UK (GBP £)</option>
+            <option value="EUR">Europe (EUR €)</option>
+            <option value="AED">UAE (AED)</option>
+            <option value="SGD">Singapore (SGD S$)</option>
+          </select>
+          <span id="homeGeoBadge" style="font-size:11px;color:#6ee7b7;"></span>
+        </div>
+      </div>
+      <div class="pricing-grid">
+        <div class="price-card">
+          <h3>Starter</h3>
+          <div class="price" data-monthly="$39" data-yearly="$374">$39 <span>/ seat / mo</span></div>
+          <div class="bill-note" data-monthly="Billed monthly" data-yearly="$31/mo equivalent · Save 20% ($94 off)">Billed monthly</div>
+          <ul>
+            <li>Up to 2 local products · 50 Copilot prompts/mo</li>
+            <li>3-Pane Local Studio + Offline SVG Diagrams</li>
+            <li>Multi-Language, OpenAPI &amp; SQL Scanner</li>
+            <li>Offline + Ollama + BYOK + Managed Cloud AI</li>
+            <li>MDX, <code>llms.txt</code>, MCP &amp; 1 Translation Language</li>
+          </ul>
+          <a href="https://avanananban.com/pricing?product=dockernel&plan=starter&cycle=monthly" data-plan="starter" class="btn btn-ghost checkout-btn">Start with Starter</a>
+        </div>
+        <div class="price-card featured">
+          <div class="badge-pop">MOST POPULAR</div>
+          <h3>Pro / Team</h3>
+          <div class="price" data-monthly="$99" data-yearly="$950">$99 <span>/ seat / mo</span></div>
+          <div class="bill-note" data-monthly="Billed monthly" data-yearly="$79/mo equivalent · Save 20% ($238 off)">Billed monthly</div>
+          <ul>
+            <li>Up to 10 products · 500 Copilot prompts/mo</li>
+            <li>PR Diff-to-Doc Agent &amp; Auto-Heal Verification</li>
+            <li>Multi-Step Playwright UI Crawler (100 runs/mo)</li>
+            <li>Scheduled Client Delivery &amp; Versioned Releases</li>
+            <li>Branded A4 PDF, .DOCX, Try-It Portal &amp; 3 Languages</li>
+          </ul>
+          <a href="https://avanananban.com/pricing?product=dockernel&plan=pro&cycle=monthly" data-plan="pro" class="btn btn-primary checkout-btn">Choose Pro / Team</a>
+        </div>
+        <div class="price-card">
+          <h3>Scale &amp; Compliance</h3>
+          <div class="price" data-monthly="$249" data-yearly="$2,390">$249 <span>/ seat / mo</span></div>
+          <div class="bill-note" data-monthly="Billed monthly (Unlimited Custom Domains + SSL)" data-yearly="$199/mo equivalent · Save 20% ($598 off)">Billed monthly (Unlimited Custom Domains + SSL)</div>
+          <ul>
+            <li>Unlimited products, Monorepos &amp; Copilot</li>
+            <li>Unlimited Custom Domains (<code>docs.client.com</code>) &amp; Edge SSL</li>
+            <li>Auto-PII Redaction Guard &amp; Nightly Watchdog</li>
+            <li>Air-Gapped Electron Desktop (.exe / .dmg)</li>
+            <li>HIPAA / SOC2 / ISO Packs &amp; Immutable Audit Log</li>
+            <li>All 8+ Languages (RTL Urdu), SDK &amp; Private VPC</li>
+          </ul>
+          <a href="https://avanananban.com/pricing?product=dockernel&plan=scale&cycle=monthly" data-plan="scale" class="btn btn-ghost checkout-btn">Choose Scale &amp; Compliance</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DocKernel AI Technical Writing Copilot -->
+  <section id="copilot" class="section section-alt">
+    <div class="container">
+      <div class="section-head">
+        <h2>DocKernel AI Technical Writing Copilot</h2>
+        <p>Ask our technical writing intelligence what guides your product needs, how to pass compliance, or draft ready-to-use MDX blocks.</p>
+      </div>
+      <div class="copilot-box">
+        <div class="copilot-chips">
+          <button type="button" class="chip-btn" data-q="How do I write a Troubleshooting guide?">Troubleshooting Guide</button>
+          <button type="button" class="chip-btn" data-q="How do I set up Installation guide?">Installation Setup</button>
+          <button type="button" class="chip-btn" data-q="How do HIPAA and PCI privacy policies work?">Privacy &amp; Compliance</button>
+          <button type="button" class="chip-btn" data-q="How do release gates and client delivery work?">Release &amp; Delivery</button>
+        </div>
+        <div class="copilot-row">
+          <input id="homeCopilotInput" type="text" placeholder="Ask DocKernel AI Copilot about technical writing, guides, or compliance..." />
+          <button id="homeCopilotBtn" type="button" class="btn btn-primary">Ask Copilot</button>
+        </div>
+        <div id="homeCopilotOut" class="copilot-out">Ask a question above or click a topic chip to preview DocKernel AI Copilot guidance.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQs -->
+  <section id="faq" class="section">
+    <div class="container">
+      <div class="section-head">
+        <h2>Frequently Asked Questions</h2>
+        <p>Everything engineering, product, and compliance teams ask before adopting DocKernel.</p>
+      </div>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Does DocKernel ever upload our private source code to the cloud?</summary>
+          <p>No. When you run DocKernel locally (`npx dockernel studio` or the Electron Desktop app), all scanning, TF-IDF/vector indexing, and file writes stay 100% on your machine, and `.env`, `.pem`, `.key` files are automatically excluded.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How is DocKernel 50%+ cheaper than Mintlify or ReadMe while doing more?</summary>
+          <p>Because DocKernel runs locally using your machine or BYOK/Ollama models instead of metering cloud tokens, we charge transparent seat pricing (\$39 / \$99 / \$199 per seat/mo, with 20% off annually) with zero lock-in.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How does payment work for India and Global teams?</summary>
+          <p>All payments are processed through Avana Nanban's Razorpay checkout—supporting INR (UPI, NetBanking, Indian cards) for India and USD/international cards globally.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can our non-technical writers and engineers collaborate on the same docs?</summary>
+          <p>Yes. Writers and compliance officers use the 3-Pane Studio UI (with Review Sign-Off &amp; Policy Rules), while engineers use the CLI, Git CI drift gates, and `dockernel mcp` on the exact same `/docs/*.mdx` files.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container footer-inner" style="flex-direction:column;align-items:center;text-align:center;gap:16px;">
+      <div class="footer-brand" style="display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <img class="brand-logo" src="/assets/dockernel-logo.jpg" alt="DocKernel Logo" style="width:38px;height:38px;" />
+        <span><strong class="dk-footer-brand-crystal">DocKernel</strong> &bull; Powered by <a href="https://avanananban.com" target="_blank" rel="noopener">Avana Nanban</a> &amp; TechWritTech</span>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:center;">
+        <a href="/guide">Complete User Guide</a>
+        <a href="/#features">Features</a>
+        <a href="/#faq">FAQs</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/security">Security Policy</a>
+        <a href="/studio" class="dk-gated-link" data-target="/studio">Open 3-Pane Studio &rarr;</a>
+      </div>
+      <div style="font-size:12px;color:#64748b;margin-top:4px;">
+        &copy; 2026 DocKernel by Avana Nanban &amp; TechWritTech. All Rights Reserved.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Sign-In Crystal Ray Loader -->
+  <div id="signInRayLoader" role="status" aria-live="polite">
+    <div class="dk-loader-orb">
+      <div class="dk-loader-rays"></div>
+      <div class="dk-ray-beam"></div>
+      <img src="/assets/dockernel-logo.jpg" alt="DocKernel Crystal Loading" />
+    </div>
+    <div id="signInRayText" style="font-size:14px;font-weight:700;color:#e0e7ff;letter-spacing:0.02em;">Initializing DocKernel Crystal Workspace...</div>
+    <div class="dk-loader-bar-wrap"><div class="dk-loader-bar-fill"></div></div>
+  </div>
+
+  <!-- Google Sign-In & Onboarding Modal (Organization, Freelancer, All Companies) -->
+  <div id="onboardModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:100;align-items:center;justify-content:center;">
+    <div style="background:#0f172a;border:1px solid #243154;border-radius:14px;padding:24px;width:430px;max-width:92vw;color:#f1f5f9;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:17px;">Sign In &amp; Workspace Onboarding</h3>
+        <button id="closeOnboardBtn" type="button" class="btn" style="padding:4px 10px;font-size:12px;">Close</button>
+      </div>
+      <button id="homeGoogleOneClickBtn" type="button" class="btn btn-primary" style="width:100%;text-align:center;margin-bottom:14px;display:flex;align-items:center;justify-content:center;gap:10px;background:#ffffff;color:#0f172a;font-weight:700;">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>
+        Continue with Google (1-Click Sign-In)
+      </button>
+      <div style="text-align:center;font-size:12px;color:#94a3b8;margin-bottom:12px;">or quick-start onboarding locally</div>
+      <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:8px;">Account Type
+        <select id="obAccountType" style="width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #243154;background:#070b18;color:#fff;">
+          <option value="Organization">Organization / Enterprise</option>
+          <option value="Freelancer">Freelancer / Solo Technical Writer</option>
+          <option value="Company">Startup / SaaS Company</option>
+          <option value="Agency">Agency / Multi-Client Firm</option>
+        </select>
+      </label>
+      <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:8px;">Organization / Company Name
+        <input id="obOrgName" type="text" placeholder="Acme Corp" style="width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #243154;background:#070b18;color:#fff;" />
+      </label>
+      <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:14px;">Work Email
+        <input id="obEmail" type="email" placeholder="you@company.com" style="width:100%;margin-top:4px;padding:8px;border-radius:6px;border:1px solid #243154;background:#070b18;color:#fff;" />
+      </label>
+      <button id="completeOnboardBtn" type="button" class="btn btn-primary" style="width:100%;">Complete Onboarding &amp; Open Dashboard</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const menuBtn = document.getElementById('mobileMenuToggle');
+      const navLinksEl = document.getElementById('primaryNavLinks');
+      menuBtn?.addEventListener('click', () => {
+        const open = navLinksEl?.classList.toggle('open');
+        menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menuBtn.innerHTML = open ? '&times;' : '&#9776;';
+      });
+      navLinksEl?.querySelectorAll('a, button').forEach((item) => {
+        item.addEventListener('click', () => {
+          navLinksEl.classList.remove('open');
+          menuBtn?.setAttribute('aria-expanded', 'false');
+          if (menuBtn) menuBtn.innerHTML = '&#9776;';
+        });
+      });
+
+      const authBtn = document.getElementById('authTriggerBtn');
+      const logoutBtn = document.getElementById('logoutHomeBtn');
+      const modal = document.getElementById('onboardModal');
+      let pendingTarget = '/dashboard';
+      const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+      function getSession() {
+        try { return JSON.parse(localStorage.getItem('dockernel_user_session') || 'null'); } catch { return null; }
+      }
+
+      function syncSessionUi() {
+        const user = getSession();
+        if (user && user.email) {
+          authBtn.style.display = 'none';
+          logoutBtn.style.display = 'inline-block';
+        } else {
+          authBtn.style.display = 'inline-block';
+          logoutBtn.style.display = 'none';
+        }
+      }
+
+      function showCrystalRayLoader(label, done) {
+        const loader = document.getElementById('signInRayLoader');
+        const txt = document.getElementById('signInRayText');
+        if (!loader) return done();
+        if (txt) txt.textContent = label || 'Initializing DocKernel Crystal Workspace...';
+        loader.style.display = 'flex';
+        setTimeout(() => {
+          loader.style.display = 'none';
+          done();
+        }, 650);
+      }
+
+      document.querySelectorAll('.dk-gated-link').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          const user = getSession();
+          if (!isLocalDev && (!user || !user.email)) {
+            e.preventDefault();
+            pendingTarget = el.dataset.target || el.getAttribute('href') || '/dashboard';
+            showCrystalRayLoader('Sign in required for workspace access...', () => {
+              modal.style.display = 'flex';
+            });
+          }
+        });
+      });
+
+      authBtn.addEventListener('click', () => {
+        pendingTarget = '/dashboard';
+        showCrystalRayLoader('Connecting Crystal Auth Gateway...', () => {
+          modal.style.display = 'flex';
+        });
+      });
+      document.getElementById('closeOnboardBtn').addEventListener('click', () => { modal.style.display = 'none'; });
+      document.getElementById('homeGoogleOneClickBtn')?.addEventListener('click', () => {
+        const email = (document.getElementById('obEmail')?.value.trim() || 'workspace@gmail.com').toLowerCase();
+        const isFull = email === 'ranganathpaveda@gmail.com';
+        const orgName = document.getElementById('obOrgName')?.value.trim() || (isFull ? 'DocKernel Full-Access QA' : 'Google Workspace');
+        const accountType = document.getElementById('obAccountType')?.value || 'Organization';
+        localStorage.setItem('dockernel_user_session', JSON.stringify({
+          accountType, orgName, email, role: 'Technical Lead', plan: isFull ? 'scale' : 'pro', allFeaturesUnlocked: isFull, provider: 'google', signedInAt: new Date().toISOString()
+        }));
+        modal.style.display = 'none';
+        syncSessionUi();
+        showCrystalRayLoader('Signed in with Google — Opening Workspace...', () => {
+          window.location.href = pendingTarget || '/dashboard';
+        });
+      });
+
+      document.getElementById('completeOnboardBtn').addEventListener('click', () => {
+        const accountType = document.getElementById('obAccountType').value;
+        const orgName = document.getElementById('obOrgName').value.trim() || accountType;
+        const email = (document.getElementById('obEmail').value.trim() || 'user@dockernel.local').toLowerCase();
+        const isFull = email === 'ranganathpaveda@gmail.com';
+        localStorage.setItem('dockernel_user_session', JSON.stringify({
+          accountType, orgName, email, role: 'Technical Lead', plan: isFull ? 'scale' : 'starter', allFeaturesUnlocked: isFull, signedInAt: new Date().toISOString()
+        }));
+        modal.style.display = 'none';
+        syncSessionUi();
+        showCrystalRayLoader('Launching DocKernel Crystal Workspace...', () => {
+          window.location.href = pendingTarget || '/dashboard';
+        });
+      });
+      logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('dockernel_user_session');
+        syncSessionUi();
+      });
+      syncSessionUi();
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('auth') === 'required' && !getSession()) {
+        pendingTarget = urlParams.get('next') || '/dashboard';
+        modal.style.display = 'flex';
+      }
+
+      // Scroll-reveal animation for feature, architecture, and pricing cards
+      const revealEls = document.querySelectorAll('.feature-card, .arch-card, .price-card');
+      revealEls.forEach((el, idx) => {
+        el.classList.add('reveal-card');
+        el.style.transitionDelay = `${(idx % 4) * 75}ms`;
+      });
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12 });
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('is-visible'));
+      }
+
+      // Auto-scrolling 4K Hero Carousel
+      const slides = Array.from(document.querySelectorAll('.hero-slide'));
+      const dots = Array.from(document.querySelectorAll('.c-dot'));
+      const titleEl = document.getElementById('heroSlideTitle');
+      let slideIdx = 0;
+      function showSlide(i) {
+        slideIdx = (i + slides.length) % slides.length;
+        slides.forEach((s, idx) => s.classList.toggle('active', idx === slideIdx));
+        dots.forEach((d, idx) => d.classList.toggle('active', idx === slideIdx));
+        if (titleEl && slides[slideIdx]) titleEl.textContent = slides[slideIdx].getAttribute('data-title') || '';
+      }
+      dots.forEach((d, idx) => d.addEventListener('click', () => showSlide(idx)));
+      if (slides.length > 1) setInterval(() => showSlide(slideIdx + 1), 3800);
+
+      // Home Page AI Copilot
+      const copilotIn = document.getElementById('homeCopilotInput');
+      const copilotOut = document.getElementById('homeCopilotOut');
+      async function askHomeCopilot(q) {
+        copilotOut.textContent = 'DocKernel AI Copilot is analyzing...';
+        try {
+          const res = await fetch('/api/workspace/copilot', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: q, preset: 'all-purpose' }),
+          });
+          const data = await res.json();
+          copilotOut.textContent = `${data.reply}\n\nSuggested MDX:\n${data.suggestedMdx || ''}`;
+        } catch (err) {
+          copilotOut.textContent = 'Copilot error: ' + err.message;
+        }
+      }
+      document.getElementById('homeCopilotBtn').addEventListener('click', () => {
+        if (copilotIn.value.trim()) askHomeCopilot(copilotIn.value.trim());
+      });
+      copilotIn?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && copilotIn.value.trim()) {
+          e.preventDefault();
+          askHomeCopilot(copilotIn.value.trim());
+        }
+      });
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-q');
+          copilotIn.value = q;
+          askHomeCopilot(q);
+        });
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      const mBtn = document.getElementById('billMonthly');
+      const yBtn = document.getElementById('billYearly');
+      const curSel = document.getElementById('homeCurrencySelect');
+      const geoBadge = document.getElementById('homeGeoBadge');
+      const PRICE_TABLE = {
+        USD: { starter: ['$39', '$374', '$31/mo eq · Save 20%'], pro: ['$99', '$950', '$79/mo eq · Save 20%'], scale: ['$249', '$2,390', '$199/mo eq · Save 20%'] },
+        INR: { starter: ['₹3,299', '₹31,670', '₹2,639/mo eq · Save 20%'], pro: ['₹8,299', '₹79,670', '₹6,639/mo eq · Save 20%'], scale: ['₹20,899', '₹2,00,630', '₹16,719/mo eq · Save 20%'] },
+        GBP: { starter: ['£31', '£299', '£25/mo eq · Save 20%'], pro: ['£79', '£759', '£63/mo eq · Save 20%'], scale: ['£199', '£1,910', '£159/mo eq · Save 20%'] },
+        EUR: { starter: ['€36', '€345', '€29/mo eq · Save 20%'], pro: ['€92', '€883', '€74/mo eq · Save 20%'], scale: ['€229', '€2,198', '€183/mo eq · Save 20%'] },
+        AED: { starter: ['AED 143', 'AED 1,373', 'AED 114/mo eq · Save 20%'], pro: ['AED 364', 'AED 3,494', 'AED 291/mo eq · Save 20%'], scale: ['AED 915', 'AED 8,784', 'AED 732/mo eq · Save 20%'] },
+        SGD: { starter: ['S$52', 'S$502', 'S$42/mo eq · Save 20%'], pro: ['S$133', 'S$1,277', 'S$106/mo eq · Save 20%'], scale: ['S$335', 'S$3,216', 'S$268/mo eq · Save 20%'] },
+      };
+      let currentCycle = 'monthly';
+      let currentCurrency = 'USD';
+
+      function renderPricing() {
+        const isYearly = currentCycle === 'yearly';
+        mBtn.classList.toggle('active', !isYearly);
+        yBtn.classList.toggle('active', isYearly);
+        const tbl = PRICE_TABLE[currentCurrency] || PRICE_TABLE.USD;
+        const plans = ['starter', 'pro', 'scale'];
+        document.querySelectorAll('.price-card').forEach((card, idx) => {
+          const plan = plans[idx];
+          const row = tbl[plan];
+          const priceEl = card.querySelector('.price');
+          const noteEl = card.querySelector('.bill-note');
+          const btnEl = card.querySelector('.checkout-btn');
+          if (priceEl && row) {
+            priceEl.innerHTML = (isYearly ? row[1] : row[0]) + ' <span>' + (isYearly ? '/ seat / yr' : '/ seat / mo') + '</span>';
+          }
+          if (noteEl && row) {
+            noteEl.textContent = isYearly ? row[2] : 'Billed monthly';
+          }
+          if (btnEl) {
+            const payCur = currentCurrency === 'INR' ? 'INR' : 'USD';
+            btnEl.setAttribute('href', `https://avanananban.com/pricing?product=dockernel&plan=${plan}&cycle=${currentCycle}&currency=${payCur}`);
+          }
+        });
+      }
+
+      mBtn.addEventListener('click', () => { currentCycle = 'monthly'; renderPricing(); });
+      yBtn.addEventListener('click', () => { currentCycle = 'yearly'; renderPricing(); });
+      curSel.addEventListener('change', () => { currentCurrency = curSel.value; renderPricing(); });
+
+      (async () => {
+        const params = new URLSearchParams(window.location.search);
+        const qCur = params.get('currency')?.toUpperCase();
+        const qCountry = params.get('country')?.toUpperCase();
+        if (qCur && PRICE_TABLE[qCur]) {
+          currentCurrency = qCur;
+          curSel.value = qCur;
+          geoBadge.textContent = `Region: ${qCur}`;
+          return renderPricing();
+        }
+        try {
+          const res = await fetch('/api/geo' + (qCountry ? `?country=${encodeURIComponent(qCountry)}` : ''));
+          if (res.ok) {
+            const g = await res.json();
+            if (g.currency && PRICE_TABLE[g.currency]) {
+              currentCurrency = g.currency;
+              curSel.value = g.currency;
+              geoBadge.textContent = `Auto-detected: ${g.country} (${g.currency})`;
+            }
+          }
+        } catch {}
+        if (currentCurrency === 'USD') {
+          const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+          if (tz.includes('Kolkata') || tz.includes('Calcutta')) {
+            currentCurrency = 'INR';
+            curSel.value = 'INR';
+            geoBadge.textContent = 'Auto-detected: IN (INR)';
+          }
+        }
+        renderPricing();
+      })();
+    })();
+  </script>
+  <script src="/mercury-loader.js"></script>
+</body>
+</html>

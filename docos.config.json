@@ -1,0 +1,7 @@
+{
+  "name": "technical-documentation-os",
+  "preset": "all-purpose",
+  "docsDir": "docs",
+  "provider": "deterministic",
+  "updatedAt": "2026-12-14T23:42:04.424Z"
+}

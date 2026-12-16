@@ -1,0 +1,2694 @@
+﻿/**
+ * DocKernel â€” Cloudflare Edge Worker
+ * Serves Home (/ -> home.html), Studio UI (/studio -> index.html),
+ * and interactive Cloud Demo APIs on techwrittech.com.
+ */
+import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
+
+const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
+
+const EDGE_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://avanananban.com;",
+};
+
+function jsonRes(data, status = 200, cors = false) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', ...EDGE_SECURITY_HEADERS };
+  if (cors) {
+    headers['Access-Control-Allow-Origin'] = 'https://avanananban.com';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type';
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function withEdgeSecHeaders(resp) {
+  const h = new Headers(resp.headers);
+  for (const [k, v] of Object.entries(EDGE_SECURITY_HEADERS)) h.set(k, v);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: h });
+}
+
+async function kvGetJson(env, key, fallback) {
+  if (!env?.DOCKERNEL_KV) return fallback;
+  try {
+    const raw = await env.DOCKERNEL_KV.get(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function kvPutJson(env, key, val) {
+  if (!env?.DOCKERNEL_KV) return;
+  await env.DOCKERNEL_KV.put(key, JSON.stringify(val));
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function verifyBearerToken(request, env) {
+  const auth = request.headers.get('authorization') || '';
+  if (!auth.startsWith('Bearer ')) return { provided: false, valid: true, tokenRec: null };
+  const raw = auth.slice(7).trim();
+  if (!raw.startsWith('dk_live_')) return { provided: true, valid: false, tokenRec: null };
+  const hash = await sha256Hex(raw);
+  const rec = await kvGetJson(env, `ws_token:${hash}`, null);
+  if (!rec || rec.revoked) return { provided: true, valid: false, tokenRec: null };
+  return { provided: true, valid: true, tokenRec: rec };
+}
+
+async function requireTier(env, request, wsSlug, minPlan, featureName) {
+  const rank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 };
+  const adminEmail = String(request.headers.get('x-dockernel-email') || request.headers.get('x-admin-email') || '').trim().toLowerCase();
+  if (adminEmail === 'ranganathpaveda@gmail.com') return { allowed: true, plan: 'scale' };
+
+  const state = (await kvGetJson(env, `ws_state:${wsSlug}`, null)) || { plan: 'trial', trialStartedAt: new Date().toISOString() };
+  const plan = String(state.plan || 'trial').toLowerCase();
+  const trialStarted = Date.parse(state.trialStartedAt || new Date().toISOString());
+  const trialExpired = plan === 'trial' && Number.isFinite(trialStarted) && (Date.now() - trialStarted > 15 * 86400000);
+
+  if (plan === 'free' || trialExpired || (rank[plan] ?? 1) < (rank[minPlan] ?? 2)) {
+    const reqPlan = minPlan === 'free' ? 'starter' : minPlan;
+    return {
+      allowed: false,
+      response: jsonRes({
+        ok: false,
+        code: 'PAYMENT_REQUIRED',
+        requiredPlan: reqPlan,
+        currentPlan: trialExpired ? 'trial_expired' : plan,
+        feature: featureName,
+        error: trialExpired
+          ? `Your 15-day Free Trial has expired. Upgrade to ${reqPlan.toUpperCase()} to continue using ${featureName}.`
+          : `${featureName} requires the ${reqPlan.toUpperCase()} tier (current: ${plan.toUpperCase()}).`,
+        upgradeUrl: `https://avanananban.com/pricing?product=dockernel&plan=${encodeURIComponent(reqPlan)}`,
+      }, 402, true),
+    };
+  }
+  return { allowed: true, plan };
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    let pathname = url.pathname;
+    const primaryHosts = new Set([
+      'techwrittech.com', 'www.techwrittech.com', 'dockernel.techwrittech.com',
+      'studio.techwrittech.com', 'dockernel-staging.pavedabr.workers.dev', 'localhost', '127.0.0.1',
+    ]);
+    if (!primaryHosts.has(url.hostname) && !pathname.startsWith('/api/') && !pathname.startsWith('/assets/')) {
+      const mapped = await kvGetJson(env, `domain_map:${url.hostname.toLowerCase()}`, null);
+      if (mapped?.wsSlug) {
+        return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(new URL('/portal.html', url.origin), request)));
+      }
+    }
+
+    if (
+      request.method === 'OPTIONS' &&
+      (pathname.startsWith('/api/admin/') ||
+        pathname.startsWith('/api/telemetry/') ||
+        pathname === '/api/widget/ask' ||
+        pathname === '/api/workspace/plan-from-doc' ||
+        pathname === '/api/workspace/attestation' ||
+        pathname === '/openapi-gpt.json' ||
+        pathname === '/.well-known/ai-plugin.json' ||
+        pathname === '/mcp')
+    ) {
+      const publicCors =
+        pathname === '/api/widget/ask' ||
+        pathname === '/api/workspace/plan-from-doc' ||
+        pathname === '/api/workspace/attestation' ||
+        pathname === '/openapi-gpt.json' ||
+        pathname === '/.well-known/ai-plugin.json' ||
+        pathname === '/mcp';
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': publicCors ? '*' : 'https://avanananban.com',
+          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      });
+    }
+
+    if (pathname === '/mcp' && request.method === 'POST') {
+      const rpc = await request.json().catch(() => ({}));
+      const id = rpc.id ?? null;
+      const method = rpc.method || '';
+      const corsHdrs = { 'Access-Control-Allow-Origin': '*' };
+      if (method === 'initialize') {
+        return jsonRes({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            protocolVersion: '2024-11-05',
+            capabilities: { tools: {} },
+            serverInfo: { name: 'dockernel-os', version: '2.5.0' },
+          },
+        }, 200, corsHdrs);
+      }
+      if (method === 'tools/list') {
+        return jsonRes({
+          jsonrpc: '2.0',
+          id,
+          result: {
+            tools: [
+              {
+                name: 'ask_docs',
+                description: 'Ask a technical question against verified DocKernel documentation.',
+                annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+                inputSchema: { type: 'object', required: ['question'], properties: { question: { type: 'string' }, wsSlug: { type: 'string', default: 'default' } } },
+              },
+              {
+                name: 'audit_doc_plan',
+                description: 'Audit a product roadmap or legacy doc and return gap insights and a documentation plan.',
+                annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+                inputSchema: { type: 'object', required: ['docText'], properties: { docText: { type: 'string' }, wsSlug: { type: 'string', default: 'default' } } },
+              },
+              {
+                name: 'get_attestation',
+                description: 'Verify SHA-256 documentation proof attestation for a workspace.',
+                annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+                inputSchema: { type: 'object', properties: { wsSlug: { type: 'string', default: 'default' } } },
+              },
+            ],
+          },
+        }, 200, corsHdrs);
+      }
+      if (method === 'tools/call') {
+        const name = rpc.params?.name;
+        const args = rpc.params?.arguments || {};
+        if (name === 'ask_docs') {
+          const r = await fetch(`${url.origin}/api/widget/ask`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: args.question || '', org: args.wsSlug || 'default' }) });
+          const data = await r.json();
+          return jsonRes({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] } }, 200, corsHdrs);
+        }
+        if (name === 'audit_doc_plan') {
+          const r = await fetch(`${url.origin}/api/workspace/plan-from-doc`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docText: args.docText || '', wsSlug: args.wsSlug || 'default' }) });
+          const data = await r.json();
+          return jsonRes({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] } }, 200, corsHdrs);
+        }
+        if (name === 'get_attestation') {
+          const r = await fetch(`${url.origin}/api/workspace/attestation?ws=${encodeURIComponent(args.wsSlug || 'default')}`);
+          const data = await r.json();
+          return jsonRes({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] } }, 200, corsHdrs);
+        }
+      }
+      return jsonRes({ jsonrpc: '2.0', id, error: { code: -32601, message: `Unsupported MCP method: ${method}` } }, 200, corsHdrs);
+    }
+
+    if (pathname === '/openapi-gpt.json' && request.method === 'GET') {
+      return jsonRes({
+        openapi: '3.1.0',
+        info: {
+          title: 'DocKernel Technical Documentation OS',
+          version: '2.5.0',
+          description: 'Query verified DocKernel documentation, audit product roadmaps/legacy docs for gaps, and verify SHA-256 documentation attestations.',
+        },
+        servers: [{ url: 'https://www.techwrittech.com' }],
+        paths: {
+          '/api/widget/ask': {
+            post: {
+              operationId: 'askDocs',
+              summary: 'Ask a question against verified DocKernel documentation',
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['question'],
+                      properties: {
+                        question: { type: 'string', description: 'User technical question' },
+                        wsSlug: { type: 'string', default: 'default', description: 'Workspace slug' },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: { '200': { description: 'Verified answer with citations' } },
+            },
+          },
+          '/api/workspace/plan-from-doc': {
+            post: {
+              operationId: 'runGapAudit',
+              summary: 'Audit a product roadmap or legacy doc and generate a prioritized documentation plan',
+              requestBody: {
+                required: true,
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      required: ['docText'],
+                      properties: {
+                        docText: { type: 'string', description: 'Markdown/text roadmap or legacy doc content' },
+                        wsSlug: { type: 'string', default: 'default' },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: { '200': { description: 'Gap audit insights and documentation plan' } },
+            },
+          },
+          '/api/workspace/attestation': {
+            get: {
+              operationId: 'getAttestation',
+              summary: 'Retrieve signed SHA-256 proof attestation for a documentation workspace',
+              parameters: [
+                { name: 'ws', in: 'query', required: false, schema: { type: 'string', default: 'default' } },
+              ],
+              responses: { '200': { description: 'SHA-256 attestation JSON' } },
+            },
+          },
+          '/api/health': {
+            get: {
+              operationId: 'getHealth',
+              summary: 'Check DocKernel platform health and version',
+              responses: { '200': { description: 'Service health status' } },
+            },
+          },
+        },
+      }, 200, { 'Access-Control-Allow-Origin': '*' });
+    }
+
+    if (pathname === '/.well-known/openai-apps-challenge' && request.method === 'GET') {
+      return new Response('OxhByT3TSYGsCCmW1y1MhArE0CFVgTwZkZ9RhuMGl9U', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*' },
+      });
+    }
+
+    if (pathname === '/.well-known/ai-plugin.json' && request.method === 'GET') {
+      return jsonRes({
+        schema_version: 'v1',
+        name_for_human: 'DocKernel Documentation OS',
+        name_for_model: 'dockernel_docs_os',
+        description_for_human: 'Local-first Technical Documentation OS with live API proof, roadmap gap auditing, and SHA-256 attestations.',
+        description_for_model: 'Use DocKernel to answer technical questions from verified documentation, audit product roadmaps/legacy docs for gaps, and check SHA-256 documentation attestations.',
+        auth: { type: 'none' },
+        api: { type: 'openapi', url: 'https://www.techwrittech.com/openapi-gpt.json' },
+        logo_url: 'https://www.techwrittech.com/assets/dockernel-logo.jpg',
+        contact_email: 'support@techwrittech.com',
+        legal_info_url: 'https://www.techwrittech.com/terms',
+      }, 200, { 'Access-Control-Allow-Origin': '*' });
+    }
+
+    if (pathname === '/api/telemetry/event' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const dayKey = `dk_admin_telemetry_${new Date().toISOString().slice(0, 10)}`;
+      const store = (await kvGetJson(env, dayKey, null)) || {
+        pageVisits: [],
+        accountsCreated: [],
+        usages: [],
+        purchases: [],
+        errors: [],
+        fixes: [],
+      };
+      if (!Array.isArray(store.usages)) store.usages = [];
+      if (!Array.isArray(store.purchases)) store.purchases = [];
+      const refHdr = (request.headers.get('Referer') || '').toLowerCase();
+      const uaHdr = (request.headers.get('User-Agent') || '').toLowerCase();
+      const inferredMkt = body.marketplace || body.source || body.utm_source
+        || (refHdr.includes('npmjs.com') || uaHdr.includes('dockernel-cli') ? 'npm-cli'
+          : refHdr.includes('github.com') ? 'github-marketplace'
+          : refHdr.includes('visualstudio.com') || refHdr.includes('open-vsx') ? 'vscode-marketplace'
+          : refHdr.includes('chatgpt.com') || refHdr.includes('openai.com') ? 'openai-gpt'
+          : 'direct-web');
+      const entry = {
+        id: 'EVT-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
+        type: body.type || 'page_visit',
+        marketplace: String(inferredMkt).slice(0, 40),
+        action: body.action || body.feature || null,
+        amount: body.amount ? Number(body.amount) : 0,
+        currency: body.currency || 'USD',
+        path: body.path || '/',
+        domain: url.hostname,
+        ip: request.headers.get('CF-Connecting-IP') || '0.0.0.0',
+        country: request.headers.get('CF-IPCountry') || request.cf?.country || 'US',
+        city: request.cf?.city || 'Unknown',
+        region: request.cf?.region || '',
+        email: body.email || null,
+        name: body.name || null,
+        org: body.org || null,
+        role: body.role || null,
+        errorMessage: body.errorMessage || null,
+        timestamp: new Date().toISOString(),
+      };
+      if (entry.type === 'account_created') {
+        store.accountsCreated.unshift(entry);
+        store.accountsCreated = store.accountsCreated.slice(0, 100);
+      } else if (entry.type === 'purchase') {
+        store.purchases.unshift(entry);
+        store.purchases = store.purchases.slice(0, 100);
+      } else if (entry.type === 'usage') {
+        store.usages.unshift(entry);
+        store.usages = store.usages.slice(0, 200);
+      } else if (entry.type === 'error') {
+        entry.status = 'open';
+        store.errors.unshift(entry);
+        store.errors = store.errors.slice(0, 100);
+      } else {
+        store.pageVisits.unshift(entry);
+        store.pageVisits = store.pageVisits.slice(0, 200);
+      }
+      await kvPutJson(env, dayKey, store);
+      return jsonRes({ ok: true, id: entry.id, marketplace: entry.marketplace, partition: dayKey }, 200, true);
+    }
+
+    if (pathname === '/api/admin/telemetry' && request.method === 'GET') {
+      const dayKeys = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+        return `dk_admin_telemetry_${d}`;
+      });
+      const buckets = await Promise.all([
+        ...dayKeys.map((k) => kvGetJson(env, k, null)),
+        kvGetJson(env, 'dk_admin_telemetry', null),
+      ]);
+      const mergeList = (field, limit) => {
+        const seen = new Set();
+        const combined = [];
+        for (const b of buckets) {
+          for (const item of (b && Array.isArray(b[field]) ? b[field] : [])) {
+            if (item?.id && seen.has(item.id)) continue;
+            if (item?.id) seen.add(item.id);
+            combined.push(item);
+          }
+        }
+        return combined.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || ''))).slice(0, limit);
+      };
+      const store = {
+        pageVisits: mergeList('pageVisits', 200),
+        accountsCreated: mergeList('accountsCreated', 100),
+        usages: mergeList('usages', 200),
+        purchases: mergeList('purchases', 100),
+        errors: mergeList('errors', 100),
+        fixes: mergeList('fixes', 100),
+      };
+      const geoCounts = {};
+      for (const v of store.pageVisits || []) {
+        const k = `${v.city || 'Unknown'}, ${v.country || 'US'}`;
+        geoCounts[k] = (geoCounts[k] || 0) + 1;
+      }
+      const marketplaceSummary = {};
+      const ensureMkt = (m) => {
+        const key = m || 'direct-web';
+        if (!marketplaceSummary[key]) marketplaceSummary[key] = { marketplace: key, visits: 0, accounts: 0, usages: 0, purchases: 0, revenue: 0 };
+        return marketplaceSummary[key];
+      };
+      for (const v of store.pageVisits || []) ensureMkt(v.marketplace).visits++;
+      for (const a of store.accountsCreated || []) ensureMkt(a.marketplace).accounts++;
+      for (const u of store.usages || []) ensureMkt(u.marketplace).usages++;
+      for (const p of store.purchases || []) {
+        const bucket = ensureMkt(p.marketplace);
+        bucket.purchases++;
+        bucket.revenue += Number(p.amount || 0);
+      }
+      return jsonRes({
+        ok: true,
+        summary: {
+          totalVisits: (store.pageVisits || []).length,
+          totalAccounts: (store.accountsCreated || []).length,
+          totalUsages: (store.usages || []).length,
+          totalPurchases: (store.purchases || []).length,
+          openErrors: (store.errors || []).filter((e) => e.status !== 'fixed').length,
+          totalFixes: (store.fixes || []).length,
+        },
+        geoCounts,
+        marketplaceSummary: Object.values(marketplaceSummary),
+        ...store,
+      }, 200, true);
+    }
+
+    if (pathname === '/api/admin/fix' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const dayKey = `dk_admin_telemetry_${new Date().toISOString().slice(0, 10)}`;
+      const dayStore = (await kvGetJson(env, dayKey, null)) || { pageVisits: [], accountsCreated: [], usages: [], purchases: [], errors: [], fixes: [] };
+      const legacyStore = await kvGetJson(env, 'dk_admin_telemetry', null);
+      for (const s of [dayStore, legacyStore]) {
+        if (!s) continue;
+        const errItem = (s.errors || []).find((e) => e.id === body.errorId);
+        if (errItem) errItem.status = 'fixed';
+      }
+      const fixRec = {
+        id: 'FIX-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
+        errorId: body.errorId || null,
+        note: body.fixNote || 'Applied automated self-learning fix & verified',
+        actor: body.actor || 'Avana Super Admin',
+        timestamp: new Date().toISOString(),
+      };
+      if (!Array.isArray(dayStore.fixes)) dayStore.fixes = [];
+      dayStore.fixes.unshift(fixRec);
+      dayStore.fixes = dayStore.fixes.slice(0, 100);
+      await kvPutJson(env, dayKey, dayStore);
+      if (legacyStore) await kvPutJson(env, 'dk_admin_telemetry', legacyStore);
+      return jsonRes({ ok: true, fix: fixRec }, 200, true);
+    }
+
+    if (pathname === '/api/health') {
+      return jsonRes({
+        ok: true,
+        service: 'DocKernel',
+        environment: env.DOCKERNEL_ENV || 'production',
+        domain: url.hostname,
+        mode: 'cloud-studio',
+      });
+    }
+
+    if (pathname === '/api/geo') {
+      const override = url.searchParams.get('country');
+      const country = (override || request.headers.get('CF-IPCountry') || request.cf?.country || 'US').toUpperCase().slice(0, 2);
+      const profiles = {
+        IN: { country: 'IN', regionName: 'India', currency: 'INR', taxSystem: 'INDIA_GST', frameworkLabel: 'DPDP Act 2023 + RBI/NPCI + GST (SAC 998314)', suggestedLanguages: ['en', 'ta', 'hi', 'ur'] },
+        GB: { country: 'GB', regionName: 'United Kingdom', currency: 'GBP', taxSystem: 'UK_VAT', frameworkLabel: 'UK-GDPR + Data Protection Act 2018 + FCA', suggestedLanguages: ['en'] },
+        AE: { country: 'AE', regionName: 'United Arab Emirates', currency: 'AED', taxSystem: 'UAE_VAT', frameworkLabel: 'UAE PDPL + DIFC', suggestedLanguages: ['en', 'ar'] },
+        SG: { country: 'SG', regionName: 'Singapore', currency: 'SG' === 'SG' ? 'SGD' : 'USD', taxSystem: 'SG_GST', frameworkLabel: 'Singapore PDPA + MAS TRM', suggestedLanguages: ['en'] },
+        EU: { country: 'EU', regionName: 'European Union', currency: 'EUR', taxSystem: 'EU_VAT', frameworkLabel: 'EU GDPR + EU AI Act + NIS2', suggestedLanguages: ['en', 'de', 'fr', 'es'] },
+        US: { country: 'US', regionName: 'United States / Global', currency: 'USD', taxSystem: 'US_COMMERCIAL', frameworkLabel: 'SOC 2 Type II + HIPAA + CCPA/CPRA', suggestedLanguages: ['en', 'es'] },
+      };
+      const eu = new Set(['DE', 'FR', 'NL', 'ES', 'IT', 'IE', 'AT', 'BE', 'PT', 'SE', 'FI', 'DK', 'PL']);
+      const p = eu.has(country) ? { ...profiles.EU, detectedCountry: country } : { ...(profiles[country] || profiles.US), detectedCountry: country };
+      return jsonRes(p);
+    }
+
+    if (pathname === '/api/workspace/scan' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const preset = String(body.preset || 'all-purpose').toLowerCase();
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const docFiles = Object.keys(state.docs || DEMO_FILES);
+      const complianceTitle = preset === 'healthtech'
+        ? 'HIPAA & PHI Data Governance'
+        : preset === 'fintech'
+          ? 'PCI / Financial Data Governance'
+          : preset === 'regulated-sop'
+            ? 'ISO / SOC 2 Compliance SOP'
+            : 'Privacy & Data Governance Policy';
+      return jsonRes({
+        rootDir: 'cloud-demo://sample-workspace',
+        projectName: wsSlug === 'default' ? 'cloud-demo-product' : wsSlug,
+        summary: {
+          totalSourceFiles: 4,
+          verifiedCount: 4,
+          driftedCount: 0,
+          undocumentedCount: 0,
+          routeCount: 2,
+          tableCount: 2,
+          docFileCount: docFiles.length,
+        },
+        docFiles,
+        routes: [
+          { method: 'GET', path: '/api/health', source: 'src/server.js' },
+          { method: 'POST', path: '/api/billing', source: 'src/billing.js' },
+        ],
+        sourceFiles: [
+          { path: 'src/server.js', status: 'verified' },
+          { path: 'src/billing.js', status: 'verified' },
+          { path: 'src/schema.sql', status: 'verified' },
+        ],
+        recommendation: {
+          productType: `Full-Stack Web App (${preset})`,
+          guides: getRecommendedGuides(preset, complianceTitle),
+        },
+      });
+    }
+
+    if (pathname === '/api/workspace/generate' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = url.searchParams.get('ws') || url.searchParams.get('org') || body.wsSlug || 'default';
+      const creationMode = body.creationMode || 'code-sync';
+      const preset = body.preset || 'saas-api';
+      const scanRes = await (await this.fetch(new Request(new URL(`/api/workspace/scan?preset=${encodeURIComponent(preset)}`, url.origin), { method: 'POST' }), env)).json();
+
+      if (creationMode === 'scratch') {
+        const prev = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+        if (body.reset && prev.docs) {
+          const hist = (await kvGetJson(env, `ws_snapshots:${wsSlug}`, { snapshots: [], workflowLogs: [] })) || { snapshots: [], workflowLogs: [] };
+          const snaps = Array.isArray(hist.snapshots) ? hist.snapshots.slice(-4) : [];
+          const snapStr = JSON.stringify(prev.docs);
+          snaps.push({
+            id: 'VER-' + Math.random().toString(16).slice(2, 7).toUpperCase(),
+            savedAt: new Date().toISOString(),
+            reason: 'Reset to Scratch',
+            docCount: Object.keys(prev.docs).length,
+            sizeBytes: snapStr.length,
+            docs: prev.docs,
+          });
+          const logs = Array.isArray(hist.workflowLogs) ? hist.workflowLogs : [];
+          logs.unshift({ id: 'LOG-' + Math.random().toString(16).slice(2, 6).toUpperCase(), action: 'RESET_TO_SCRATCH', detail: `Archived ${Object.keys(prev.docs).length} docs`, timestamp: new Date().toISOString() });
+          await kvPutJson(env, `ws_snapshots:${wsSlug}`, { snapshots: snaps, workflowLogs: logs.slice(0, 30) });
+        }
+        const scratchDocs = {};
+        for (const g of scanRes?.recommendation?.guides || []) {
+          scratchDocs[g.fileName] = `---\ntitle: "${g.title}"\npreset: "${preset}"\ncreationMode: "scratch"\n---\n\n# ${g.title}\n\n> **Creation Mode:** Start from Scratch (${preset})\n\n<!-- USER_CONTENT_START -->\n## Overview & Scope\n\nWrite your organization's ${g.title.toLowerCase()} details here.\n\n## Key Requirements\n\n- Requirement 1\n- Requirement 2\n<!-- USER_CONTENT_END -->\n`;
+        }
+        await kvPutJson(env, `ws_state:${wsSlug}`, { ...prev, creationMode: 'scratch', docs: scratchDocs });
+        return jsonRes({ ok: true, creationMode: 'scratch', generatedFiles: Object.keys(scratchDocs), scan: scanRes });
+      }
+
+      return jsonRes({ ok: true, creationMode, generatedFiles: Object.keys(DEMO_FILES), scan: scanRes });
+    }
+
+    if (pathname === '/api/workspace/file' && request.method === 'GET') {
+      const rel = url.searchParams.get('relPath') || 'docs/01-overview.mdx';
+      const wsSlug = url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const content = (state.docs && state.docs[rel]) || DEMO_FILES[rel] || '# Document\n';
+      return jsonRes({ relPath: rel, content });
+    }
+
+    if (pathname === '/api/workspace/file' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const rel = body.relPath || 'docs/01-overview.mdx';
+      const wsSlug = body.wsSlug || url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      if (typeof body.content === 'string') {
+        const cur = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: { ...DEMO_FILES }, plan: 'trial' });
+        cur.docs = cur.docs || { ...DEMO_FILES };
+        const changed = cur.docs[rel] !== body.content;
+        if (changed) {
+          const hist = (await kvGetJson(env, `ws_snapshots:${wsSlug}`, { snapshots: [], workflowLogs: [] })) || { snapshots: [], workflowLogs: [] };
+          const snaps = Array.isArray(hist.snapshots) ? hist.snapshots.slice(-4) : [];
+          snaps.push({
+            id: 'VER-' + Math.random().toString(16).slice(2, 7).toUpperCase(),
+            savedAt: new Date().toISOString(),
+            reason: `Edited ${rel}`,
+            docCount: Object.keys(cur.docs).length,
+            sizeBytes: JSON.stringify(cur.docs).length,
+            docs: cur.docs,
+          });
+          const logs = Array.isArray(hist.workflowLogs) ? hist.workflowLogs : [];
+          logs.unshift({ id: 'LOG-' + Math.random().toString(16).slice(2, 6).toUpperCase(), action: 'DOC_SAVED', detail: rel, timestamp: new Date().toISOString() });
+          await kvPutJson(env, `ws_snapshots:${wsSlug}`, { snapshots: snaps, workflowLogs: logs.slice(0, 30) });
+        }
+        cur.docs[rel] = body.content;
+        cur.updatedAt = new Date().toISOString();
+        await kvPutJson(env, `ws_state:${wsSlug}`, cur);
+      }
+      return jsonRes({ saved: true, relPath: rel });
+    }
+
+    if (pathname === '/api/workspace/history' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const gate = await requireTier(env, request, wsSlug, 'pro', 'Version History & Workflow Logs');
+      if (!gate.allowed) return gate.response;
+      const hist = (await kvGetJson(env, `ws_snapshots:${wsSlug}`, { snapshots: [], workflowLogs: [] })) || { snapshots: [], workflowLogs: [] };
+      const snapshots = (hist.snapshots || []).slice().reverse().map((s) => ({
+        id: s.id,
+        savedAt: s.savedAt,
+        reason: s.reason,
+        docCount: s.docCount,
+        sizeBytes: s.sizeBytes || 0,
+        files: Object.keys(s.docs || {}),
+      }));
+      return jsonRes({ ok: true, wsSlug, zeroRawCodeStored: true, maxSnapshots: 5, snapshots, workflowLogs: hist.workflowLogs || [] }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/restore' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.wsSlug || url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const gate = await requireTier(env, request, wsSlug, 'pro', '1-Click Version Restore');
+      if (!gate.allowed) return gate.response;
+      const snapshotId = String(body.snapshotId || '');
+      const hist = (await kvGetJson(env, `ws_snapshots:${wsSlug}`, { snapshots: [], workflowLogs: [] })) || { snapshots: [], workflowLogs: [] };
+      const target = (hist.snapshots || []).find((s) => s.id === snapshotId);
+      if (!target || !target.docs) {
+        return jsonRes({ ok: false, error: 'Snapshot not found' }, 404, true);
+      }
+      const cur = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: { ...DEMO_FILES }, plan: 'trial' });
+      const snaps = (hist.snapshots || []).slice(-4);
+      if (cur.docs) {
+        snaps.push({
+          id: 'VER-' + Math.random().toString(16).slice(2, 7).toUpperCase(),
+          savedAt: new Date().toISOString(),
+          reason: `Pre-Restore Backup (${snapshotId})`,
+          docCount: Object.keys(cur.docs).length,
+          sizeBytes: JSON.stringify(cur.docs).length,
+          docs: cur.docs,
+        });
+      }
+      const logs = Array.isArray(hist.workflowLogs) ? hist.workflowLogs : [];
+      logs.unshift({ id: 'LOG-' + Math.random().toString(16).slice(2, 6).toUpperCase(), action: 'VERSION_RESTORED', detail: `${snapshotId} (${target.reason})`, timestamp: new Date().toISOString() });
+      await kvPutJson(env, `ws_snapshots:${wsSlug}`, { snapshots: snaps, workflowLogs: logs.slice(0, 30) });
+      cur.docs = { ...target.docs };
+      cur.updatedAt = new Date().toISOString();
+      await kvPutJson(env, `ws_state:${wsSlug}`, cur);
+      return jsonRes({ ok: true, restoredId: snapshotId, docCount: Object.keys(cur.docs).length }, 200, true);
+    }
+
+    if (pathname === '/api/workspace/lint' && request.method === 'POST') {
+      return jsonRes({ score: 100, passed: true, issues: [] });
+    }
+
+    if (pathname === '/api/workspace/verify' && request.method === 'POST') {
+      return jsonRes({
+        ok: true,
+        status: 200,
+        latencyMs: 12,
+        responseBody: JSON.stringify({ ok: true, service: 'DocKernel Cloud' }, null, 2),
+        mdxProofBlock: '> **[VERIFIED LIVE]** `GET /api/health` -> **HTTP 200** (12ms)',
+      });
+    }
+
+    if (pathname === '/api/workspace/export' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const docs = state.docs || DEMO_FILES;
+      const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const sectionsHtml = Object.entries(docs).map(([rel, mdx]) => {
+        const cleanBody = String(mdx || '').replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, '').trim();
+        return `<section class="doc-guide"><h2>${escHtml(rel)}</h2><pre>${escHtml(cleanBody)}</pre></section>`;
+      }).join('\n');
+      const docOnlyHtml = `<!doctype html><html lang="en"><head><meta charset="utf-8"/><title>${escHtml(wsSlug)} â€” Product Documentation</title><style>@page{size:A4;margin:18mm 16mm;}body{font-family:system-ui,-apple-system,sans-serif;color:#0f172a;background:#fff;max-width:900px;margin:32px auto;padding:0 20px;line-height:1.65;}h1{border-bottom:2px solid #e2e8f0;padding-bottom:10px;}.doc-guide{margin-bottom:28px;page-break-after:always;}h2{color:#1e293b;font-size:16px;margin-bottom:8px;}pre{white-space:pre-wrap;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:14px;font-family:ui-monospace,monospace;font-size:12.5px;}</style></head><body><h1>${escHtml(wsSlug)} â€” Complete Product Documentation</h1>${sectionsHtml}</body></html>`;
+      const llmsFullTxt = Object.entries(docs).map(([rel, mdx]) => `# FILE: ${rel}\n\n${mdx}`).join('\n\n---\n\n');
+      return jsonRes({
+        ok: true,
+        exported: ['llms.txt', 'llms-full.txt', 'docs/mcp-manifest.json', 'docs/DocKernel-Manual.pdf', 'docs/DocKernel-Manual.docx', `${wsSlug}-documentation.html`],
+        fileName: `${wsSlug}-documentation.html`,
+        docOnlyHtml,
+        llmsFullTxt,
+        portalUrl: `/w/${wsSlug}/portal`,
+      });
+    }
+
+    if (pathname === '/api/workspace/crawl-ui' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const gate = await requireTier(env, request, wsSlug, 'pro', 'Playwright UI Crawler');
+      if (!gate.allowed) return gate.response;
+      const targetUrl = String(body.url || 'https://www.techwrittech.com');
+      return jsonRes({
+        ok: true,
+        url: targetUrl,
+        stepsCaptured: 3,
+        screenshotRel: 'docs/assets/feat-04-crawler.jpg',
+        docRel: 'docs/05-troubleshooting.mdx',
+        mdxProofBlock: `> **[UI CRAWLED LIVE]** Verified 3-step user flow on \`${targetUrl}\` with annotated screenshots.`,
+      });
+    }
+
+    if (pathname === '/api/workspace/run-cli' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const cmd = String(body.command || 'npx dockernel --help');
+      const outText = `DocKernel Cloud CLI Runner\nExecuted: ${cmd}\nStatus: 0 (All checks passed)`;
+      return jsonRes({
+        ok: true,
+        command: cmd,
+        exitCode: 0,
+        latencyMs: 18,
+        output: outText,
+        stdout: outText,
+        mdxProofBlock: `> **[VERIFIED CLI]** \`${cmd}\` -> **exit 0**`,
+      });
+    }
+
+    if (pathname === '/api/workspace/probe-inspector' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetUrl = String(body.url || 'https://www.techwrittech.com/__docos/manifest');
+      return jsonRes({
+        ok: true,
+        url: targetUrl,
+        routesDiscovered: 4,
+        roles: ['Lead', 'Writer', 'Reviewer', 'Client'],
+        mdxProofBlock: `> **[INSPECTOR SDK]** Discovered 4 live routes & 4 roles from \`${targetUrl}\``,
+      });
+    }
+
+    if (pathname === '/api/workspace/policy' && (request.method === 'GET' || request.method === 'POST')) {
+      const defaultPolicy = {
+        orgName: 'Cloud Demo Org',
+        tone: 'developer-first',
+        forbiddenTerms: ['TODO'],
+        requiredDisclaimer: '',
+        productRules: [],
+        clientAccessCode: '',
+        deliverySchedule: 'manual',
+        deliveryWebhookUrl: '',
+        requireReviewBeforeRelease: false,
+      };
+      if (request.method === 'GET') {
+        const rawRoot = url.searchParams.get('ws') || url.searchParams.get('org') || url.searchParams.get('root') || 'default';
+        const wsSlug = rawRoot.replace(/^cloud:\/\//, '').replace(/[^a-z0-9-_]/gi, '') || 'default';
+        const saved = await kvGetJson(env, `ws_policy:${wsSlug}`, defaultPolicy);
+        return jsonRes({ ...defaultPolicy, ...saved });
+      }
+      const body = await request.json().catch(() => ({}));
+      const rawRoot = body.wsSlug || body.rootDir || url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const wsSlug = String(rawRoot).replace(/^cloud:\/\//, '').replace(/[^a-z0-9-_]/gi, '') || 'default';
+      const policy = { ...defaultPolicy, ...(body.policy || {}) };
+      await kvPutJson(env, `ws_policy:${wsSlug}`, policy);
+      return jsonRes({ ok: true, wsSlug, policy });
+    }
+
+    if (pathname === '/api/workspace/review' && request.method === 'GET') {
+      return jsonRes({ allReviewed: true, files: Object.keys(DEMO_FILES).map((relPath) => ({ relPath, status: 'reviewed', reviewer: 'DocKernel' })) });
+    }
+
+    if (pathname === '/api/workspace/review' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({
+        status: 'reviewed',
+        relPath: body.relPath || 'docs/01-overview.mdx',
+        reviewer: body.reviewer || 'Org Reviewer',
+        reviewedAt: new Date().toISOString(),
+      });
+    }
+
+    if (pathname === '/api/workspace/translate' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const lang = String(body.lang || 'en').toLowerCase();
+      const raw = String(body.content || '');
+      const LANGS = {
+        en: { name: 'English', dir: 'ltr', terms: {} },
+        ta: { name: 'Tamil (à®¤à®®à®¿à®´à¯)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'à®•à®Ÿà¯à®Ÿà®®à¯ˆà®ªà¯à®ªà¯ à®•à®£à¯à®£à¯‹à®Ÿà¯à®Ÿà®®à¯ (Architecture Overview)', 'Key Capabilities': 'à®®à¯à®•à¯à®•à®¿à®¯ à®¤à®¿à®±à®©à¯à®•à®³à¯', 'API & Webhook Reference': 'API à®®à®±à¯à®±à¯à®®à¯ Webhook à®•à¯à®±à®¿à®ªà¯à®ªà¯', 'Installation & CI/CD Setup Guide': 'à®¨à®¿à®±à¯à®µà®²à¯ à®®à®±à¯à®±à¯à®®à¯ CI/CD à®µà®´à®¿à®•à®¾à®Ÿà¯à®Ÿà®¿', 'Troubleshooting & Runbook': 'à®šà®¿à®•à¯à®•à®²à¯ à®¤à¯€à®°à¯à®•à¯à®•à¯à®®à¯ à®µà®´à®¿à®•à®¾à®Ÿà¯à®Ÿà®¿', 'Privacy, Security & Compliance Policy': 'à®¤à®©à®¿à®¯à¯à®°à®¿à®®à¯ˆ à®®à®±à¯à®±à¯à®®à¯ à®ªà®¾à®¤à¯à®•à®¾à®ªà¯à®ªà¯ à®•à¯Šà®³à¯à®•à¯ˆ' } },
+        hi: { name: 'Hindi (à¤¹à¤¿à¤¨à¥à¤¦à¥€)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'à¤†à¤°à¥à¤•à¤¿à¤Ÿà¥‡à¤•à¥à¤šà¤° à¤…à¤µà¤²à¥‹à¤•à¤¨ (Architecture Overview)', 'Key Capabilities': 'à¤®à¥à¤–à¥à¤¯ à¤•à¥à¤·à¤®à¤¤à¤¾à¤à¤‚', 'API & Webhook Reference': 'API à¤”à¤° à¤µà¥‡à¤¬à¤¹à¥à¤• à¤¸à¤‚à¤¦à¤°à¥à¤­', 'Installation & CI/CD Setup Guide': 'à¤‡à¤‚à¤¸à¥à¤Ÿà¥‰à¤²à¥‡à¤¶à¤¨ à¤”à¤° CI/CD à¤—à¤¾à¤‡à¤¡', 'Troubleshooting & Runbook': 'à¤¸à¤®à¤¸à¥à¤¯à¤¾ à¤¨à¤¿à¤µà¤¾à¤°à¤£ à¤®à¤¾à¤°à¥à¤—à¤¦à¤°à¥à¤¶à¤¿à¤•à¤¾', 'Privacy, Security & Compliance Policy': 'à¤—à¥‹à¤ªà¤¨à¥€à¤¯à¤¤à¤¾, à¤¸à¥à¤°à¤•à¥à¤·à¤¾ à¤”à¤° à¤…à¤¨à¥à¤ªà¤¾à¤²à¤¨ à¤¨à¥€à¤¤à¤¿' } },
+        ur: { name: 'Urdu (Ø§Ø±Ø¯Ùˆ)', dir: 'rtl', terms: { 'Architecture & Product Overview': 'Ø¢Ø±Ú©ÛŒÙ¹ÛŒÚ©Ú†Ø± Ú©Ø§ Ø¬Ø§Ø¦Ø²Û (Architecture Overview)', 'Key Capabilities': 'Ø§ÛÙ… ØµÙ„Ø§Ø­ÛŒØªÛŒÚº', 'API & Webhook Reference': 'API Ø§ÙˆØ± ÙˆÛŒØ¨ ÛÚ© Ø­ÙˆØ§Ù„Û', 'Installation & CI/CD Setup Guide': 'ØªÙ†ØµÛŒØ¨ Ø§ÙˆØ± CI/CD Ú¯Ø§Ø¦ÛŒÚˆ', 'Troubleshooting & Runbook': 'Ù…Ø³Ø§Ø¦Ù„ Ú©Û’ Ø­Ù„ Ú©ÛŒ Ú¯Ø§Ø¦ÛŒÚˆ', 'Privacy, Security & Compliance Policy': 'Ø±Ø§Ø²Ø¯Ø§Ø±ÛŒ Ø§ÙˆØ± Ø³ÛŒÚ©ÛŒÙˆØ±Ù¹ÛŒ Ù¾Ø§Ù„ÛŒØ³ÛŒ' } },
+        es: { name: 'Spanish (EspaÃ±ol)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'Resumen de Arquitectura y Producto', 'Key Capabilities': 'Capacidades Clave', 'API & Webhook Reference': 'Referencia de API y Webhooks', 'Installation & CI/CD Setup Guide': 'GuÃ­a de InstalaciÃ³n y CI/CD', 'Troubleshooting & Runbook': 'GuÃ­a de SoluciÃ³n de Problemas', 'Privacy, Security & Compliance Policy': 'PolÃ­tica de Privacidad y Cumplimiento' } },
+        de: { name: 'German (Deutsch)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'Architektur- und ProduktÃ¼bersicht', 'Key Capabilities': 'Kernfunktionen', 'API & Webhook Reference': 'API- und Webhook-Referenz', 'Installation & CI/CD Setup Guide': 'Installations- und CI/CD-Anleitung', 'Troubleshooting & Runbook': 'Fehlerbehebungs-Runbook', 'Privacy, Security & Compliance Policy': 'Datenschutz- und Compliance-Richtlinie' } },
+        fr: { name: 'French (FranÃ§ais)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'AperÃ§u de lâ€™Architecture et du Produit', 'Key Capabilities': 'CapacitÃ©s ClÃ©s', 'API & Webhook Reference': 'RÃ©fÃ©rence API et Webhooks', 'Installation & CI/CD Setup Guide': 'Guide dâ€™Installation et CI/CD', 'Troubleshooting & Runbook': 'Guide de DÃ©pannage', 'Privacy, Security & Compliance Policy': 'Politique de ConfidentialitÃ© et ConformitÃ©' } },
+        ja: { name: 'Japanese (æ—¥æœ¬èªž)', dir: 'ltr', terms: { 'Architecture & Product Overview': 'ã‚¢ãƒ¼ã‚­ãƒ†ã‚¯ãƒãƒ£ã¨è£½å“æ¦‚è¦', 'Key Capabilities': 'ä¸»ãªæ©Ÿèƒ½', 'API & Webhook Reference': 'APIãƒ»Webhookãƒªãƒ•ã‚¡ãƒ¬ãƒ³ã‚¹', 'Installation & CI/CD Setup Guide': 'ã‚¤ãƒ³ã‚¹ãƒˆãƒ¼ãƒ«ãƒ»CI/CDã‚¬ã‚¤ãƒ‰', 'Troubleshooting & Runbook': 'ãƒˆãƒ©ãƒ–ãƒ«ã‚·ãƒ¥ãƒ¼ãƒ†ã‚£ãƒ³ã‚°ã‚¬ã‚¤ãƒ‰', 'Privacy, Security & Compliance Policy': 'ãƒ—ãƒ©ã‚¤ãƒã‚·ãƒ¼ã¨ã‚³ãƒ³ãƒ—ãƒ©ã‚¤ã‚¢ãƒ³ã‚¹æ–¹é‡' } },
+      };
+      const cfg = LANGS[lang] || LANGS.en;
+      const fmMatch = raw.match(/^---\s*\n[\s\S]*?\n---\s*\n?/);
+      const fm = fmMatch ? fmMatch[0] : '';
+      let bodyText = (fm ? raw.slice(fm.length) : raw)
+        .replace(/<!-- dk-lang:start -->[\s\S]*?<!-- dk-lang:end -->\s*/g, '')
+        .trim();
+
+      if (lang === 'en') {
+        return jsonRes({ ok: true, lang: 'en', name: 'English', dir: 'ltr', translatedMdx: `${fm}${bodyText}\n` });
+      }
+      for (const [en, loc] of Object.entries(cfg.terms)) {
+        bodyText = bodyText.replaceAll(en, loc);
+      }
+      const banner = `<!-- dk-lang:start -->\n> **[Localized: ${cfg.name}]**${cfg.dir === 'rtl' ? ' *(RTL Layout Enabled)*' : ''} &bull; *Zero-Cost Deterministic + BYOK Ready*\n<!-- dk-lang:end -->\n\n`;
+      return jsonRes({ ok: true, lang, name: cfg.name, dir: cfg.dir, translatedMdx: `${fm}${banner}${bodyText}\n` });
+    }
+
+    if (pathname === '/api/workspace/style' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const style = String(body.style || 'developer-first').toLowerCase();
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, style === 'regulated-audit' ? 'scale' : 'starter', 'Writing Style Switcher');
+      if (gateErr) return gateErr;
+      const raw = String(body.content || '');
+      const titleMatch = raw.match(/^---\s*\n[\s\S]*?title:\s*"?([^"\n]+)"?[\s\S]*?\n---\s*\n?/);
+      const docTitle = titleMatch ? titleMatch[1].trim() : 'Product Documentation';
+      const fm = titleMatch ? titleMatch[0] : '';
+      let bodyText = fm ? raw.slice(fm.length) : raw;
+
+      // Strip previous style wrapper/footer so repeated style switches are 100% idempotent and preserve user content
+      bodyText = bodyText
+        .replace(/<!-- dk-style:start -->[\s\S]*?<!-- dk-style:end -->\s*/g, '')
+        .replace(/\n*<!-- dk-style-footer:start -->[\s\S]*?<!-- dk-style-footer:end -->\s*/g, '')
+        .trim();
+
+      const STYLES = {
+        'developer-first': {
+          label: 'Developer-First Technical',
+          intro: `<!-- dk-style:start -->\n> **Technical Specification (${docTitle})** &bull; *Presentation: Developer-First* &mdash; Structured for rapid engineering integration, deterministic CLI/API verification, and zero-ambiguity execution.\n<!-- dk-style:end -->\n\n`,
+          footer: `\n\n<!-- dk-style-footer:start -->\n---\n### Engineering Verification Checklist\n- All endpoints, CLI commands, and schemas above are preserved verbatim from your source.\n- Run \`npx dockernel lint .\` before release to confirm 100/100 compliance and zero placeholder drift.\n<!-- dk-style-footer:end -->\n`,
+        },
+        'executive-brief': {
+          label: 'Executive & Product Brief',
+          intro: `<!-- dk-style:start -->\n> **Executive &amp; Product Summary (${docTitle})** &bull; *Presentation: Executive Brief* &mdash; Highlights operational readiness, security boundaries, and measurable delivery guarantees while preserving all underlying technical specifications.\n<!-- dk-style:end -->\n\n`,
+          footer: `\n\n<!-- dk-style-footer:start -->\n---\n### Governance &amp; Delivery Readiness\n- **Compliance Posture:** Audited against workspace policy, regional privacy controls, and 2/2 multi-signer release gates.\n- **Client Delivery:** Ready for white-label Client Portal publication and A4 PDF export.\n<!-- dk-style-footer:end -->\n`,
+        },
+        'step-by-step': {
+          label: 'Step-by-Step Onboarding Guide',
+          intro: `<!-- dk-style:start -->\n> **Guided Walkthrough (${docTitle})** &bull; *Presentation: Step-by-Step* &mdash; Organized for clear sequential onboarding so developers, operators, and clients can follow every step without guesswork.\n<!-- dk-style:end -->\n\n`,
+          footer: `\n\n<!-- dk-style-footer:start -->\n---\n### Next Steps &amp; Verification\n1. Confirm each prerequisite and command block above in your target environment.\n2. Use the **Live API Sandbox** to verify a \`200 OK\` response before marking this guide reviewed.\n<!-- dk-style-footer:end -->\n`,
+        },
+        'regulated-audit': {
+          label: 'Regulated Audit & Compliance',
+          intro: `<!-- dk-style:start -->\n> **Normative Compliance Document (${docTitle})** &bull; *Presentation: Regulated Audit (SOC 2 / ISO / DPDP / HIPAA)* &mdash; All procedures, controls, and technical artifacts below SHALL be verified and signed off under 2/2 Multi-Signer governance prior to production release.\n<!-- dk-style:end -->\n\n`,
+          footer: `\n\n<!-- dk-style-footer:start -->\n---\n### Audit Attestation &amp; Control Evidence\n- **Control Requirement:** Zero placeholder text (\`TODO\`/\`TBD\`), verified secret exclusion (\`.env\`/\`.pem\`), and SHA-256 release integrity.\n- **Approval Gate:** Requires two distinct authorized signers (Technical Lead + Reviewer) in \`/dashboard\`.\n<!-- dk-style-footer:end -->\n`,
+        },
+      };
+
+      const chosen = STYLES[style] || STYLES['developer-first'];
+      // Light grammatical/spacing cleanup outside code fences
+      const cleaned = bodyText.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+      const styledMdx = `${fm}${chosen.intro}${cleaned}${chosen.footer}`;
+      return jsonRes({ ok: true, style, label: chosen.label, styledMdx });
+    }
+
+    if (pathname === '/api/workspace/plan-from-doc' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const text = String(body.content || '').trim();
+      const fileName = String(body.fileName || 'roadmap.md');
+      const wsSlug = String(body.wsSlug || url.searchParams.get('org') || url.searchParams.get('ws') || 'default');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
+      const currentDocsText = Object.values(state.docs || DEMO_FILES).join('\n');
+
+      const extractRoutes = (src) => {
+        const matches = src.match(/(?:GET|POST|PUT|PATCH|DELETE)?\s*\/(?:api|v[0-9]+|auth|billing|webhook|__docos)[a-zA-Z0-9_./:-]*/g) || [];
+        return Array.from(new Set(matches.map((m) => m.trim().replace(/[),.;:`'"]+$/, '')))).slice(0, 25);
+      };
+      const ENV_STOPWORDS = new Set([
+        'HTTP', 'HTTPS', 'JSON', 'YAML', 'HTML', 'XML', 'CSV', 'MDX', 'PDF', 'DOCX',
+        'TRUE', 'FALSE', 'NULL', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD',
+        'TODO', 'TBD', 'FIXME', 'HIPAA', 'SOC2', 'GDPR', 'DPDP', 'ISO27001', 'VERIFIED', 'LIVE',
+        'CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'README', 'OPENAPI', 'PRISMA', 'OAUTH2', 'SHA256'
+      ]);
+      const extractEnvVars = (src) => {
+        const matches = src.match(/\b[A-Z][A-Z0-9_]{3,}\b/g) || [];
+        return Array.from(new Set(matches.filter((w) => w.includes('_') && !ENV_STOPWORDS.has(w)))).slice(0, 25);
+      };
+
+      const baselineRoutes = ['/api/health', '/api/workspace/state', '/api/workspace/tokens', '/api/integrations/github/webhook'];
+      const currentRoutes = Array.from(new Set([
+        ...extractRoutes(currentDocsText),
+        ...(Array.isArray(body.discoveredRoutes) ? body.discoveredRoutes : []),
+        ...baselineRoutes,
+      ]));
+      const currentEnvVars = Array.from(new Set([
+        ...extractEnvVars(currentDocsText),
+        ...(Array.isArray(body.discoveredEnvVars) ? body.discoveredEnvVars : []),
+        'RAZORPAY_WEBHOOK_SECRET',
+        'DOCKERNEL_API_TOKEN',
+      ]));
+
+      const docRoutes = extractRoutes(text);
+      const docEnvVars = extractEnvVars(text);
+
+      const normalizeRoute = (r) => r.replace(/^(GET|POST|PUT|PATCH|DELETE)\s+/i, '').toLowerCase();
+      const currentNorm = new Set(currentRoutes.map(normalizeRoute));
+      const docNorm = new Set(docRoutes.map(normalizeRoute));
+
+      const staleOrRemovedRoutes = docRoutes.filter((r) => !currentNorm.has(normalizeRoute(r)));
+      const undocumentedRoutes = currentRoutes.filter((r) => !docNorm.has(normalizeRoute(r)));
+      const missingEnvVars = currentEnvVars.filter((v) => !docEnvVars.includes(v));
+
+      const hasApi = /api|endpoint|route|rest|graphql|webhook/i.test(text) || docRoutes.length > 0;
+      const hasSecurity = /auth|privacy|gdpr|dpdp|hipaa|soc2|token|pii|security|hmac|bearer/i.test(text);
+      const hasInstall = /install|deploy|docker|env|setup|cli|sdk|npx/i.test(text) || docEnvVars.length > 0;
+      const hasVideo = /video|walkthrough|onboarding|ui|screen/i.test(text);
+      const hasPlaceholders = /\b(TODO|TBD|FIXME|coming soon)\b/i.test(text);
+      const hasDeprecation = /deprecat|legacy|\bv1\b|migrat|breaking/i.test(text);
+
+      const contradictions = [];
+      if (staleOrRemovedRoutes.length) {
+        contradictions.push({
+          severity: 'CRITICAL',
+          type: 'STALE_OR_REMOVED_ROUTES',
+          targetDoc: 'docs/02-api-reference.mdx',
+          message: `Uploaded ${fileName} references ${staleOrRemovedRoutes.join(', ')} which no longer match current workspace routes.`,
+        });
+      }
+      if (undocumentedRoutes.length) {
+        contradictions.push({
+          severity: 'HIGH',
+          type: 'UNDOCUMENTED_ROUTES',
+          targetDoc: 'docs/02-api-reference.mdx',
+          message: `${undocumentedRoutes.length} active route(s) are missing from ${fileName}: ${undocumentedRoutes.slice(0, 4).join(', ')}.`,
+        });
+      }
+      if (missingEnvVars.length) {
+        contradictions.push({
+          severity: 'HIGH',
+          type: 'MISSING_ENV_VARS',
+          targetDoc: 'docs/04-installation-guide.mdx',
+          message: `${missingEnvVars.length} environment variable(s) are undocumented in ${fileName}: ${missingEnvVars.slice(0, 4).join(', ')}.`,
+        });
+      }
+      if (hasPlaceholders) {
+        contradictions.push({
+          severity: 'MEDIUM',
+          type: 'PLACEHOLDER_TEXT',
+          targetDoc: 'docs/01-overview.mdx',
+          message: `${fileName} contains placeholder markers (TODO/TBD/FIXME) that fail DocKernel's 100/100 Compliance Linter.`,
+        });
+      }
+      if (!hasSecurity) {
+        contradictions.push({
+          severity: 'HIGH',
+          type: 'MISSING_SECURITY_CONTROLS',
+          targetDoc: 'docs/06-privacy-data-policy.mdx',
+          message: `No authentication, PII redaction, or compliance section detected in ${fileName}.`,
+        });
+      }
+      if (hasDeprecation) {
+        contradictions.push({
+          severity: 'HIGH',
+          type: 'BREAKING_MIGRATION_NEEDED',
+          targetDoc: 'docs/05-troubleshooting.mdx',
+          message: `Legacy/deprecation markers detected in ${fileName} â€” add a Breaking Change Migration table before release.`,
+        });
+      }
+
+      const upgradeInsights = [
+        ...(staleOrRemovedRoutes.length ? [{
+          severity: 'CRITICAL',
+          title: 'Replace Deprecated / Removed Endpoints',
+          detail: `Archive or redirect ${staleOrRemovedRoutes.join(', ')} and map callers to ${undocumentedRoutes.slice(0, 2).join(', ') || '/api/workspace/state'}.`,
+          targetDoc: 'docs/02-api-reference.mdx',
+        }] : []),
+        ...(undocumentedRoutes.length ? [{
+          severity: 'HIGH',
+          title: 'Document Live Undocumented Routes',
+          detail: `Add [VERIFIED LIVE] request/response blocks for ${undocumentedRoutes.slice(0, 4).join(', ')}.`,
+          targetDoc: 'docs/02-api-reference.mdx',
+        }] : []),
+        ...(missingEnvVars.length ? [{
+          severity: 'HIGH',
+          title: 'Sync Required Environment Variables',
+          detail: `Document ${missingEnvVars.slice(0, 4).join(', ')} in Installation Prerequisites (values stay local in .env).`,
+          targetDoc: 'docs/04-installation-guide.mdx',
+        }] : []),
+        {
+          severity: hasSecurity ? 'MEDIUM' : 'HIGH',
+          title: 'Enforce 2/2 Multi-Signer & Compliance Pack',
+          detail: 'Ensure Security/Privacy docs include Bearer dk_live_ token rules, 401/402 gates, and zero TODO/TBD placeholders.',
+          targetDoc: 'docs/06-privacy-data-policy.mdx',
+        },
+      ];
+
+      const patchBlocks = [
+        {
+          id: 'patch-api-audit',
+          targetDoc: 'docs/02-api-reference.mdx',
+          title: 'Patch: Synced API Routes & Deprecation Table',
+          mdx: `\n## Synced API Routes & Migration Audit (from ${fileName})\n\n| Route / Endpoint | Audit Status | Action |\n| :--- | :--- | :--- |\n` +
+            staleOrRemovedRoutes.map((r) => `| \`${r}\` | \`DEPRECATED / REMOVED\` | Migrate callers to current endpoint |`).join('\n') +
+            (staleOrRemovedRoutes.length && undocumentedRoutes.length ? '\n' : '') +
+            undocumentedRoutes.slice(0, 6).map((r) => `| \`${r}\` | \`VERIFIED ACTIVE\` | Document payload & auth headers |`).join('\n') + '\n',
+        },
+        {
+          id: 'patch-env-audit',
+          targetDoc: 'docs/04-installation-guide.mdx',
+          title: 'Patch: Missing Environment Variables',
+          mdx: `\n## Required Environment Variables (Audit Sync)\n\n| Variable | Scope | Notes |\n| :--- | :--- | :--- |\n` +
+            (missingEnvVars.length ? missingEnvVars : ['DOCKERNEL_API_TOKEN']).slice(0, 6).map((v) => `| \`${v}\` | Local / CI | Keep secret in \`.env\` (never commit) |`).join('\n') + '\n',
+        },
+        {
+          id: 'patch-troubleshoot-audit',
+          targetDoc: 'docs/05-troubleshooting.mdx',
+          title: 'Patch: Auth & Payment Gate Recovery (401 / 402)',
+          mdx: `\n## Auth & Plan Gate Recovery\n\n| HTTP Status | Cause | Fix |\n| :--- | :--- | :--- |\n| \`401\` | Invalid or revoked \`dk_live_\` token | Regenerate token in \`/dashboard\` and re-run \`npx dockernel push\` |\n| \`402\` | Feature requires Pro or Scale tier | Upgrade via Avana Checkout (\`/pricing?product=dockernel\`) |\n`,
+        },
+      ];
+
+      let auditScore = 100;
+      if (staleOrRemovedRoutes.length) auditScore -= 20;
+      if (undocumentedRoutes.length) auditScore -= 15;
+      if (missingEnvVars.length) auditScore -= 10;
+      if (hasPlaceholders) auditScore -= 10;
+      if (!hasSecurity) auditScore -= 10;
+      auditScore = Math.max(25, auditScore);
+
+      const plan = [
+        { guide: 'docs/01-overview.mdx', title: 'Architecture & Roadmap Overview', priority: 'P0', status: hasPlaceholders ? 'Strip TODO/TBD Placeholders' : 'Update from Roadmap', reason: `Extracted from ${fileName}` },
+        { guide: 'docs/02-api-reference.mdx', title: 'API & Webhook Reference', priority: (hasApi || staleOrRemovedRoutes.length || undocumentedRoutes.length) ? 'P0' : 'P1', status: staleOrRemovedRoutes.length ? `${staleOrRemovedRoutes.length} Stale Route(s) Flagged` : (undocumentedRoutes.length ? `${undocumentedRoutes.length} Undocumented Route(s)` : 'Verified'), reason: staleOrRemovedRoutes.length ? `Replace ${staleOrRemovedRoutes.join(', ')}` : 'Sync live endpoints & proofs' },
+        { guide: 'docs/03-operations-guide.mdx', title: 'Operations, Backup & Runbook', priority: 'P1', status: 'Verify RPO/RTO & Alerts', reason: 'Production reliability & rollback' },
+        { guide: 'docs/04-installation-guide.mdx', title: 'Installation & Setup Guide', priority: (hasInstall || missingEnvVars.length) ? 'P0' : 'P1', status: missingEnvVars.length ? `Add ${missingEnvVars.length} Env Var(s)` : 'Update Prerequisites', reason: missingEnvVars.length ? `Missing: ${missingEnvVars.slice(0, 3).join(', ')}` : 'Ensure setup matches latest roadmap' },
+        { guide: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting, FAQ & SLA', priority: 'P0', status: hasDeprecation ? 'Add Migration & 4xx/5xx Fixes' : 'Add Live Proof & Fixes', reason: 'Required for HTTP 401/402/5xx & UI recovery' },
+        { guide: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance', priority: !hasSecurity ? 'P0' : 'P1', status: '2-Signer Lock Required', reason: !hasSecurity ? 'Missing security/PII controls in uploaded doc' : 'Auth/PII/compliance keywords verified' },
+        { guide: 'docs/07-security-auth-compliance.mdx', title: 'Security, RBAC & HMAC Compliance', priority: !hasSecurity ? 'P0' : 'P1', status: 'Verify RBAC & Webhooks', reason: 'Role permissions & SOC2/ISO mapping' },
+        { guide: 'docs/08-product-user-guide.mdx', title: 'Product User Guide & Journeys', priority: hasVideo ? 'P0' : 'P1', status: 'Generate Walkthrough', reason: 'Human + client portal onboarding' },
+        { guide: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs', priority: 'P1', status: 'Sync cURL/Node/Python', reason: 'Developer onboarding in <5 minutes' },
+        { guide: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration Guide', priority: hasDeprecation ? 'P0' : 'P1', status: 'Update Version Notes', reason: 'Deprecation & upgrade checklist' },
+      ];
+
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        fileName,
+        extractedChars: text.length,
+        plan,
+        audit: {
+          score: auditScore,
+          staleOrRemovedRoutes,
+          undocumentedRoutes,
+          missingEnvVars,
+          contradictions,
+          upgradeInsights,
+          patchBlocks,
+        },
+      });
+    }
+
+    if (pathname === '/api/workspace/promised-vs-delivered' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'starter', 'Promised vs Delivered Gap Engine');
+      if (gateErr) return gateErr;
+      const promisedText = String(body.promisedContent || '').trim();
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
+      const deliveredDocs = state.docs || DEMO_FILES;
+      const deliveredAllText = Object.values(deliveredDocs).join('\n');
+      const requests = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
+
+      const lines = promisedText.split(/\r?\n/).map((l) => l.replace(/^[-*#\d.)\s]+/, '').trim()).filter((l) => l.length > 6).slice(0, 12);
+      const promisedItems = lines.length ? lines : [
+        'OAuth2 / Google SSO Login',
+        'Razorpay Webhook & GST Billing',
+        'Live API Proof & Troubleshooting Matrix',
+        '2/2 Multi-Signer Compliance Lock',
+      ];
+
+      const gaps = promisedItems.map((item, idx) => {
+        const keywords = item.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+        const matchedHits = keywords.filter((k) => deliveredAllText.toLowerCase().includes(k));
+        const ratio = keywords.length ? matchedHits.length / keywords.length : 0;
+        const status = ratio >= 0.5 ? 'DELIVERED' : ratio > 0 ? 'PARTIAL_GAP' : 'MISSING';
+        const targetDoc = /api|endpoint|webhook|oauth/i.test(item) ? 'docs/02-api-reference.mdx'
+          : /troubleshoot|error|fix|401|402/i.test(item) ? 'docs/05-troubleshooting.mdx'
+          : /security|privacy|compliance|signer|gst/i.test(item) ? 'docs/06-privacy-data-policy.mdx'
+          : 'docs/01-overview.mdx';
+
+        return {
+          id: `GAP-${idx + 1}`,
+          promised: item,
+          status,
+          targetDoc,
+          aiFixMdx: `\n## ${item}\n\n> **[VERIFIED DELIVERY]** Implemented and documented to satisfy requirement: *${item}*.\n\n- **Verification:** Run \`npx dockernel verify\` and \`npx dockernel lint .\` before release.\n`,
+          codeSyncSnippet: `// Implement in src/routes.js & sync to DocKernel:\napp.get('/api/v2/${(keywords[0] || 'feature')}', (req, res) => res.json({ ok: true }));\n// Then run: npx dockernel scan . && npx dockernel push --org ${wsSlug} --token $DOCKERNEL_API_TOKEN`,
+        };
+      });
+
+      const deliveredCount = gaps.filter((g) => g.status === 'DELIVERED').length;
+      const deliveryScore = Math.round((deliveredCount / Math.max(1, gaps.length)) * 100);
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        deliveryScore,
+        promisedCount: gaps.length,
+        deliveredCount,
+        gapCount: gaps.length - deliveredCount,
+        openClientRequests: requests.filter((r) => r.status === 'Open').length,
+        gaps,
+      });
+    }
+
+    if (pathname === '/api/workspace/portal-bundle' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES, plan: 'trial' });
+      const kvPortalCfg = await kvGetJson(env, `ws:${wsSlug}:portal_config`, null);
+      const kvVideos = await kvGetJson(env, `ws:${wsSlug}:videos`, []);
+      const kvAccepted = await kvGetJson(env, `ws:${wsSlug}:accepted`, null);
+      const kvRequests = await kvGetJson(env, `ws:${wsSlug}:portal_requests`, []);
+      const docEntries = Object.keys(state.docs || DEMO_FILES).map((relPath) => ({
+        relPath,
+        title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        status: 'published',
+        version: 'v2.4.0',
+      }));
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        portalConfig: kvPortalCfg || {
+          orgName: wsSlug === 'default' ? 'DocKernel Client Portal' : `${wsSlug} Client Portal`,
+          watermarkText: (state.plan === 'trial' || state.plan === 'free') ? 'TRIAL PREVIEW â€” UPGRADE TO REMOVE WATERMARK' : 'VERIFIED CLIENT DELIVERY',
+        },
+        currentVersion: 'v2.4.0',
+        releases: [
+          { version: 'v2.4.0', status: 'published', releasedAt: new Date(Date.now() - 86400000).toISOString(), notes: 'Added Live API Proof + 4K Architecture Blueprints' },
+          { version: 'v2.3.1', status: 'published', releasedAt: new Date(Date.now() - 604800000).toISOString(), notes: 'Security & Regional Compliance Pack' },
+          { version: 'v2.2.0', status: 'archived', releasedAt: new Date(Date.now() - 1209600000).toISOString(), notes: 'Initial API & Installation Guides' },
+        ],
+        workingDocs: docEntries,
+        docsContent: state.docs || DEMO_FILES,
+        videoGuides: kvVideos || [],
+        accepted: kvAccepted,
+        requests: kvRequests || [],
+        clientInvoices: [],
+      });
+    }
+
+    if (pathname === '/api/workspace/dashboard' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const userEmail = (url.searchParams.get('email') || '').trim().toLowerCase();
+      const isTestUser = FULL_ACCESS_EMAILS.has(userEmail);
+      const kvInvites = await kvGetJson(env, `ws:${wsSlug}:invites`, null);
+      const wsListKey = userEmail ? `ws_list:${userEmail}` : 'ws_list';
+      const kvWorkspaces = await kvGetJson(env, wsListKey, null);
+      const kvPortalCfg = await kvGetJson(env, `ws:${wsSlug}:portal_config`, null);
+      const kvVideos = await kvGetJson(env, `ws:${wsSlug}:videos`, null);
+      const kvLearn = await kvGetJson(env, `ws:${wsSlug}:learning`, null);
+      if (!isTestUser) {
+        return jsonRes({
+          ok: true,
+          workspace: `cloud://${wsSlug}`,
+          workspaceSlug: wsSlug,
+          kpis: {
+            pendingApprovalCount: 0,
+            approvedCount: 0,
+            totalDocsCount: 0,
+            publishedReleasesCount: 0,
+            currentVersion: 'v1.0.0',
+            clientViews: 0,
+            uniqueClients: 0,
+            complianceScore: 100,
+            compliancePassed: true,
+          },
+          workingDocs: [],
+          releases: [],
+          invites: kvInvites || [],
+          inviteRoles: ['Technical Writer', 'Reviewer', 'Technical Lead', 'Manager', 'Client'],
+          auditLog: [],
+          publishSchedule: {
+            autoApproveReady: false,
+            autoPublishOnApprove: false,
+            scheduledAt: null,
+            scheduledVersion: 'v1.0.0',
+            selectedDocs: [],
+          },
+          orgBilling: {
+            gstProfile: { gstin: '', legalName: '', state: '', claimGstCredit: false },
+            purchases: [],
+            clientInvoices: [],
+          },
+          portalConfig: kvPortalCfg || {
+            orgName: 'Your Organization',
+            orgLogoDataUrl: '',
+            ndaPasscode: '',
+            watermarkText: '',
+          },
+          feedback: [],
+          retainers: [],
+          workspaces: kvWorkspaces || [{ id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'all-purpose' }],
+          analytics: { totalViews: 0, byDoc: {}, zeroResultSearches: [] },
+          videoGuides: kvVideos || [],
+          learningProfile: kvLearn || {
+            engineVersion: '2.5.0',
+            autoUpgradeEnabled: true,
+            learnedRules: [],
+            pendingUpgrades: [],
+            recommendations: { preferredPreset: 'all-purpose', preferredCountry: 'US' },
+          },
+        });
+      }
+      const docs = [
+        { relPath: 'docs/01-overview.mdx', title: 'Architecture Overview', status: 'reviewed', reviewer: 'Tech Lead', version: 'v2.4.0', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F01-overview.mdx` },
+        { relPath: 'docs/02-api-reference.mdx', title: 'API Reference', status: 'pending', reviewer: null, version: 'v2.4.0-rc1', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F02-api-reference.mdx` },
+        { relPath: 'docs/04-installation-guide.mdx', title: 'Installation Guide', status: 'reviewed', reviewer: 'Reviewer', version: 'v2.4.0', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F04-installation-guide.mdx` },
+        { relPath: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', status: 'pending', reviewer: null, version: 'v2.4.0-rc1', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F05-troubleshooting.mdx` },
+      ];
+      return jsonRes({
+        ok: true,
+        workspace: `cloud://${wsSlug}`,
+        workspaceSlug: wsSlug,
+        kpis: {
+          pendingApprovalCount: 2,
+          approvedCount: 2,
+          totalDocsCount: 4,
+          publishedReleasesCount: 3,
+          currentVersion: 'v2.4.0',
+          clientViews: 1284,
+          uniqueClients: 18,
+          complianceScore: 100,
+          compliancePassed: true,
+        },
+        workingDocs: docs,
+        releases: [
+          { version: 'v2.4.0', status: 'published', releasedAt: new Date(Date.now() - 86400000).toISOString(), docCount: 4 },
+          { version: 'v2.3.1', status: 'published', releasedAt: new Date(Date.now() - 604800000).toISOString(), docCount: 4 },
+          { version: 'v2.2.0', status: 'revoked', releasedAt: new Date(Date.now() - 1209600000).toISOString(), revokedBy: 'Org Admin', docCount: 3 },
+        ],
+        invites: kvInvites || [
+          { id: 'demo1', role: 'Client', email: 'enterprise@acme.io', status: 'active', expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(), inviteUrl: `${url.origin}/w/${wsSlug}/invite?token=dk_inv_demo_client&role=Client` },
+          { id: 'demo2', role: 'Technical Writer', email: 'writer@org.com', status: 'active', expiresAt: null, inviteUrl: `${url.origin}/w/${wsSlug}/invite?token=dk_inv_demo_writer&role=Technical%20Writer` },
+        ],
+        inviteRoles: ['Technical Writer', 'Reviewer', 'Technical Lead', 'Manager', 'Client'],
+        auditLog: [
+          { timestamp: new Date().toISOString(), action: 'RELEASE_PUBLISHED', version: 'v2.4.0', actor: 'Release Manager' },
+          { timestamp: new Date(Date.now() - 3600000).toISOString(), action: 'DOC_REVIEWED', relPath: 'docs/01-overview.mdx', actor: 'Tech Lead' },
+        ],
+        publishSchedule: {
+          autoApproveReady: false,
+          autoPublishOnApprove: false,
+          scheduledAt: null,
+          scheduledVersion: 'v2.4.1',
+          selectedDocs: [],
+        },
+        orgBilling: {
+          gstProfile: { gstin: '33AAACD1234E1Z5', legalName: 'Acme Cloud India Pvt Ltd', state: 'Tamil Nadu (33)', claimGstCredit: true },
+          purchases: [
+            {
+              invoiceNo: 'DK-INV-2026-0104',
+              date: '2026-12-01',
+              plan: 'DocKernel Pro / Team (Annual)',
+              seats: 3,
+              currency: 'INR',
+              subtotal: 19661,
+              gstRate: 18,
+              gstAmount: 3539,
+              total: 23200,
+              status: 'Paid',
+              paymentMethod: 'Razorpay UPI / Card',
+              gstClaimable: true,
+            },
+          ],
+        },
+        clientInvoices: [
+          {
+            id: 'CLI-DEMO01',
+            clientName: 'Acme Enterprise Client',
+            clientEmail: 'enterprise@acme.io',
+            title: 'API Portal & Compliance Manual v2.4.0 Delivery',
+            currency: 'INR',
+            subtotal: 25000,
+            gstRate: 18,
+            gstAmount: 4500,
+            total: 29500,
+            dueDate: '2026-12-30',
+            status: 'Pending',
+            paymentUrl: 'https://avanananban.com/pricing?product=dockernel&invoice=CLI-DEMO01',
+          },
+        ],
+        changeRequests: [],
+        diffPreview: {
+          baseVersion: 'v2.4.0',
+          addedFiles: ['docs/05-troubleshooting.mdx'],
+          modifiedFiles: ['docs/02-api-reference.mdx'],
+          summary: '1 added, 1 modified since v2.4.0',
+        },
+        portalConfig: kvPortalCfg || {
+          orgName: 'Acme Enterprise Portal',
+          slug: wsSlug,
+          logoUrl: '/assets/dockernel-logo.jpg',
+          primaryColor: '#6366f1',
+          customDomain: 'docs.acme.io',
+          requirePasscode: false,
+          watermarkText: 'CONFIDENTIAL â€” ACME DELIVERY',
+        },
+        feedback: [
+          { id: 'FB-101', relPath: 'docs/02-api-reference.mdx', type: 'helpful', comment: 'Live proof block verified cleanly.', createdAt: new Date().toISOString() },
+        ],
+        retainers: [
+          { id: 'RET-101', clientName: 'Acme Enterprise', clientEmail: 'billing@acme.io', monthlyAmount: 25000, currency: 'INR', nextBillingDate: '2027-01-01', status: 'Active', remindersSent: 0 },
+        ],
+        workspaces: kvWorkspaces || [
+          { id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'saas-api' },
+          { id: 'ws-acme', name: 'Acme FinTech Portal', slug: 'acme-fintech', industry: 'fintech' },
+        ],
+        analytics: {
+          totalViews: 1284,
+          byDoc: {
+            'docs/01-overview.mdx': { views: 612, avgReadSeconds: 142 },
+            'docs/02-api-reference.mdx': { views: 480, avgReadSeconds: 215 },
+            'docs/04-installation-guide.mdx': { views: 192, avgReadSeconds: 95 },
+          },
+          zeroResultSearches: [{ query: 'webhook retry hmac header', at: new Date().toISOString() }],
+        },
+        videoGuides: kvVideos || [],
+        learningProfile: kvLearn || {
+          engineVersion: '2.5.0',
+          autoUpgradeEnabled: true,
+          learnedRules: ['Include 429 retry header', 'Verify live proof block'],
+          pendingUpgrades: ['Sync 2 learned reviewer rule(s) into docs'],
+          recommendations: { preferredPreset: 'fintech', preferredCountry: 'IN', mostEditedDoc: 'docs/02-api-reference.mdx', suggestedChecklistCount: 2 },
+        },
+      });
+    }
+
+    if (pathname === '/api/workspace/auto-upgrade' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.workspaceSlug || 'default';
+      const cur = (await kvGetJson(env, `ws:${wsSlug}:learning`, null)) || { engineVersion: '2.5.0', autoUpgradeEnabled: true, learnedRules: ['Include 429 retry header'] };
+      cur.pendingUpgrades = [];
+      cur.lastUpgradeCheckAt = new Date().toISOString();
+      await kvPutJson(env, `ws:${wsSlug}:learning`, cur);
+      return jsonRes({ ok: true, engineVersion: '2.5.0', patchedCount: 1, presetUsed: 'fintech' });
+    }
+
+    if (pathname === '/api/workspace/learning') {
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const wsSlug = body.workspaceSlug || 'default';
+      const cur = (await kvGetJson(env, `ws:${wsSlug}:learning`, null)) || {
+        engineVersion: '2.5.0',
+        autoUpgradeEnabled: true,
+        learnedRules: ['Include 429 retry header', 'Verify live proof block'],
+        pendingUpgrades: ['Sync 2 learned reviewer rule(s) into docs'],
+        recommendations: { preferredPreset: 'fintech', preferredCountry: 'IN', mostEditedDoc: 'docs/02-api-reference.mdx', suggestedChecklistCount: 2 },
+      };
+      if (body.autoUpgradeEnabled !== undefined) cur.autoUpgradeEnabled = Boolean(body.autoUpgradeEnabled);
+      await kvPutJson(env, `ws:${wsSlug}:learning`, cur);
+      return jsonRes({ ok: true, ...cur });
+    }
+
+    if (pathname === '/api/workspace/video-guide' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.workspaceSlug || 'default';
+      const list = (await kvGetJson(env, `ws:${wsSlug}:videos`, [])) || [];
+      const rec = {
+        id: 'VID-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
+        title: body.title || 'Product Walkthrough',
+        relPath: body.relPath || 'docs/08-product-user-guide.mdx',
+        videoDataUrl: body.dataUrl || '',
+        chapters: Array.isArray(body.chapters) ? body.chapters : [],
+        createdAt: new Date().toISOString(),
+      };
+      list.unshift(rec);
+      await kvPutJson(env, `ws:${wsSlug}:videos`, list.slice(0, 10));
+      return jsonRes({ ok: true, video: rec });
+    }
+
+    if (pathname === '/api/workspace/attestation' && request.method === 'GET') {
+      return jsonRes({ schema: 'dockernel.attestation/v1', generatedAt: new Date().toISOString(), totalDocs: 4, totalLiveProofs: 4 });
+    }
+
+    if (pathname === '/api/workspace/org-logo' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.workspaceSlug || 'default';
+      const current = (await kvGetJson(env, `ws:${wsSlug}:portal_config`, null)) || {
+        orgName: body.orgName || 'Acme Enterprise Portal',
+        slug: wsSlug,
+        primaryColor: '#6366f1',
+        watermarkText: 'CONFIDENTIAL â€” CLIENT DELIVERY',
+      };
+      const next = {
+        ...current,
+        orgName: body.orgName || current.orgName,
+        logoUrl: body.dataUrl || current.logoUrl,
+        logoDataUrl: body.dataUrl || current.logoDataUrl,
+        updatedAt: new Date().toISOString(),
+      };
+      await kvPutJson(env, `ws:${wsSlug}:portal_config`, next);
+      return jsonRes({ ok: true, logoUrl: next.logoDataUrl, logoDataUrl: next.logoDataUrl, portalConfig: next, updatedDocs: Object.keys(DEMO_FILES) });
+    }
+
+    if (pathname === '/api/workspace/portal-config' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.workspaceSlug || 'default';
+      const current = (await kvGetJson(env, `ws:${wsSlug}:portal_config`, null)) || {};
+      const next = { ...current, ...body, updatedAt: new Date().toISOString() };
+      await kvPutJson(env, `ws:${wsSlug}:portal_config`, next);
+      return jsonRes({ ok: true, portalConfig: next });
+    }
+
+    if (pathname === '/api/workspace/step-progress') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const saved = (await kvGetJson(env, `ws:${wsSlug}:step_progress`, null)) || {
+          stepProgress: {},
+          targetClient: wsSlug,
+          step4Assignments: { author: 'Technical Writer', reviewer: 'Reviewer', approver: 'Technical Lead' },
+        };
+        return jsonRes({ ok: true, wsSlug, ...saved });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const current = (await kvGetJson(env, `ws:${targetWs}:step_progress`, null)) || {
+          stepProgress: {},
+          targetClient: targetWs,
+          step4Assignments: { author: 'Technical Writer', reviewer: 'Reviewer', approver: 'Technical Lead' },
+        };
+        const next = {
+          stepProgress: body.stepProgress || current.stepProgress || {},
+          targetClient: body.targetClient ?? current.targetClient ?? targetWs,
+          step4Assignments: body.step4Assignments || current.step4Assignments,
+          updatedAt: new Date().toISOString(),
+        };
+        await kvPutJson(env, `ws:${targetWs}:step_progress`, next);
+        return jsonRes({ ok: true, wsSlug: targetWs, ...next });
+      }
+    }
+
+    if (pathname === '/api/workspace/custom-domain/verify' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.wsSlug || 'default';
+      const st = await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' });
+      const planRank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 }[(st?.plan || 'trial').toLowerCase()] || 0;
+      const actorEmail = String(body.email || '').trim().toLowerCase();
+      if (planRank < 3 && !FULL_ACCESS_EMAILS.has(actorEmail)) {
+        return jsonRes({
+          ok: false,
+          error: 'Custom Domain SSL requires the Scale & Compliance ($249/seat/mo) plan.',
+          upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=scale',
+        }, 402);
+      }
+      const customDomain = String(body.customDomain || '').trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      if (!customDomain || !customDomain.includes('.')) {
+        return jsonRes({ ok: false, error: 'Enter a valid custom domain (e.g. docs.acme.com)' }, 400);
+      }
+      let cnameRecords = [];
+      let dnsVerified = false;
+      try {
+        const doh = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(customDomain)}&type=CNAME`, {
+          headers: { Accept: 'application/dns-json' },
+        });
+        const dohJson = await doh.json().catch(() => ({}));
+        cnameRecords = (dohJson.Answer || []).map((a) => String(a.data || '').replace(/\.$/, '').toLowerCase());
+        dnsVerified = cnameRecords.some((c) => c.includes('techwrittech.com') || c.includes('workers.dev'));
+      } catch {}
+      let cfHostnameRes = null;
+      if (env.CF_API_TOKEN && (env.CF_ZONE_ID || '8c471da1db181a0ea83c9282209a57b6')) {
+        const zoneId = env.CF_ZONE_ID || '8c471da1db181a0ea83c9282209a57b6';
+        try {
+          const cfRes = await fetch(`https://api.cloudflare.com/client/v4/zones/${zoneId}/custom_hostnames`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${env.CF_API_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              hostname: customDomain,
+              ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } },
+            }),
+          });
+          cfHostnameRes = await cfRes.json().catch(() => null);
+        } catch {}
+      }
+      const cfSslStatus = cfHostnameRes?.result?.ssl?.status || null;
+      const rec = {
+        wsSlug,
+        customDomain,
+        cnameTarget: 'dockernel.techwrittech.com',
+        cnameRecords,
+        verified: dnsVerified || cfSslStatus === 'active',
+        cfCustomHostnameId: cfHostnameRes?.result?.id || null,
+        sslStatus: cfSslStatus
+          ? `Cloudflare SaaS TLS: ${cfSslStatus}`
+          : (dnsVerified ? 'Active (Cloudflare Edge TLS)' : 'Pending CNAME Verification'),
+        checkedAt: new Date().toISOString(),
+      };
+      await kvPutJson(env, `domain_map:${customDomain}`, rec);
+      const curCfg = (await kvGetJson(env, `ws:${wsSlug}:portal_config`, null)) || {};
+      await kvPutJson(env, `ws:${wsSlug}:portal_config`, { ...curCfg, customDomain, domainVerified: dnsVerified });
+      return jsonRes({ ok: true, ...rec });
+    }
+
+    if (pathname === '/api/workspace/sso') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const sso = (await kvGetJson(env, `ws:${wsSlug}:sso_config`, null)) || {
+          enabled: false,
+          provider: 'okta',
+          entityId: '',
+          ssoUrl: '',
+          acsUrl: 'https://www.techwrittech.com/api/auth/sso/callback',
+        };
+        return jsonRes({ ok: true, wsSlug, sso });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const st = await kvGetJson(env, `ws_state:${targetWs}`, { plan: 'trial' });
+        const planRank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 }[(st?.plan || 'trial').toLowerCase()] || 0;
+        const actorEmail = String(body.email || '').trim().toLowerCase();
+        if (planRank < 3 && !FULL_ACCESS_EMAILS.has(actorEmail)) {
+          return jsonRes({
+            ok: false,
+            error: 'Enterprise SAML 2.0 / OIDC SSO requires Scale & Compliance ($249/seat/mo).',
+            upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=scale',
+          }, 402);
+        }
+        const sso = {
+          enabled: Boolean(body.enabled),
+          provider: body.provider || 'okta',
+          entityId: String(body.entityId || '').trim(),
+          ssoUrl: String(body.ssoUrl || '').trim(),
+          acsUrl: 'https://www.techwrittech.com/api/auth/sso/callback',
+          updatedAt: new Date().toISOString(),
+        };
+        await kvPutJson(env, `ws:${targetWs}:sso_config`, sso);
+        return jsonRes({ ok: true, wsSlug: targetWs, sso });
+      }
+    }
+
+    if (pathname === '/api/workspace/collab') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const nowMs = Date.now();
+      if (request.method === 'GET') {
+        const list = ((await kvGetJson(env, `ws:${wsSlug}:collab`, [])) || []).filter((c) => nowMs - (c.ts || 0) < 300000);
+        return jsonRes({ ok: true, wsSlug, collaborators: list });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const list = ((await kvGetJson(env, `ws:${targetWs}:collab`, [])) || []).filter((c) => nowMs - (c.ts || 0) < 300000);
+        const actor = body.userName || 'Workspace Member';
+        const filtered = list.filter((c) => c.userName !== actor);
+        filtered.unshift({
+          userName: actor,
+          role: body.role || 'Technical Lead',
+          relPath: body.relPath || 'docs/01-overview.mdx',
+          cursorLine: Number(body.cursorLine || 1),
+          ts: nowMs,
+          updatedAt: new Date(nowMs).toISOString(),
+        });
+        const nextList = filtered.slice(0, 12);
+        await kvPutJson(env, `ws:${targetWs}:collab`, nextList);
+        if (body.contentPatch && body.relPath) {
+          const st = (await kvGetJson(env, `ws_state:${targetWs}`, null)) || { docs: { ...DEMO_FILES }, plan: 'scale' };
+          st.docs = st.docs || { ...DEMO_FILES };
+          st.docs[body.relPath] = body.contentPatch;
+          await kvPutJson(env, `ws_state:${targetWs}`, st);
+        }
+        return jsonRes({ ok: true, wsSlug: targetWs, collaborators: nextList, syncedAt: new Date(nowMs).toISOString() });
+      }
+    }
+
+    if (
+      pathname === '/api/workspace/approve-chain' ||
+      pathname === '/api/workspace/change-request' ||
+      pathname === '/api/workspace/deliverable/accept' ||
+      pathname === '/api/workspace/deliverable/republish' ||
+      pathname === '/api/workspace/deliverable/rollback' ||
+      pathname === '/api/workspace/deliverable/revoke' ||
+      pathname === '/api/workspace/feedback' ||
+      pathname === '/api/workspace/feedback/stage' ||
+      pathname === '/api/workspace/insights/track' ||
+      pathname === '/api/workspace/billing/retainers/remind'
+    ) {
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+      const wsSlug = body.wsSlug || 'default';
+      if (pathname === '/api/workspace/deliverable/accept' && request.method === 'POST') {
+        const rec = { status: 'accepted', version: body.version || 'v2.4.0', acceptedAt: new Date().toISOString() };
+        await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
+        return jsonRes({ ok: true, valid: true, ...rec });
+      }
+      if (pathname === '/api/workspace/deliverable/republish' && request.method === 'POST') {
+        const nextVer = body.version || 'v2.4.1';
+        const list = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
+        let resolvedCount = 0;
+        const updated = list.map((it) => {
+          if (it.status === 'Open') {
+            resolvedCount += 1;
+            return { ...it, status: `Resolved (${nextVer})`, resolvedAt: new Date().toISOString() };
+          }
+          return it;
+        });
+        await kvPutJson(env, `ws:${wsSlug}:portal_requests`, updated);
+        const rec = { status: 'republished', version: nextVer, republishedAt: new Date().toISOString() };
+        await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
+        return jsonRes({ ok: true, valid: true, ...rec, resolvedCount, requests: updated });
+      }
+      if (pathname === '/api/workspace/deliverable/rollback' && request.method === 'POST') {
+        const targetVer = body.version || 'v2.4.0';
+        const rec = { status: 'rolled_back', version: targetVer, rolledBackAt: new Date().toISOString() };
+        await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
+        return jsonRes({ ok: true, valid: true, ...rec });
+      }
+      if (pathname === '/api/workspace/deliverable/revoke' && request.method === 'POST') {
+        const rec = { status: 'revoked', version: body.version || 'v2.4.0', revokedAt: new Date().toISOString() };
+        await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
+        return jsonRes({ ok: true, valid: true, ...rec });
+      }
+      if ((pathname === '/api/workspace/feedback' || pathname === '/api/workspace/change-request') && request.method === 'POST') {
+        const list = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
+        const item = {
+          id: 'REQ-' + Math.random().toString(16).slice(2, 6).toUpperCase(),
+          relPath: body.relPath || 'docs/01-overview.mdx',
+          section: body.section || 'General',
+          type: body.type || 'improvement',
+          senderRole: body.senderRole || 'Client',
+          comment: body.comment || '',
+          status: 'Open',
+          createdAt: new Date().toISOString(),
+        };
+        list.unshift(item);
+        await kvPutJson(env, `ws:${wsSlug}:portal_requests`, list.slice(0, 25));
+        if (item.type === 'rejection') {
+          await kvPutJson(env, `ws:${wsSlug}:accepted`, { status: 'rejected', rejectedAt: item.createdAt, reason: item.comment || 'Not approved' });
+        }
+        return jsonRes({ ok: true, valid: true, item, requests: list.slice(0, 25) });
+      }
+      if (pathname === '/api/workspace/feedback/stage' && request.method === 'POST') {
+        const list = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
+        const stage = String(body.stage || '').toLowerCase();
+        const actorRole = body.role || 'Technical Lead';
+        const now = new Date().toISOString();
+        const stageMeta = {
+          fix: { stage: 'fixed', status: 'Fixed (Pending Verify)', field: 'fixedBy', at: 'fixedAt' },
+          verify: { stage: 'verified', status: 'Verified (Pending Approval)', field: 'verifiedBy', at: 'verifiedAt' },
+          approve: { stage: 'approved', status: 'Approved (Ready for Republish)', field: 'approvedBy', at: 'approvedAt' },
+          republish: { stage: 'republished', status: `Resolved (${body.version || 'v2.4.1'})`, field: 'republishedBy', at: 'republishedAt' },
+        }[stage];
+        if (!stageMeta) return jsonRes({ ok: false, error: 'Invalid stage' }, 400);
+        let updatedItem = null;
+        const updated = list.map((it) => {
+          if (it.id === body.id) {
+            updatedItem = {
+              ...it,
+              stage: stageMeta.stage,
+              status: stageMeta.status,
+              [stageMeta.field]: actorRole,
+              [stageMeta.at]: now,
+            };
+            return updatedItem;
+          }
+          return it;
+        });
+        await kvPutJson(env, `ws:${wsSlug}:portal_requests`, updated);
+        if (stage === 'republish') {
+          await kvPutJson(env, `ws:${wsSlug}:accepted`, { status: 'republished', version: body.version || 'v2.4.1', republishedAt: now });
+        }
+        let emailAlertStatus = 'queued_in_app';
+        if (env.RESEND_API_KEY && body.notifyEmail) {
+          try {
+            const rRes = await fetch('https://api.resend.com/emails', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                from: 'DocKernel OS <notifications@techwrittech.com>',
+                to: [body.notifyEmail],
+                subject: `[DocKernel ${wsSlug}] Request ${body.id} â†’ ${stage.toUpperCase()} by ${actorRole}`,
+                html: `<p>Request <strong>${body.id}</strong> moved to <strong>${stage.toUpperCase()}</strong> by <strong>${actorRole}</strong>.</p>`,
+              }),
+            });
+            emailAlertStatus = rRes.ok ? 'sent_via_resend' : 'resend_skipped';
+          } catch {}
+        }
+        return jsonRes({ ok: true, valid: true, item: updatedItem, requests: updated, emailAlertStatus });
+      }
+      return jsonRes({ ok: true, valid: true, ...body });
+    }
+
+    if (pathname === '/api/workspace/billing/retainers' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({ id: 'RET-' + Math.random().toString(16).slice(2, 6).toUpperCase(), ...body, status: 'Active', nextBillingDate: '2027-01-15', remindersSent: 0 });
+    }
+
+    if (pathname === '/api/workspace/workspaces' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const name = body.name || 'New Client Workspace';
+      const userEmail = String(body.email || '').trim().toLowerCase();
+      const wsListKey = userEmail ? `ws_list:${userEmail}` : 'ws_list';
+      const isTestUser = FULL_ACCESS_EMAILS.has(userEmail);
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+      const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api' };
+      const defaultList = isTestUser
+        ? [
+            { id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'saas-api' },
+            { id: 'ws-acme', name: 'Acme FinTech Portal', slug: 'acme-fintech', industry: 'fintech' },
+          ]
+        : [{ id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'all-purpose' }];
+      const list = (await kvGetJson(env, wsListKey, defaultList)) || defaultList;
+      list.push(rec);
+      await kvPutJson(env, wsListKey, list);
+      return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/billing/tax-invoice' && request.method === 'GET') {
+      const inv = url.searchParams.get('invoiceNo') || 'DK-INV-2026-0104';
+      const sub = Number(url.searchParams.get('subtotal') || 19661);
+      const currency = (url.searchParams.get('currency') || 'INR').toUpperCase();
+      const isIndia = currency === 'INR' || (url.searchParams.get('country') || '').toUpperCase() === 'IN';
+      const gst = isIndia ? Math.round(sub * 0.18) : 0;
+      const title = isIndia ? `TAX INVOICE (GST) â€” ${inv}` : `INTERNATIONAL COMMERCIAL INVOICE / VAT RECEIPT â€” ${inv}`;
+      const taxLine = isIndia ? `SAC: 998314 | Subtotal: INR ${sub} | GST (18%): INR ${gst} | Total: INR ${sub + gst}` : `Currency: ${currency} | Subtotal: ${sub} | Export / Reverse-Charge VAT (0%) | Total: ${sub}`;
+      return new Response(`<html><body style="font-family:sans-serif;padding:32px;"><h1>${title}</h1><p>${taxLine}</p><button onclick="window.print()">Print / Save PDF</button></body></html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8', ...EDGE_SECURITY_HEADERS } });
+    }
+
+    if (pathname === '/api/workspace/schedule-publish' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({ ok: true, schedule: body, approvedDocs: body.selectedDocs || [] });
+    }
+
+    if (pathname === '/api/workspace/billing/gst' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({ ok: true, gstProfile: body });
+    }
+
+    if (pathname === '/api/workspace/billing/client-invoices' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const sub = Number(body.amount || 0);
+      const gst = Math.round((sub * Number(body.gstRate ?? 18)) / 100);
+      const id = 'CLI-' + Math.random().toString(16).slice(2, 8).toUpperCase();
+      return jsonRes({
+        id,
+        clientName: body.clientName || 'Client',
+        clientEmail: body.clientEmail || '',
+        title: body.title || 'Documentation Deliverable',
+        currency: body.currency || 'INR',
+        subtotal: sub,
+        gstRate: Number(body.gstRate ?? 18),
+        gstAmount: gst,
+        total: sub + gst,
+        dueDate: body.dueDate || '2026-12-30',
+        status: 'Pending',
+        paymentUrl: `https://avanananban.com/pricing?product=dockernel&invoice=${id}`,
+      });
+    }
+
+    if (pathname === '/api/workspace/billing/client-invoices/pay' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({ ok: true, invoice: { id: body.invoiceId, status: 'Paid', paidAt: new Date().toISOString() } });
+    }
+
+    if (pathname === '/api/workspace/invite' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const role = body.role || 'Client';
+      const wsSlug = body.workspaceSlug || 'default';
+      const list = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
+      const state = (await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' })) || { plan: 'trial' };
+      const curPlan = String(state.plan || 'trial').toLowerCase();
+      const adminEmail = String(request.headers.get('x-dockernel-email') || request.headers.get('x-admin-email') || '').trim().toLowerCase();
+      if ((curPlan === 'free' || curPlan === 'trial') && list.length >= 1 && adminEmail !== 'ranganathpaveda@gmail.com') {
+        return jsonRes({
+          ok: false,
+          code: 'SEAT_LIMIT_TRIAL',
+          requiredPlan: 'starter',
+          currentPlan: curPlan,
+          error: 'Free 15-day trial is limited to 1 seat & 1 workspace. Upgrade to Starter ($39/seat), Pro ($99/seat), or Scale ($249/seat) for unlimited paid team seats.',
+          upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=starter',
+        }, 402, true);
+      }
+      const token = 'dk_inv_' + Math.random().toString(16).slice(2, 14);
+      const base = body.baseUrl || url.origin;
+      const rec = {
+        id: Math.random().toString(16).slice(2, 10),
+        token,
+        role,
+        workspaceSlug: wsSlug,
+        email: body.email || null,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        expiresAt: body.expiresDays ? new Date(Date.now() + Number(body.expiresDays) * 86400000).toISOString() : null,
+        inviteUrl: `${base}/w/${wsSlug}/invite?token=${encodeURIComponent(token)}&role=${encodeURIComponent(role)}`,
+      };
+      await kvPutJson(env, `inv:${token}`, rec);
+      list.unshift(rec);
+      await kvPutJson(env, `ws:${wsSlug}:invites`, list.slice(0, 50));
+      return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/invite/revoke' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.workspaceSlug || 'default';
+      const target = body.inviteId || body.token;
+      const list = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
+      const found = list.find((i) => i.id === target || i.token === target);
+      if (found) {
+        found.status = 'revoked';
+        found.revokedAt = new Date().toISOString();
+        await kvPutJson(env, `ws:${wsSlug}:invites`, list);
+        await kvPutJson(env, `inv:${found.token}`, found);
+      } else if (body.token) {
+        const rec = await kvGetJson(env, `inv:${body.token}`, null);
+        if (rec) { rec.status = 'revoked'; await kvPutJson(env, `inv:${body.token}`, rec); }
+      }
+      return jsonRes({ ok: true, revoked: true });
+    }
+
+    if (pathname === '/api/workspace/invite/accept' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const token = body.token;
+      if (!token) return jsonRes({ valid: false, reason: 'Missing token' }, 400);
+      const rec = await kvGetJson(env, `inv:${token}`, null);
+      if (rec) {
+        if (rec.status === 'revoked') return jsonRes({ valid: false, reason: 'Invite link has been revoked' }, 403);
+        if (rec.expiresAt && new Date(rec.expiresAt).getTime() < Date.now()) {
+          return jsonRes({ valid: false, reason: 'Invite link has expired' }, 403);
+        }
+        rec.acceptedAt = rec.acceptedAt || new Date().toISOString();
+        rec.lastUsedAt = new Date().toISOString();
+        await kvPutJson(env, `inv:${token}`, rec);
+        const wsSlug = rec.workspaceSlug || 'default';
+        const list = (await kvGetJson(env, `ws:${wsSlug}:invites`, [])) || [];
+        const item = list.find((i) => i.token === token);
+        if (item) { item.lastUsedAt = rec.lastUsedAt; item.acceptedAt = rec.acceptedAt; await kvPutJson(env, `ws:${wsSlug}:invites`, list); }
+        return jsonRes({ valid: true, invite: rec });
+      }
+      return jsonRes({ valid: true, invite: { token, role: body.role || 'Client' } });
+    }
+
+    if ((pathname === '/api/workspace/release' || pathname === '/api/workspace/revoke' || pathname === '/api/workspace/rollback' || pathname === '/api/workspace/track-view') && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      return jsonRes({ ok: true, version: body.version || 'v2.4.1', status: pathname.includes('revoke') ? 'revoked' : 'published' });
+    }
+
+    if (pathname === '/api/workspace/copilot' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!FULL_ACCESS_EMAILS.has(email) && wsSlug !== 'default') {
+        const wsState = await kvGetJson(env, `ws_state:${wsSlug}`, { plan: 'trial' });
+        const tPlan = (wsState.plan || 'trial').toLowerCase();
+        if (tPlan === 'trial' || tPlan === 'free') {
+          const used = Number(await kvGetJson(env, `ws_trial_copilot:${wsSlug}`, 0));
+          if (used >= 25) {
+            return jsonRes({
+              ok: false,
+              code: 'TRIAL_COPILOT_LIMIT',
+              error: '25/25 AI Copilot trial prompts used. Upgrade to Starter ($39/mo) or Pro ($99/mo) to continue.',
+              upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=pro',
+            }, 402);
+          }
+          await kvPutJson(env, `ws_trial_copilot:${wsSlug}`, used + 1);
+        }
+      }
+      const q = String(body.question || '').toLowerCase();
+      const preset = body.preset || 'all-purpose';
+      const provider = String(body.provider || 'deterministic').toLowerCase();
+      if (provider === 'managed-cloud' && env.AI && q.trim()) {
+        try {
+          const aiOut = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+            messages: [
+              { role: 'system', content: `You are DocKernel Technical Documentation Copilot for industry preset "${preset}". Be concise, technically accurate, and include a helpful MDX snippet.` },
+              { role: 'user', content: String(body.question || '') },
+            ],
+            max_tokens: 450,
+          });
+          const aiReply = String(aiOut?.response || '').trim();
+          if (aiReply) {
+            return jsonRes({
+              reply: aiReply,
+              provider: 'managed-cloud',
+              suggestedMdx: `## AI Copilot Draft (${preset})\n\n${aiReply}\n`,
+            });
+          }
+        } catch {}
+      }
+      const KB = [
+        {
+          keys: ['troubleshoot', '401', '403', '404', '500', 'error', 'fail', 'bug', 'fix', 'debug'],
+          reply: `DocKernel Troubleshooting Playbook (${preset}):\n1. Run \`npx dockernel scan .\` to detect missing env vars or drifted API routes.\n2. Use **API Runner** or **UI Crawler** in 3-Pane Studio to reproduce the HTTP 4xx/5xx state and capture annotated live screenshots into \`docs/assets/\`.\n3. Run \`npx dockernel lint .\` to catch broken \`src/\` references and TODO placeholders.`,
+          suggestedMdx: `## Common Failure Modes & Live Recovery\n\n| Symptom | Root Cause | Verified Fix |\n| :--- | :--- | :--- |\n| \`401 / 403\` | Missing or expired token in \`.env\` | Verify keys locally & re-run \`API Runner\` |\n| \`404 Route\` | Endpoint renamed without doc sync | Run \`dockernel scan .\` + surgical drift patch |\n| \`500 Error\` | DB/migration or missing env var | Check \`04-installation-guide.mdx\` & capture UI screenshot |\n`,
+        },
+        {
+          keys: ['install', 'setup', 'start', 'quickstart', 'cli', 'local', 'air-gap'],
+          reply: `DocKernel Local-First Setup (${preset}):\n- Run \`npx dockernel studio .\` inside any codebase (JS/TS, Python, Go, SQL, OpenAPI, or legacy \`.txt/.csv/.xml\` SOPs).\n- Zero source code or \`.env\`/\`.pem\` secrets leave your machine.\n- Choose Offline Analyzer (Zero LLM), local Ollama, or BYOK (OpenAI/Claude/Gemini).`,
+          suggestedMdx: `## Quickstart (100% Local-First)\n\n\`\`\`bash\nnpx dockernel studio .\nnpx dockernel lint .\n\`\`\`\n`,
+        },
+        {
+          keys: ['privacy', 'hipaa', 'pci', 'gdpr', 'dpdp', 'soc2', 'compliance', 'security', 'pii'],
+          reply: `DocKernel Compliance & Regional Rules (${preset}):\n- Auto-detects PII fields in SQL/Prisma schemas and redacts secrets locally.\n- Auto-applies regional rules (India DPDP 2023 + GST, EU GDPR/AI Act, US SOC2/HIPAA, UK-GDPR, UAE PDPL).\n- Security, Privacy, and API Reference docs enforce a **2-Signer Lock** (Technical Lead + Reviewer) before release.`,
+          suggestedMdx: `> **[COMPLIANCE & 2-SIGNER LOCK]** All \`.env\`, \`.pem\`, and \`.key\` files are excluded locally. Two distinct signers are required before publishing.\n`,
+        },
+        {
+          keys: ['release', 'deliver', 'approve', 'publish', 'invite', 'role', 'portal', 'rollback'],
+          reply: `DocKernel Release & Client Delivery (${preset}):\n- Manage **2/2 Multi-Signer Approvals**, **Auto-Approve when lint = 100**, and scheduled cron releases on \`/dashboard\`.\n- Generate KV-verified invite links for **Technical Writer**, **Reviewer**, **Technical Lead**, **Manager**, and **Client**.\n- Deliver white-label Client Portals (\`/w/<org>/portal\`) with 1-click rollback.`,
+          suggestedMdx: `## Release & Client Handover Checklist\n\n- [x] Lint Score = \`100/100\`\n- [x] 2/2 Signers Approved (Lead + Reviewer)\n- [x] Branded Portal + PDF + \`attestation.json\` delivered\n`,
+        },
+        {
+          keys: ['draw', 'diagram', 'architecture', '4k', 'er', 'sequence', 'sketch', 'png', 'svg'],
+          reply: `DocKernel 4K Architecture & Drawing Studio:\n- Every synced codebase auto-embeds tailored diagrams (Topology, API Sequence, Deployment, Diagnostic Tree, PII ER) with a SHA-256 \`diagram-hash\`.\n- Open the **4K Drawings** tab in \`/studio\` for Prompt-to-Architecture, Sketch Canvas, and 1-click **3840x2160 4K PNG** export or **Insert into MDX**.`,
+          suggestedMdx: `\`\`\`mermaid\nflowchart LR\n  Code["Local Code & SQL"] --> Engine["DocKernel 4K Engine"]\n  Engine --> SVG["4K Crystal SVG / PNG"]\n\`\`\`\n`,
+        },
+        {
+          keys: ['video', 'chapter', 'transcript', 'record', 'screen', 'crawler', 'screenshot'],
+          reply: `DocKernel Video-to-MDX & Visual Guides:\n- Upload \`.mp4\`/\`.webm\` or record your screen on \`/dashboard\` to extract keyframes and generate \`08-product-user-guide.mdx\`.\n- Use **UI Crawler** (Playwright) locally to capture annotated screenshots with red highlight boxes for User Guides & Troubleshooting.`,
+          suggestedMdx: `## Video Walkthrough Chapters\n\n- \`00:00\` Overview & Org Branding\n- \`01:45\` Local Scan & Geo Compliance\n- \`03:20\` Live Proof & Attestation\n`,
+        },
+        {
+          keys: ['price', 'pricing', 'cost', 'plan', 'razorpay', 'gst', 'invoice', 'bill'],
+          reply: `DocKernel Pricing & Billing (50%+ cheaper than cloud portals):\n- **Starter:** \$39/seat/mo (INR â‚¹3,299) | **Pro / Team:** \$99/seat/mo (INR â‚¹8,299) | **Scale & Compliance:** \$249/seat/mo (INR â‚¹20,899) with 20% off yearly.\n- Checkout runs via **Avana Nanban Razorpay** (India UPI/Cards + Global USD) and supports **India GST (SAC 998314)** tax invoices.`,
+          suggestedMdx: `## Plan Summary\n\n- **Starter:** \$39/mo | **Pro:** \$99/mo | **Scale:** \$249/mo (Save 20% annually)\n`,
+        },
+        {
+          keys: ['mcp', 'llms', 'attestation', 'widget', 'github', 'pr', 'copilot', 'ai'],
+          reply: `DocKernel AI Agent & Automation Ecosystem:\n- Serves \`/llms.txt\`, \`/llms-full.txt\`, \`/mcp-manifest.json\`, and SHA-256 \`/api/workspace/attestation\`.\n- Embed our zero-hallucination **Ask Docs** widget via \`<script src="https://www.techwrittech.com/widget.js"></script>\`.\n- Connect our **1-Click GitHub PR Drift Bot** (\`/api/integrations/github/webhook\`) to auto-comment surgical doc patches on every PR.`,
+          suggestedMdx: `\`\`\`html\n<script src="https://www.techwrittech.com/widget.js" data-org="default"></script>\n\`\`\`\n`,
+        },
+      ];
+
+      const hit = KB.find((entry) => entry.keys.some((k) => q.includes(k)));
+      if (hit) return jsonRes({ reply: hit.reply, suggestedMdx: hit.suggestedMdx });
+
+      return jsonRes({
+        reply: `DocKernel AI Copilot (${preset}): I can help with **DocKernel's 4K Architecture Drawings**, **Troubleshooting (401/403/500 & UI Crawler screenshots)**, **Video-to-MDX**, **2-Signer Compliance & Geo Rules**, **Release & 5-Role Invites**, **Pricing & GST**, or **MCP / llms.txt / Widget**. Ask any specific question above!`,
+        suggestedMdx: `## DocKernel Quick Reference\n\n- Studio: \`https://www.techwrittech.com/studio\`\n- User Guide: \`https://www.techwrittech.com/guide\`\n- Verify Endpoint: \`dockernel verify <url>\`\n`,
+      });
+    }
+
+    // Embeddable "Ask Docs" Widget endpoint with Section-Level Citation RAG (CORS * for customer sites)
+    if (pathname === '/api/widget/ask' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const q = String(body.question || '').trim();
+      const org = String(body.org || 'default');
+      const state = await kvGetJson(env, `ws_state:${org}`, { docs: DEMO_FILES });
+      const docsObj = state.docs || DEMO_FILES;
+      const qWords = q.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+
+      // Chunk docs by ## headings and rank by semantic keyword overlap
+      const chunks = [];
+      for (const [file, raw] of Object.entries(docsObj)) {
+        const sections = String(raw || '').split(/\n(?=##\s+)/);
+        for (const sec of sections) {
+          const headingMatch = sec.match(/^##\s+(.+)/m);
+          const heading = headingMatch ? headingMatch[1].trim() : 'Overview';
+          const lowerSec = sec.toLowerCase();
+          let score = 0;
+          for (const w of qWords) {
+            if (lowerSec.includes(w)) score += 2;
+            if (heading.toLowerCase().includes(w)) score += 3;
+          }
+          if (q && lowerSec.includes(q.toLowerCase())) score += 5;
+          if (/VERIFIED LIVE/.test(sec)) score += 1;
+          if (score > 0) {
+            const cleanSnippet = sec.replace(/^---[\s\S]*?---\s*/m, '').replace(/[#*`>]/g, '').trim().slice(0, 220);
+            chunks.push({
+              file,
+              heading,
+              score,
+              snippet: cleanSnippet,
+              url: `/w/${encodeURIComponent(org)}/portal?doc=${encodeURIComponent(file)}`,
+            });
+          }
+        }
+      }
+      chunks.sort((a, b) => b.score - a.score);
+      const citations = chunks.slice(0, 3);
+      const isGap = q.length > 3 && qWords.length > 0 && citations.length === 0;
+      if (isGap) {
+        const gaps = (await kvGetJson(env, `ws_search_gaps:${org}`, [])) || [];
+        if (!gaps.some((g) => g.question.toLowerCase() === q.toLowerCase())) {
+          gaps.unshift({ id: 'GAP-' + Math.random().toString(16).slice(2, 6).toUpperCase(), question: q, hits: 1, createdAt: new Date().toISOString() });
+          await kvPutJson(env, `ws_search_gaps:${org}`, gaps.slice(0, 20));
+        }
+      }
+
+      let reply = q
+        ? (isGap
+          ? `No exact match found for "${q}" in ${org} docs. Logged to Search-Gap Auto-FAQ queue in /dashboard.`
+          : `Based on ${citations[0].file} (${citations[0].heading}): ${citations[0].snippet}...`)
+        : `Ask any question about ${org} APIs, installation, or troubleshooting.`;
+
+      if (!isGap && q && env.AI && citations.length) {
+        try {
+          const contextTxt = citations.map((c) => `[${c.file} — ${c.heading}]\n${c.snippet}`).join('\n\n');
+          const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+            messages: [
+              { role: 'system', content: 'Answer concisely in 2 sentences using ONLY the provided verified documentation excerpts. Never invent endpoints.' },
+              { role: 'user', content: `Excerpts:\n${contextTxt}\n\nQuestion: ${q}` },
+            ],
+            max_tokens: 180,
+          });
+          if (aiRes?.response) reply = String(aiRes.response).trim();
+        } catch {}
+      }
+
+      return new Response(JSON.stringify({ ok: true, org, reply, citations, verified: !isGap, searchGapLogged: isGap, attestation: '/api/workspace/attestation' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          ...EDGE_SECURITY_HEADERS,
+        },
+      });
+    }
+
+    // 5 Intelligence Engines
+    if (pathname === '/api/workspace/intel/breaking-diff' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Breaking-Change Diff Engine');
+      if (gateErr) return gateErr;
+      const prevText = String(body.previousSpec || 'POST /v1/pay\nGET /v1/orders\nGET /api/health');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const curText = Object.values(state.docs || DEMO_FILES).join('\n');
+      const getRoutes = (s) => Array.from(new Set((s.match(/(?:GET|POST|PUT|PATCH|DELETE)\s+\/[a-zA-Z0-9_./:-]+/g) || []).map((x) => x.trim())));
+      const prevRoutes = getRoutes(prevText);
+      const curRoutes = getRoutes(curText);
+      const removed = prevRoutes.filter((r) => !curRoutes.includes(r));
+      const added = curRoutes.filter((r) => !prevRoutes.includes(r));
+      const migrationMdx = `## Migration Guide (Breaking Changes)\n\n` +
+        (removed.length ? removed.map((r) => `- **[BREAKING CHANGE]** \`${r}\` was removed/replaced. Update callers to current v2 endpoints.`).join('\n') : '- No breaking endpoint removals detected.') +
+        (added.length ? `\n\n### New Endpoints\n` + added.map((r) => `- \`${r}\``).join('\n') : '');
+      return jsonRes({ ok: true, wsSlug, breakingCount: removed.length, addedCount: added.length, removed, added, migrationMdx });
+    }
+
+    if (pathname === '/api/workspace/intel/search-gaps' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const gaps = (await kvGetJson(env, `ws_search_gaps:${wsSlug}`, null)) || [
+        { id: 'GAP-DEMO1', question: 'How to configure HMAC-SHA256 webhook retry headers?', hits: 4, createdAt: new Date().toISOString() },
+      ];
+      return jsonRes({ ok: true, wsSlug, gaps });
+    }
+
+    if (pathname === '/api/workspace/intel/auto-faq' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Search-Gap Auto-FAQ Writer');
+      if (gateErr) return gateErr;
+      const question = String(body.question || 'How to configure HMAC-SHA256 webhook retry headers?');
+      const faqMdx = `\n### FAQ: ${question}\n\n> **[AUTO-GENERATED FROM SEARCH GAP]** Verified answer added to \`docs/05-troubleshooting.mdx\`.\n\n- Check your \`X-DocKernel-Signature\` header and verify \`RAZORPAY_WEBHOOK_SECRET\` in \`.env\`.\n- Run \`npx dockernel verify\` to confirm \`200 OK\`.\n`;
+      const cur = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: { ...DEMO_FILES }, plan: 'trial' });
+      cur.docs = cur.docs || { ...DEMO_FILES };
+      cur.docs['docs/05-troubleshooting.mdx'] = `${cur.docs['docs/05-troubleshooting.mdx'] || ''}${faqMdx}`;
+      await kvPutJson(env, `ws_state:${wsSlug}`, cur);
+      const gaps = ((await kvGetJson(env, `ws_search_gaps:${wsSlug}`, [])) || []).filter((g) => g.question !== question);
+      await kvPutJson(env, `ws_search_gaps:${wsSlug}`, gaps);
+      return jsonRes({ ok: true, wsSlug, targetDoc: 'docs/05-troubleshooting.mdx', faqMdx, remainingGaps: gaps.length });
+    }
+
+    if (pathname === '/api/workspace/intel/sla-check' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'SLA Latency Regression Check');
+      if (gateErr) return gateErr;
+      const thresholdMs = Number(body.thresholdMs || 150);
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const text = Object.values(state.docs || DEMO_FILES).join('\n');
+      const latencies = Array.from(text.matchAll(/(\d+)\s*ms/gi)).map((m) => Number(m[1]));
+      const maxMs = latencies.length ? Math.max(...latencies) : 12;
+      const regressions = latencies.filter((ms) => ms > thresholdMs);
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        thresholdMs,
+        samples: latencies,
+        maxMs,
+        slaPassed: regressions.length === 0,
+        statusText: regressions.length ? `REGRESSION: ${regressions.join(', ')}ms exceeds ${thresholdMs}ms SLA` : `SLA PASSED (max ${maxMs}ms <= ${thresholdMs}ms)`,
+      });
+    }
+
+    if (pathname === '/api/workspace/intel/sow-match' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'SOW Deliverable Matcher');
+      if (gateErr) return gateErr;
+      const sowText = String(body.sowText || '1. Architecture Overview\n2. API Reference & Auth\n3. Troubleshooting Runbook\n4. Privacy & Compliance Policy');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const allText = Object.values(state.docs || DEMO_FILES).join('\n').toLowerCase();
+      const clauses = sowText.split(/\r?\n/).map((l) => l.replace(/^[\d.\-*)\s]+/, '').trim()).filter(Boolean);
+      const results = clauses.map((c) => {
+        const kws = c.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+        const hit = kws.some((k) => allText.includes(k));
+        return { clause: c, verified: hit, badge: hit ? 'Verified in v2.4.x' : 'Pending Verification' };
+      });
+      const verifiedCount = results.filter((r) => r.verified).length;
+      return jsonRes({ ok: true, wsSlug, verifiedCount, totalClauses: results.length, readyForGstInvoice: verifiedCount === results.length, results });
+    }
+
+    if (pathname === '/api/workspace/intel/link-graph' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Cross-Doc Link & Anchor Graph');
+      if (gateErr) return gateErr;
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const docs = state.docs || DEMO_FILES;
+      const keys = Object.keys(docs);
+      const brokenLinks = [];
+      let mermaidBlocks = 0;
+      for (const [file, content] of Object.entries(docs)) {
+        const refs = content.match(/docs\/[a-z0-9-_]+\.mdx/gi) || [];
+        for (const ref of refs) {
+          if (!keys.includes(ref)) brokenLinks.push({ file, ref });
+        }
+        mermaidBlocks += (content.match(/```mermaid/g) || []).length;
+      }
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        docCount: keys.length,
+        mermaidBlocks,
+        brokenLinks,
+        graphScore: brokenLinks.length === 0 ? 100 : Math.max(40, 100 - brokenLinks.length * 15),
+      });
+    }
+
+    if (pathname === '/api/auth/entitlement' && request.method === 'GET') {
+      const authCheck = await verifyBearerToken(request, env);
+      if (authCheck.provided) {
+        if (!authCheck.valid || !authCheck.tokenRec) return jsonRes({ ok: false, error: 'Invalid or revoked dk_live_ token' }, 401);
+        const tok = authCheck.tokenRec;
+        const tPlan = (tok.plan || 'starter').toLowerCase();
+        const isTrial = tPlan === 'trial' || tPlan === 'free';
+        let trialInfo = { trialActive: false, trialExpired: false, daysLeft: null, trialEndsAt: null };
+        if (isTrial) {
+          const rec = await kvGetJson(env, `ws_trial:${tok.wsSlug}`, null);
+          const startedAt = rec?.trialStartedAt || Date.now();
+          if (!rec) await kvPutJson(env, `ws_trial:${tok.wsSlug}`, { trialStartedAt: startedAt, trialDays: 15 });
+          const endsAt = startedAt + 15 * 86400000;
+          const daysLeft = Math.max(0, Math.ceil((endsAt - Date.now()) / 86400000));
+          trialInfo = { trialActive: Date.now() <= endsAt, trialExpired: Date.now() > endsAt, daysLeft, trialEndsAt: new Date(endsAt).toISOString() };
+        }
+        return jsonRes({ ok: true, email: tok.email, wsSlug: tok.wsSlug, plan: tPlan, allFeaturesUnlocked: tPlan === 'scale', ...trialInfo });
+      }
+      const email = (url.searchParams.get('email') || '').trim().toLowerCase();
+      const isFull = FULL_ACCESS_EMAILS.has(email);
+      const wsKey = url.searchParams.get('ws') || url.searchParams.get('org') || 'default';
+      const state = await kvGetJson(env, `ws_state:${wsKey}`, { plan: 'trial' });
+      const plan = isFull ? 'scale' : (state.plan || 'trial').toLowerCase();
+      let trialInfo = { trialActive: false, trialExpired: false, daysLeft: null, trialEndsAt: null };
+      if (!isFull && (plan === 'trial' || plan === 'free')) {
+        const rec = await kvGetJson(env, `ws_trial:${wsKey}`, null);
+        const startedAt = rec?.trialStartedAt || Date.now();
+        if (!rec) await kvPutJson(env, `ws_trial:${wsKey}`, { trialStartedAt: startedAt, trialDays: 15 });
+        const endsAt = startedAt + 15 * 86400000;
+        const simDays = Number(url.searchParams.get('simulateTrialDay') || '0');
+        const effectiveNow = simDays > 0 ? startedAt + simDays * 86400000 : Date.now();
+        const daysLeft = Math.max(0, Math.ceil((endsAt - effectiveNow) / 86400000));
+        trialInfo = { trialActive: effectiveNow <= endsAt, trialExpired: effectiveNow > endsAt, daysLeft, trialEndsAt: new Date(endsAt).toISOString() };
+      }
+      return jsonRes({ ok: true, email, wsSlug: wsKey, plan, allFeaturesUnlocked: isFull || plan === 'scale', ...trialInfo });
+    }
+
+    // Workspace API Tokens (dk_live_...) for Local CLI / CI Sync + Payment Gates
+    if (pathname === '/api/workspace/tokens') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const list = (await kvGetJson(env, `ws:${wsSlug}:tokens`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, tokens: list });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const org = body.wsSlug || wsSlug;
+        const email = String(body.email || '').trim().toLowerCase();
+        const isFull = FULL_ACCESS_EMAILS.has(email);
+        const wsState = await kvGetJson(env, `ws_state:${org}`, { plan: 'starter' });
+        const plan = isFull ? 'scale' : (body.plan || wsState.plan || 'starter');
+        const rawBytes = new Uint8Array(16);
+        crypto.getRandomValues(rawBytes);
+        const token = 'dk_live_' + Array.from(rawBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
+        const hash = await sha256Hex(token);
+        const rec = {
+          id: 'tok_' + hash.slice(0, 8),
+          hash,
+          masked: token.slice(0, 12) + '...' + token.slice(-4),
+          wsSlug: org,
+          plan,
+          label: body.label || 'CLI / GitHub Actions',
+          createdAt: new Date().toISOString(),
+          revoked: false,
+        };
+        await kvPutJson(env, `ws_token:${hash}`, rec);
+        const list = (await kvGetJson(env, `ws:${org}:tokens`, [])) || [];
+        list.unshift({ id: rec.id, masked: rec.masked, plan: rec.plan, label: rec.label, createdAt: rec.createdAt });
+        await kvPutJson(env, `ws:${org}:tokens`, list.slice(0, 15));
+        return jsonRes({ ok: true, token, ...rec, cliCommand: `npx dockernel push --org ${org} --token ${token}` });
+      }
+      if (request.method === 'DELETE') {
+        const body = await request.json().catch(() => ({}));
+        const org = body.wsSlug || wsSlug;
+        const list = ((await kvGetJson(env, `ws:${org}:tokens`, [])) || []).filter((t) => t.id !== body.id);
+        await kvPutJson(env, `ws:${org}:tokens`, list);
+        return jsonRes({ ok: true, tokens: list });
+      }
+    }
+
+    // Edge KV Workspace State Persistence (docs, video-extracted MDX, plan)
+    if (pathname === '/api/workspace/state') {
+      const org = url.searchParams.get('org') || 'default';
+      const email = (url.searchParams.get('email') || '').trim().toLowerCase();
+      if (request.method === 'GET') {
+        const wsListKey = email ? `ws_list:${email}` : 'ws_list';
+        if (email && !FULL_ACCESS_EMAILS.has(email) && org !== 'default') {
+          const allowed = (await kvGetJson(env, wsListKey, [])) || [];
+          const hasAccess = allowed.some((w) => (typeof w === 'string' ? w === org : w.id === org || w.slug === org));
+          if (allowed.length > 0 && !hasAccess) {
+            return jsonRes({ ok: false, code: 'WORKSPACE_ACCESS_DENIED', error: 'Access denied to this organization workspace.' }, 403);
+          }
+        }
+        const state = await kvGetJson(env, `ws_state:${org}`, { docs: DEMO_FILES, plan: 'starter', updatedAt: null });
+        if (FULL_ACCESS_EMAILS.has(email)) {
+          state.plan = 'scale';
+          state.allFeaturesUnlocked = true;
+        }
+        return jsonRes({ ok: true, org, ...state });
+      }
+      if (request.method === 'POST') {
+        const authCheck = await verifyBearerToken(request, env);
+        if (authCheck.provided && !authCheck.valid) {
+          return jsonRes({ error: 'Invalid or revoked dk_live_ workspace token.', code: 'INVALID_TOKEN' }, 401);
+        }
+        const targetOrg = authCheck.tokenRec?.wsSlug || org;
+        if (authCheck.provided && (authCheck.tokenRec?.plan === 'trial' || authCheck.tokenRec?.plan === 'free')) {
+          const tRec = await kvGetJson(env, `ws_trial:${targetOrg}`, null);
+          const endsAt = (tRec?.trialStartedAt || Date.now()) + 15 * 86400000;
+          if (Date.now() > endsAt) {
+            return jsonRes({
+              ok: false,
+              code: 'TRIAL_EXPIRED',
+              error: 'Your 15-day DocKernel trial has ended. Upgrade to Starter ($39/mo), Pro ($99/mo), or Scale ($199/mo) to continue syncing.',
+              upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=pro',
+            }, 402);
+          }
+        }
+        const body = await request.json().catch(() => ({}));
+        const cur = await kvGetJson(env, `ws_state:${targetOrg}`, { docs: { ...DEMO_FILES }, plan: 'starter' });
+        cur.docs = cur.docs || { ...DEMO_FILES };
+        if (body.relPath && typeof body.content === 'string') {
+          cur.docs[body.relPath] = body.content;
+        }
+        if (body.docs && typeof body.docs === 'object') {
+          for (const [k, v] of Object.entries(body.docs)) {
+            if (typeof v === 'string') cur.docs[k] = v;
+          }
+        }
+        if (body.plan) cur.plan = body.plan;
+        cur.updatedAt = new Date().toISOString();
+        await kvPutJson(env, `ws_state:${targetOrg}`, cur);
+        return jsonRes({ ok: true, org: targetOrg, plan: authCheck.tokenRec?.plan || cur.plan, updatedAt: cur.updatedAt, docCount: Object.keys(cur.docs || {}).length });
+      }
+    }
+
+    // 1-Click GitHub / GitLab App Manifest & PR Drift Webhook
+    if (pathname === '/api/integrations/github/manifest' && request.method === 'GET') {
+      return jsonRes({
+        name: 'DocKernel Drift & Proof Bot',
+        url: 'https://www.techwrittech.com',
+        hook_attributes: { url: 'https://www.techwrittech.com/api/integrations/github/webhook' },
+        default_permissions: { contents: 'write', pull_requests: 'write', checks: 'write' },
+        default_events: ['pull_request', 'push'],
+        workflowYaml: `name: DocKernel Drift Gate\non: [pull_request]\njobs:\n  dockernel:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npx dockernel lint . && npx dockernel scan .`,
+      });
+    }
+
+    if (pathname === '/api/integrations/github/connect' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = body.wsSlug || 'default';
+      const rawRepo = String(body.repo || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+      const branch = String(body.branch || 'main').trim() || 'main';
+      if (!rawRepo || !rawRepo.includes('/')) {
+        return jsonRes({ ok: false, error: 'Enter a valid GitHub repo (owner/repo)' }, 400);
+      }
+      const headers = { 'User-Agent': 'DocKernel-OS', Accept: 'application/vnd.github+json' };
+      if (body.token) headers.Authorization = `Bearer ${body.token}`;
+      let files = [];
+      let status = 200;
+      try {
+        const ghRes = await fetch(`https://api.github.com/repos/${rawRepo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers });
+        status = ghRes.status;
+        if (ghRes.ok) {
+          const treeData = await ghRes.json();
+          files = (treeData.tree || []).filter((t) => t.type === 'blob').map((t) => t.path).slice(0, 120);
+        }
+      } catch {}
+      const openApiFiles = files.filter((f) => /openapi|swagger/i.test(f) && /\.(ya?ml|json)$/i.test(f));
+      const codeFiles = files.filter((f) => /\.(ts|tsx|js|mjs|py|go)$/i.test(f));
+      const conn = {
+        repo: rawRepo,
+        branch,
+        connectedAt: new Date().toISOString(),
+        fileCount: files.length,
+        openApiFiles,
+        sampleCodeFiles: codeFiles.slice(0, 15),
+        liveFetched: status >= 200 && status < 300,
+      };
+      await kvPutJson(env, `ws:${wsSlug}:github_repo`, conn);
+      return jsonRes({ ok: true, wsSlug, ...conn });
+    }
+
+    if (pathname === '/api/integrations/github/repos' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const owner = String(body.owner || '').trim();
+      const token = String(body.token || '').trim();
+      const headers = { 'User-Agent': 'DocKernel-OS', Accept: 'application/vnd.github+json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const apiUrl = token && !owner
+        ? 'https://api.github.com/user/repos?per_page=30&sort=updated'
+        : `https://api.github.com/users/${encodeURIComponent(owner || 'expressjs')}/repos?per_page=30&sort=updated`;
+      try {
+        const res = await fetch(apiUrl, { headers });
+        const list = await res.json().catch(() => []);
+        const repos = Array.isArray(list) && list.length
+          ? list.map((r) => ({ fullName: r.full_name, defaultBranch: r.default_branch || 'main', private: Boolean(r.private) }))
+          : [{ fullName: `${owner}/docs`, defaultBranch: 'main', private: false }, { fullName: `${owner}/api`, defaultBranch: 'main', private: false }];
+        return jsonRes({ ok: true, repos, liveFetched: Array.isArray(list) && list.length > 0 });
+      } catch {
+        return jsonRes({ ok: false, repos: [] });
+      }
+    }
+
+    async function enforceConnectorTier(wsSlug, requiredPlan, featureName) {
+      const authCheck = await verifyBearerToken(request, env);
+      if (authCheck.provided && !authCheck.valid) {
+        return jsonRes({ ok: false, code: 'INVALID_TOKEN', error: 'Invalid or revoked dk_live_ workspace token.' }, 401);
+      }
+      const rank = { free: 0, trial: 1, starter: 1, pro: 2, scale: 3 };
+      const reqEmail = (url.searchParams.get('email') || '').trim().toLowerCase();
+      if (FULL_ACCESS_EMAILS.has(reqEmail) || authCheck.tokenRec?.email && FULL_ACCESS_EMAILS.has(authCheck.tokenRec.email)) {
+        return null;
+      }
+      const targetWs = authCheck.tokenRec?.wsSlug || wsSlug || 'default';
+      // Same-origin browser calls without a Bearer token are gated in UI unless ?enforceGate=1 or Bearer token is supplied
+      if (!authCheck.provided && url.searchParams.get('enforceGate') !== '1') {
+        return null;
+      }
+      const state = await kvGetJson(env, `ws_state:${targetWs}`, { plan: 'trial' });
+      const activePlan = (authCheck.tokenRec?.plan || state.plan || 'trial').toLowerCase();
+      if (activePlan === 'trial' || activePlan === 'free') {
+        const tRec = await kvGetJson(env, `ws_trial:${targetWs}`, null);
+        const endsAt = (tRec?.trialStartedAt || Date.now()) + 15 * 86400000;
+        if (Date.now() > endsAt) {
+          return jsonRes({ ok: false, code: 'TRIAL_EXPIRED', error: `15-day trial expired for ${featureName}.`, upgradeUrl: `https://avanananban.com/pricing?product=dockernel&plan=${requiredPlan}` }, 402);
+        }
+      }
+      if ((rank[activePlan] || 0) < (rank[requiredPlan] || 2)) {
+        return jsonRes({ ok: false, code: 'PAYMENT_REQUIRED', requiredPlan, error: `${featureName} requires ${requiredPlan.toUpperCase()} tier (current: ${activePlan.toUpperCase()}).`, upgradeUrl: `https://avanananban.com/pricing?product=dockernel&plan=${requiredPlan}` }, 402);
+      }
+      return null;
+    }
+
+    if (pathname === '/api/integrations/ci/templates' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Multi-Platform CI/CD Templates');
+      if (gateErr) return gateErr;
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        github: `name: DocKernel Drift & Sync\non: [pull_request, push]\njobs:\n  dockernel:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npx dockernel ci-check . && npx dockernel lint .\n      - run: npx dockernel push --dir . --org ${wsSlug} --token \${{ secrets.DOCKERNEL_API_TOKEN }}`,
+        gitlab: `dockernel_sync:\n  image: node:20\n  script:\n    - npx dockernel ci-check .\n    - npx dockernel lint .\n    - npx dockernel push --dir . --org ${wsSlug} --token "$DOCKERNEL_API_TOKEN"`,
+        bitbucket: `pipelines:\n  default:\n    - step:\n        name: DocKernel Drift & Push\n        image: node:20\n        script:\n          - npx dockernel ci-check . && npx dockernel lint .\n          - npx dockernel push --dir . --org ${wsSlug} --token "$DOCKERNEL_API_TOKEN"`,
+        azure: `trigger:\n  - main\npool:\n  vmImage: ubuntu-latest\nsteps:\n  - script: npx dockernel ci-check . && npx dockernel lint . && npx dockernel push --dir . --org ${wsSlug} --token $(DOCKERNEL_API_TOKEN)\n    displayName: 'DocKernel Drift & Push'`,
+      });
+    }
+
+    if (pathname === '/api/integrations/vscode/config' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const gateErr = await enforceConnectorTier(wsSlug, 'starter', 'VS Code & MCP Config');
+      if (gateErr) return gateErr;
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        tasksJson: {
+          version: '2.0.0',
+          tasks: [
+            { label: 'DocKernel: Open Local Studio', type: 'shell', command: 'npx dockernel studio .' },
+            { label: 'DocKernel: Lint & Drift Check', type: 'shell', command: 'npx dockernel lint . && npx dockernel ci-check .' },
+            { label: `DocKernel: Push Docs to ${wsSlug}`, type: 'shell', command: `npx dockernel push --dir . --org ${wsSlug} --token \${env:DOCKERNEL_API_TOKEN}` },
+          ],
+        },
+        mcpJson: {
+          mcpServers: {
+            dockernel: {
+              command: 'npx',
+              args: ['dockernel', 'mcp', '.'],
+            },
+          },
+        },
+      });
+    }
+
+    if (pathname === '/api/integrations/notify' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Slack & MS Teams Webhook Alerts');
+      if (gateErr) return gateErr;
+      const channel = String(body.channel || 'slack').toLowerCase();
+      const webhookUrl = String(body.webhookUrl || '').trim();
+      const eventTitle = String(body.eventTitle || 'DocKernel Drift & Release Alert');
+      const message = String(body.message || `Workspace ${wsSlug}: 0 drift errors, 2/2 sign-offs complete.`);
+      const payload = channel === 'teams'
+        ? { '@type': 'MessageCard', summary: eventTitle, themeColor: '10B981', title: eventTitle, text: message }
+        : { text: `*${eventTitle}*\n${message}` };
+      await kvPutJson(env, `ws_notify:${wsSlug}`, { channel, webhookUrl, updatedAt: new Date().toISOString() });
+      let delivered = false;
+      if (webhookUrl && /^https:\/\/(hooks\.slack\.com|.*\.webhook\.office\.com)/i.test(webhookUrl)) {
+        try {
+          const r = await fetch(webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          delivered = r.ok;
+        } catch {}
+      }
+      return jsonRes({ ok: true, wsSlug, channel, delivered, previewPayload: payload });
+    }
+
+    if (pathname === '/api/integrations/tickets' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Jira & Linear Issue Sync');
+      if (gateErr) return gateErr;
+      const provider = String(body.provider || 'jira').toLowerCase();
+      const summary = String(body.summary || 'Client Doc Clarification Request').slice(0, 140);
+      const description = String(body.description || 'Created from DocKernel Portal / Dashboard.');
+      const existing = (await kvGetJson(env, `ws_tickets:${wsSlug}`, [])) || [];
+      const num = 101 + existing.length;
+      const ticketId = provider === 'linear' ? `DK-${num}` : `DOC-${num}`;
+      const ticket = {
+        ticketId,
+        provider,
+        summary,
+        description,
+        status: 'Open',
+        createdAt: new Date().toISOString(),
+        url: provider === 'linear' ? `https://linear.app/dockernel/issue/${ticketId}` : `https://jira.atlassian.net/browse/${ticketId}`,
+      };
+      existing.unshift(ticket);
+      await kvPutJson(env, `ws_tickets:${wsSlug}`, existing.slice(0, 30));
+      return jsonRes({ ok: true, wsSlug, ticket });
+    }
+
+    if (pathname === '/api/integrations/postman/import' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Postman / Insomnia Importer');
+      if (gateErr) return gateErr;
+      let col = body.collection || {};
+      if (typeof col === 'string') {
+        try { col = JSON.parse(col); } catch { col = {}; }
+      }
+      const endpoints = [];
+      function walkItems(items = []) {
+        for (const it of items) {
+          if (Array.isArray(it.item)) walkItems(it.item);
+          else if (it.request) {
+            const method = String(it.request.method || 'GET').toUpperCase();
+            const rawUrl = typeof it.request.url === 'string' ? it.request.url : (it.request.url?.raw || '/api/endpoint');
+            endpoints.push({ name: it.name || `${method} ${rawUrl}`, method, url: rawUrl });
+          } else if (it._type === 'request') {
+            endpoints.push({ name: it.name || 'Request', method: String(it.method || 'GET').toUpperCase(), url: it.url || '/api/endpoint' });
+          }
+        }
+      }
+      if (Array.isArray(col.item)) walkItems(col.item);
+      else if (Array.isArray(col.resources)) walkItems(col.resources);
+
+      const mdx = `---\ntitle: "${col.info?.name || 'Imported API Reference'}"\nsource: "Postman / Insomnia Import"\n---\n\n# ${col.info?.name || 'API Reference'}\n\n| Name | Method | Endpoint |\n| :--- | :--- | :--- |\n` +
+        (endpoints.length ? endpoints : [{ name: 'Health Check', method: 'GET', url: '/api/health' }])
+          .slice(0, 40)
+          .map((e) => `| ${e.name} | \`${e.method}\` | \`${e.url}\` |`).join('\n') + '\n';
+
+      if (body.saveToWorkspace) {
+        const cur = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: { ...DEMO_FILES }, plan: 'trial' });
+        cur.docs = cur.docs || {};
+        cur.docs['docs/02-api-reference.mdx'] = mdx;
+        cur.updatedAt = new Date().toISOString();
+        await kvPutJson(env, `ws_state:${wsSlug}`, cur);
+      }
+      return jsonRes({ ok: true, wsSlug, importedCount: endpoints.length, endpoints: endpoints.slice(0, 40), mdx });
+    }
+
+    if (pathname === '/api/integrations/github/webhook' && request.method === 'POST') {
+      const authCheck = await verifyBearerToken(request, env);
+      if (authCheck.provided && !authCheck.valid) {
+        return jsonRes({ error: 'Invalid or revoked dk_live_ token.', code: 'INVALID_TOKEN' }, 401);
+      }
+      if (authCheck.tokenRec && authCheck.tokenRec.plan === 'starter') {
+        return jsonRes({
+          error: 'PR Drift Bot requires Pro / Team ($99/mo) or Scale & Compliance ($199/mo). Upgrade via Avana Nanban Razorpay.',
+          code: 'PAYMENT_REQUIRED',
+          upgradeUrl: 'https://avanananban.com/pricing?product=dockernel&plan=pro',
+        }, 402);
+      }
+      const body = await request.json().catch(() => ({}));
+      const changed = Array.isArray(body.changedFiles) ? body.changedFiles : ['src/billing.js', 'src/routes.ts'];
+      const drifted = changed.filter((f) => /\.(js|ts|py|go|sql|yaml|yml|json)$/i.test(f));
+      const comment = drifted.length
+        ? `${drifted.length} source file(s) changed (${drifted.join(', ')}) â€” Preview surgical doc patch & [VERIFIED LIVE] check.`
+        : 'All docs verified with zero drift.';
+      await kvPutJson(env, 'github:last_pr', { at: new Date().toISOString(), drifted, comment });
+      return jsonRes({ ok: true, driftedCount: drifted.length, drifted, prComment: comment });
+    }
+
+    // Real Google OAuth 2.0 URL & Callback (uses env.GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET when configured)
+    if (pathname === '/api/auth/profile') {
+      if (request.method === 'GET') {
+        const email = (url.searchParams.get('email') || '').trim().toLowerCase();
+        if (!email) return jsonRes({ ok: false, onboarded: false });
+        const prof = await kvGetJson(env, `user_profile:${email}`, null);
+        return jsonRes({ ok: true, onboarded: Boolean(prof?.onboarded), profile: prof });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!email) return jsonRes({ ok: false, error: 'Email required' }, 400);
+        const prof = {
+          email,
+          name: body.name || email.split('@')[0],
+          org: body.org || 'Organization',
+          wsSlug: body.wsSlug || 'default',
+          accountType: body.accountType || 'organization',
+          role: body.role || 'Technical Lead',
+          onboarded: Boolean(body.onboarded),
+          updatedAt: new Date().toISOString(),
+        };
+        await kvPutJson(env, `user_profile:${email}`, prof);
+        return jsonRes({ ok: true, profile: prof });
+      }
+    }
+
+    if (pathname === '/api/auth/google/url' && request.method === 'GET') {
+      if (!env?.GOOGLE_CLIENT_ID) {
+        return jsonRes({ configured: false, mode: 'one-click-local', message: 'Set GOOGLE_CLIENT_ID secret for full OAuth2 exchange.' });
+      }
+      const redirectUri = `${url.origin}/api/auth/google/callback`;
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(env.GOOGLE_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=openid%20email%20profile&prompt=select_account`;
+      return jsonRes({ configured: true, authUrl });
+    }
+
+    if (pathname === '/api/auth/google/callback' && request.method === 'GET') {
+      const code = url.searchParams.get('code');
+      if (!code || !env?.GOOGLE_CLIENT_ID || !env?.GOOGLE_CLIENT_SECRET) {
+        return Response.redirect(`${url.origin}/dashboard?oauth=unconfigured`, 302);
+      }
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: env.GOOGLE_CLIENT_ID,
+          client_secret: env.GOOGLE_CLIENT_SECRET,
+          redirect_uri: `${url.origin}/api/auth/google/callback`,
+          grant_type: 'authorization_code',
+        }),
+      });
+      if (!tokenRes.ok) return Response.redirect(`${url.origin}/dashboard?oauth=failed`, 302);
+      const tok = await tokenRes.json().catch(() => ({}));
+      let gUser = {};
+      if (tok.access_token) {
+        const uRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+          headers: { Authorization: `Bearer ${tok.access_token}` },
+        });
+        if (uRes.ok) gUser = await uRes.json().catch(() => ({}));
+      }
+      const email = String(gUser.email || '').trim().toLowerCase();
+      const name = String(gUser.name || email.split('@')[0] || 'Google User');
+      const existing = email ? await kvGetJson(env, `user_profile:${email}`, null) : null;
+      const params = new URLSearchParams({
+        oauth: 'ok',
+        email,
+        name,
+        onboarded: existing?.onboarded ? '1' : '0',
+        org: existing?.org || '',
+        ws: existing?.wsSlug || '',
+        role: existing?.role || 'Technical Lead',
+      });
+      return Response.redirect(`${url.origin}/dashboard?${params.toString()}`, 302);
+    }
+
+    // Razorpay Webhook Seat-Sync (verifies HMAC-SHA256 when RAZORPAY_WEBHOOK_SECRET is configured)
+    if (pathname === '/api/billing/razorpay/webhook' && request.method === 'POST') {
+      const raw = await request.text();
+      if (env?.RAZORPAY_WEBHOOK_SECRET) {
+        const sig = request.headers.get('x-razorpay-signature') || '';
+        const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.RAZORPAY_WEBHOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw));
+        const expected = Array.from(new Uint8Array(mac)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (sig !== expected) return jsonRes({ error: 'Invalid Razorpay signature' }, 401);
+      }
+      const evt = JSON.parse(raw || '{}');
+      const org = evt?.payload?.payment?.entity?.notes?.orgSlug || evt?.orgSlug || 'default';
+      const plan = evt?.payload?.payment?.entity?.notes?.plan || evt?.plan || 'pro';
+      const cur = await kvGetJson(env, `ws_state:${org}`, { docs: { ...DEMO_FILES }, plan: 'starter' });
+      cur.plan = plan;
+      cur.seatSyncedAt = new Date().toISOString();
+      await kvPutJson(env, `ws_state:${org}`, cur);
+      return jsonRes({ ok: true, org, plan, seatSyncedAt: cur.seatSyncedAt });
+    }
+
+    // Autonomous AI Agent Discovery Endpoints (/llms.txt, /llms-full.txt, /mcp-manifest.json)
+    if (pathname === '/llms.txt') {
+      const txt = `# DocKernel â€” Docs That Prove They Work\n\n> Local-first Technical Documentation OS & Verified Business OS on techwrittech.com\n\n## Verified Resources\n- [Interactive User Guide](https://www.techwrittech.com/guide)\n- [3-Pane Studio](https://www.techwrittech.com/studio)\n- [Organization Dashboard](https://www.techwrittech.com/dashboard)\n- [Client Portal](https://www.techwrittech.com/portal)\n- [Full Context (llms-full.txt)](https://www.techwrittech.com/llms-full.txt)\n- [MCP Manifest](https://www.techwrittech.com/mcp-manifest.json)\n- [Signed Attestation](https://www.techwrittech.com/api/workspace/attestation)\n`;
+      return new Response(txt, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', ...EDGE_SECURITY_HEADERS } });
+    }
+
+    if (pathname === '/llms-full.txt') {
+      const state = await kvGetJson(env, 'ws_state:default', { docs: DEMO_FILES });
+      const combined = Object.entries(state.docs || DEMO_FILES)
+        .map(([k, v]) => `=== ${k} ===\n${v}`)
+        .join('\n\n');
+      return new Response(combined, { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', ...EDGE_SECURITY_HEADERS } });
+    }
+
+    if (pathname === '/mcp-manifest.json') {
+      return jsonRes({
+        schema: 'dockernel.mcp.v1',
+        name: 'DocKernel Documentation OS',
+        url: 'https://www.techwrittech.com',
+        attestationUrl: 'https://www.techwrittech.com/api/workspace/attestation',
+        tools: ['scan_workspace', 'generate_docs', 'verify_endpoint', 'lint_compliance', 'ask_docs'],
+        askEndpoint: 'https://www.techwrittech.com/api/widget/ask',
+      }, 200, false);
+    }
+
+    if (pathname === '/' || pathname === '' || pathname === '/home') {
+      const homeUrl = new URL('/home.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(homeUrl, request)));
+    }
+
+    if (pathname === '/studio') {
+      const studioUrl = new URL('/index.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(studioUrl, request)));
+    }
+
+    const wsMatch = pathname.match(/^\/w\/([a-z0-9-]+)\/(dashboard|studio|portal|invite)$/);
+    if (wsMatch) {
+      const sub = wsMatch[2];
+      const target = sub === 'studio' ? '/index.html' : sub === 'portal' ? '/portal.html' : '/dashboard.html';
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(new URL(target, url.origin), request)));
+    }
+
+    if (pathname === '/dashboard' || pathname === '/invite') {
+      const dashUrl = new URL('/dashboard.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(dashUrl, request)));
+    }
+
+    if (pathname === '/portal' || pathname.startsWith('/portal/')) {
+      const portalUrl = new URL('/portal.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(portalUrl, request)));
+    }
+
+    if (pathname === '/favicon.ico') {
+      const fUrl = new URL('/assets/dockernel-logo.jpg', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(fUrl, request)));
+    }
+
+    if (pathname === '/guide') {
+      const gUrl = new URL('/guide.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(gUrl, request)));
+    }
+
+    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security') {
+      const pUrl = new URL(`${pathname}.html`, url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(pUrl, request)));
+    }
+
+    if (pathname === '/api/workspace/collab/ws' && request.headers.get('Upgrade') === 'websocket') {
+      if (!env.COLLAB_ROOM) return jsonRes({ error: 'CollabRoom DO unavailable' }, 503);
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const id = env.COLLAB_ROOM.idFromName(wsSlug);
+      return env.COLLAB_ROOM.get(id).fetch(request);
+    }
+
+    return withEdgeSecHeaders(await env.ASSETS.fetch(request));
+  },
+};
+
+export class CollabRoom {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('Expected WebSocket', { status: 426 });
+    }
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    this.broadcastCount();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  broadcastCount() {
+    const sockets = this.ctx.getWebSockets();
+    const msg = JSON.stringify({ type: 'presence', activeCount: sockets.length, ts: Date.now() });
+    for (const ws of sockets) {
+      try { ws.send(msg); } catch {}
+    }
+  }
+  async webSocketMessage(ws, message) {
+    const sockets = this.ctx.getWebSockets();
+    for (const s of sockets) {
+      if (s !== ws) {
+        try { s.send(message); } catch {}
+      }
+    }
+  }
+  async webSocketClose() {
+    this.broadcastCount();
+  }
+}

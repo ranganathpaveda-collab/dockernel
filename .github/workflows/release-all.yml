@@ -1,0 +1,223 @@
+name: Release DocKernel (All Marketplaces)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (e.g. 0.1.5 — leave blank to auto-bump patch)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run (run tests & build VSIX without publishing)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dockernel-release
+  cancel-in-progress: false
+
+jobs:
+  test-and-build:
+    name: Test & Build Artifacts
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Resolve or auto-bump release version
+        id: meta
+        run: |
+          VERSION=$(node -e "
+            const fs = require('fs');
+            const { execSync } = require('child_process');
+            const eventName = '${{ github.event_name }}';
+            const refName = '${{ github.ref_name }}';
+            const inputVer = '${{ github.event.inputs.version }}'.trim();
+
+            if (eventName === 'workflow_dispatch' && inputVer) {
+              console.log(inputVer);
+              process.exit(0);
+            }
+            if (refName.startsWith('v')) {
+              console.log(refName.replace(/^v/, ''));
+              process.exit(0);
+            }
+
+            const parse = (v) => v.split('-')[0].split('.').map(Number);
+            const cmp = (a, b) => {
+              const pa = parse(a), pb = parse(b);
+              for (let i = 0; i < 3; i++) {
+                if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+              }
+              return 0;
+            };
+
+            const candidates = [
+              JSON.parse(fs.readFileSync('package.json', 'utf8')).version,
+              JSON.parse(fs.readFileSync('extensions/vscode-dockernel/package.json', 'utf8')).version,
+            ];
+            try {
+              const liveNpm = execSync('npm view dockernel version', { encoding: 'utf8' }).trim();
+              if (liveNpm) candidates.push(liveNpm);
+            } catch {}
+
+            candidates.sort(cmp);
+            const highest = candidates[candidates.length - 1];
+            const [maj, min, pat] = parse(highest);
+            console.log([maj, min, pat + 1].join('.'));
+          ")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: $VERSION"
+
+      - name: Install dependencies & run test gate
+        run: |
+          npm ci || npm install
+          npm test
+
+      - name: Sync version across package.json & VS Code extension
+        run: |
+          node -e "
+            const fs = require('fs');
+            const v = '${{ steps.meta.outputs.version }}';
+            for (const p of ['package.json', 'extensions/vscode-dockernel/package.json']) {
+              const pkg = JSON.parse(fs.readFileSync(p, 'utf8'));
+              pkg.version = v;
+              fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
+            }
+          "
+
+      - name: Package VS Code / Open VSX VSIX
+        working-directory: extensions/vscode-dockernel
+        run: |
+          npx --yes @vscode/vsce package --out "dockernel-vscode-${{ steps.meta.outputs.version }}.vsix"
+
+      - name: Upload VSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dockernel-vsix
+          path: extensions/vscode-dockernel/dockernel-vscode-${{ steps.meta.outputs.version }}.vsix
+
+  publish-npm:
+    name: Publish to npm
+    needs: test-and-build
+    if: ${{ github.event.inputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Set package version
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.version = '${{ needs.test-and-build.outputs.version }}';
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+          "
+      - name: Publish dockernel to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN not set, skipping"; exit 0; fi
+          npm publish --access public
+
+  publish-vscode-and-openvsx:
+    name: Publish to VS Code Marketplace & Open VSX
+    needs: test-and-build
+    if: ${{ github.event.inputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/download-artifact@v4
+        with:
+          name: dockernel-vsix
+          path: ./dist
+      - name: Publish to VS Code Marketplace
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then echo "VSCE_PAT not set, skipping"; exit 0; fi
+          npx --yes @vscode/vsce publish --packagePath "./dist/dockernel-vscode-${{ needs.test-and-build.outputs.version }}.vsix"
+      - name: Publish to Open VSX Registry
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_TOKEN }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then echo "OVSX_TOKEN not set, skipping"; exit 0; fi
+          npx --yes ovsx publish "./dist/dockernel-vscode-${{ needs.test-and-build.outputs.version }}.vsix"
+
+  deploy-cloudflare:
+    name: Deploy Web Studio to Cloudflare
+    needs: test-and-build
+    if: ${{ github.event.inputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "CLOUDFLARE_API_TOKEN not set, skipping"; exit 0; fi
+          npx --yes wrangler deploy --config cloudflare/wrangler.staging.jsonc
+
+  github-release:
+    name: Create GitHub Release & Sync Version
+    needs: [test-and-build, publish-npm, publish-vscode-and-openvsx]
+    if: ${{ always() && needs.test-and-build.result == 'success' && github.event.inputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dockernel-vsix
+          path: ./dist
+      - name: Sync version commit back to main
+        if: ${{ github.ref_name == 'main' }}
+        run: |
+          node -e "
+            const fs = require('fs');
+            const v = '${{ needs.test-and-build.outputs.version }}';
+            for (const p of ['package.json', 'extensions/vscode-dockernel/package.json']) {
+              const pkg = JSON.parse(fs.readFileSync(p, 'utf8'));
+              pkg.version = v;
+              fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + '\n');
+            }
+          "
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json extensions/vscode-dockernel/package.json
+          git diff --cached --quiet || (git commit -m "chore(release): v${{ needs.test-and-build.outputs.version }} [skip ci]" && git push)
+      - name: Create Release with VSIX
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.test-and-build.outputs.version }}
+          name: DocKernel v${{ needs.test-and-build.outputs.version }}
+          generate_release_notes: true
+          files: ./dist/dockernel-vscode-${{ needs.test-and-build.outputs.version }}.vsix

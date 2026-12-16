@@ -1,0 +1,38 @@
+---
+title: "technical-documentation-os — Privacy & Data Governance Policy"
+generatedBy: "DocKernel"
+---
+
+# Privacy & Data Governance (Code-Grounded Draft)
+
+> This policy draft is generated strictly from detected schemas, PII field identifiers, and outbound API hosts in `technical-documentation-os`.
+
+## 1. Detected PII & Sensitive Data Fields
+
+- `address`
+- `email`
+- `phone`
+- `token`
+- `mobile`
+- `dob`
+- `date_of_birth`
+- `ssn`
+- `aadhaar`
+- `pan_number`
+- `password`
+- `ip_address`
+- `credit_card`
+
+## 2. Detected Outbound Third-Party Hosts (Subprocessors)
+
+- `api.openai.com`
+- `api.anthropic.com`
+- `generativelanguage.googleapis.com`
+- `api.notion.com`
+- `api.stripe.com`
+
+## 3. Data Handling & Compliance Controls
+
+- **Secret Exclusion:** `.env`, `.pem`, and `.key` files are excluded from documentation indexing.
+- **Database Models Audited:** 2 table(s)/model(s) scanned.
+- **Review Note:** Legal/compliance teams should review this code-grounded inventory before external publication.
