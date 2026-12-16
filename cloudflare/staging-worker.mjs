@@ -32,6 +32,13 @@ import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
 import { redactSensitiveData } from '../src/engine/redactor.mjs';
+import {
+  checkWorkspaceCreationLimit,
+  createCheckoutSession,
+  verifyRazorpayWebhook,
+  verifyStripeWebhook,
+  getBillingStatus,
+} from './routes/billing.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -1824,9 +1831,42 @@ export default {
           ]
         : [{ id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'all-purpose' }];
       const list = (await kvGetJson(env, wsListKey, defaultList)) || defaultList;
+      if (!isTestUser) {
+        const ownerState = (await kvGetJson(env, `ws_state:${body.parentWsSlug || 'default'}`, null)) || { plan: 'trial' };
+        const clientCount = Array.isArray(list) ? list.filter((w) => w.slug !== 'default').length : 0;
+        const capCheck = checkWorkspaceCreationLimit({ plan: ownerState.plan || 'trial', currentClientWorkspaceCount: clientCount });
+        if (!capCheck.allowed) return jsonRes(capCheck.payload, capCheck.status, true);
+      }
       list.push(rec);
       await kvPutJson(env, wsListKey, list);
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/billing/status' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const userEmail = request.headers.get('x-dockernel-email') || url.searchParams.get('email') || '';
+      const out = await getBillingStatus({ wsSlug, userEmail, env, kvGetJson });
+      return jsonRes(out.payload, out.status, true);
+    }
+
+    if (pathname === '/api/billing/checkout' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const out = await createCheckoutSession({ body, env, kvGetJson, kvPutJson });
+      return jsonRes(out.payload, out.status, true);
+    }
+
+    if (pathname === '/api/billing/webhook/razorpay' && request.method === 'POST') {
+      const rawBody = await request.text();
+      const sig = request.headers.get('x-razorpay-signature') || '';
+      const out = await verifyRazorpayWebhook({ rawBody, signatureHeader: sig, env, kvGetJson, kvPutJson });
+      return jsonRes(out.payload, out.status, true);
+    }
+
+    if (pathname === '/api/billing/webhook/stripe' && request.method === 'POST') {
+      const rawBody = await request.text();
+      const sig = request.headers.get('stripe-signature') || '';
+      const out = await verifyStripeWebhook({ rawBody, signatureHeader: sig, env, kvGetJson, kvPutJson });
+      return jsonRes(out.payload, out.status, true);
     }
 
     if (pathname === '/api/workspace/role-capabilities' && request.method === 'GET') {
@@ -1914,6 +1954,8 @@ export default {
     if (pathname === '/api/workspace/audit-ledger' && request.method === 'GET') {
       const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
       if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const gate = await requireTier(env, request, wsCheck.wsSlug, 'scale', 'D1 Compliance Audit Ledger');
+      if (!gate.allowed) return gate.response;
       const res = await listAuditLedger({ wsSlug: wsCheck.wsSlug, env, kvGetJson });
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
     }
@@ -2006,6 +2048,10 @@ export default {
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
       const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
       if (rbacErr) return rbacErr;
+      if (String(body.docBlock || '').toLowerCase() === 'hardware') {
+        const gate = await requireTier(env, request, wsSlug, 'pro', 'Hardware & KiCad/CAD Doc Packs');
+        if (!gate.allowed) return gate.response;
+      }
       return jsonRes(buildBlockPackMdx(body), 200);
     }
 
@@ -2039,6 +2085,8 @@ export default {
           : 'Modern SaaS developer platform UI and architecture diagram, dark glassmorphic aesthetic:';
 
       if (wantsAi && env?.AI) {
+        const gate = await requireTier(env, request, wsSlug, 'pro', 'Cloudflare Workers AI Product Visuals');
+        if (!gate.allowed) return gate.response;
         const fullPrompt = `${typePrefix} ${cleanPrompt}`.slice(0, 500);
         for (const modelId of ['@cf/black-forest-labs/flux-2-klein-4b', '@cf/black-forest-labs/flux-1-schnell']) {
           try {
@@ -2260,6 +2308,8 @@ export default {
     if (pathname === '/api/workspace/audit-ledger' && request.method === 'GET') {
       const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
       if (!wsCheck.ok) return jsonRes({ ok: false, code: wsCheck.code, error: wsCheck.error }, 400, true);
+      const gate = await requireTier(env, request, wsCheck.wsSlug, 'scale', 'D1 Compliance Audit Ledger');
+      if (!gate.allowed) return gate.response;
       const res = await listAuditLedger({ wsSlug: wsCheck.wsSlug, env, kvGetJson });
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
     }
@@ -2352,6 +2402,10 @@ export default {
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
       const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
       if (rbacErr) return rbacErr;
+      if (String(body.docBlock || '').toLowerCase() === 'hardware') {
+        const gate = await requireTier(env, request, wsSlug, 'pro', 'Hardware & KiCad/CAD Doc Packs');
+        if (!gate.allowed) return gate.response;
+      }
       return jsonRes(buildBlockPackMdx(body), 200);
     }
 
@@ -2385,6 +2439,8 @@ export default {
           : 'Modern SaaS developer platform UI and architecture diagram, dark glassmorphic aesthetic:';
 
       if (wantsAi && env?.AI) {
+        const gate = await requireTier(env, request, wsSlug, 'pro', 'Cloudflare Workers AI Product Visuals');
+        if (!gate.allowed) return gate.response;
         const fullPrompt = `${typePrefix} ${cleanPrompt}`.slice(0, 500);
         for (const modelId of ['@cf/black-forest-labs/flux-2-klein-4b', '@cf/black-forest-labs/flux-1-schnell']) {
           try {

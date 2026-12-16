@@ -614,6 +614,28 @@ test('Responsive Layout & Scroll Hygiene across Mobile (390x844), Tablet (768x10
       });
       assert.equal(modalFits, true, `Settings modal overflows viewport on ${vp.name}`);
       await page.click('#closeSettingsBtn');
+
+      if (vp.name === 'mobile' || vp.name === 'desktop') {
+        await page.evaluate(() => window.openDkUpgradeModal({ plan: 'pro', reason: 'E2E Upgrade Test' }));
+        await page.waitForSelector('#dkUpgradeModal:not(.hidden)');
+        await page.selectOption('#dkUpCurrency', 'INR');
+        await page.fill('#dkUpSeats', '2');
+        await page.dispatchEvent('#dkUpSeats', 'input');
+        const gstText = await page.locator('#dkUpGst').textContent();
+        assert.match(gstText || '', /₹/);
+        await page.click('#dkUpCheckoutBtn');
+        await page.waitForFunction(() => {
+          const st = document.getElementById('dkUpStatus');
+          return st && st.textContent && st.textContent.includes('RAZORPAY');
+        });
+        const upFits = await page.evaluate(() => {
+          const card = document.querySelector('#dkUpgradeModal .modal-card');
+          return card ? card.getBoundingClientRect().width <= window.innerWidth : false;
+        });
+        assert.equal(upFits, true, `Upgrade modal overflows viewport on ${vp.name}`);
+        await page.click('#dkUpgradeCloseBtn');
+      }
+
       await page.close();
     }
   } finally {

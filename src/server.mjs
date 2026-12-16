@@ -50,6 +50,12 @@ import { classifyThreadMessage, analyzeThreadContext, buildAutomationProposals }
 import { insertThreadMessage, listThreadMessages, saveThreadSnapshot, recordAutomationApply, appendAuditLedger, listAuditLedger } from './engine/d1-ledger.mjs';
 import { write4kDiagramToDisk } from './engine/visual-disk.mjs';
 import {
+  createCheckoutSession,
+  verifyRazorpayWebhook,
+  verifyStripeWebhook,
+  getBillingStatus,
+} from '../cloudflare/routes/billing.mjs';
+import {
   getDashboardState,
   createInviteLink,
   listInvites,
@@ -141,7 +147,8 @@ function resolveSafePath(rootDir, relPath) {
   return target;
 }
 
-export function createStudioServer(defaultRootDir = process.cwd()) {
+export function createStudioServer(rootOrOpts = process.cwd()) {
+  const defaultRootDir = typeof rootOrOpts === 'string' ? rootOrOpts : (rootOrOpts?.defaultRootDir || process.cwd());
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
     const pathname = reqUrl.pathname;
@@ -483,6 +490,54 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         });
         await fs.writeFile(guidesPath, JSON.stringify(gStore, null, 2), 'utf8');
         return sendJson(res, 200, rec);
+      }
+
+      if (pathname === '/api/billing/status' && req.method === 'GET') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const billingFile = path.join(defaultRootDir, '.docos', 'local-billing-kv.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try { const d = JSON.parse(await fs.readFile(billingFile, 'utf8')); return k in d ? d[k] : fb; } catch { return fb; }
+        };
+        const out = await getBillingStatus({ wsSlug, userEmail: String(req.headers['x-dockernel-email'] || ''), env: process.env, kvGetJson });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/billing/checkout' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const billingFile = path.join(defaultRootDir, '.docos', 'local-billing-kv.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try { const d = JSON.parse(await fs.readFile(billingFile, 'utf8')); return k in d ? d[k] : fb; } catch { return fb; }
+        };
+        const kvPutJson = async (_e, k, v) => {
+          let d = {};
+          try { d = JSON.parse(await fs.readFile(billingFile, 'utf8')); } catch {}
+          d[k] = v;
+          await fs.mkdir(path.dirname(billingFile), { recursive: true });
+          await fs.writeFile(billingFile, JSON.stringify(d, null, 2), 'utf8');
+        };
+        const out = await createCheckoutSession({ body, env: process.env, kvGetJson, kvPutJson });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if ((pathname === '/api/billing/webhook/razorpay' || pathname === '/api/billing/webhook/stripe') && req.method === 'POST') {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const rawBody = Buffer.concat(chunks).toString('utf8');
+        const billingFile = path.join(defaultRootDir, '.docos', 'local-billing-kv.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try { const d = JSON.parse(await fs.readFile(billingFile, 'utf8')); return k in d ? d[k] : fb; } catch { return fb; }
+        };
+        const kvPutJson = async (_e, k, v) => {
+          let d = {};
+          try { d = JSON.parse(await fs.readFile(billingFile, 'utf8')); } catch {}
+          d[k] = v;
+          await fs.mkdir(path.dirname(billingFile), { recursive: true });
+          await fs.writeFile(billingFile, JSON.stringify(d, null, 2), 'utf8');
+        };
+        const out = pathname.endsWith('/razorpay')
+          ? await verifyRazorpayWebhook({ rawBody, signatureHeader: String(req.headers['x-razorpay-signature'] || ''), env: process.env, kvGetJson, kvPutJson })
+          : await verifyStripeWebhook({ rawBody, signatureHeader: String(req.headers['stripe-signature'] || ''), env: process.env, kvGetJson, kvPutJson });
+        return sendJson(res, out.status, out.payload);
       }
 
       if (pathname === '/api/workspace/product-guide' && req.method === 'GET') {
