@@ -215,7 +215,7 @@ function buildDeterministicOverviewMdx(scan, presetKey) {
   const topModules = Array.from(domainGroups.entries())
     .sort((a, b) => b[1].files - a[1].files)
     .slice(0, 15)
-    .map(([grp, g]) => `- **\`${grp}/\`** — ${g.files} file(s), ${g.exports} export(s), ${g.routes} route(s) (e.g. \`${g.sample}\`).`)
+    .map(([grp, g]) => `- **\`${grp}/\`** contains ${g.files} source file(s), ${g.exports} exported symbol(s), and ${g.routes} API route(s), anchored by \`${g.sample}\`.`)
     .join('\n');
 
   return `---
