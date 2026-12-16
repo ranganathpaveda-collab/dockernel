@@ -588,17 +588,22 @@ test('Responsive Layout & Scroll Hygiene across Mobile (390x844), Tablet (768x10
 
     for (const vp of viewports) {
       const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
-      for (const route of ['/studio', '/portal', '/admin', '/guides/default']) {
+      for (const route of ['/', '/dashboard', '/studio', '/portal', '/admin', '/guides/default']) {
         await page.goto(`${baseUrl}${route}`, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(250);
-        const layout = await page.evaluate(() => ({
-          scrollW: document.documentElement.scrollWidth,
-          innerW: window.innerWidth,
-        }));
+        const layout = await page.evaluate(() => {
+          const navRight = document.querySelector('.dk-nav-right');
+          return {
+            scrollW: document.documentElement.scrollWidth,
+            innerW: window.innerWidth,
+            navRightOk: !navRight || navRight.getBoundingClientRect().right <= window.innerWidth + 1,
+          };
+        });
         assert.ok(
           layout.scrollW <= layout.innerW,
           `Horizontal overflow on ${vp.name} ${route}: scrollWidth=${layout.scrollW} > innerWidth=${layout.innerW}`
         );
+        assert.equal(layout.navRightOk, true, `.dk-nav-right overflows viewport on ${vp.name} ${route}`);
       }
 
       // Verify #settingsModal and #fsCopilotProof label on /studio

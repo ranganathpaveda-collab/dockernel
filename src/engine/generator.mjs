@@ -1239,11 +1239,15 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   for (const sf of scan.sourceFiles) {
     nextFiles[sf.path] = { hash: sf.hash, documentedAt: new Date().toISOString() };
   }
+  const routeKeys = Array.from(new Set((scan.routes || []).map((r) => `${String(r.method || 'GET').toUpperCase()} ${r.path || '/'}`)));
+  const tableKeys = Array.from(new Set([...(scan.tables || []), ...(scan.schemaModels || []).map((m) => m.name || m)]));
   await saveDocosIndex(scan.rootDir, {
     version: 1,
     lastGeneratedAt: new Date().toISOString(),
     preset,
     files: nextFiles,
+    routeKeys,
+    tableKeys,
     verifications: existingIndex.verifications || {},
   });
 
@@ -1259,9 +1263,19 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
  * only the drifted module & route delta, then updates .docos/index.json hashes.
  */
 export async function patchDriftedDocs(scan, options = {}) {
-  const driftedFiles = scan.sourceFiles.filter((f) => f.status === 'drifted');
-  if (driftedFiles.length === 0) {
-    return { patchedCount: 0, updatedFiles: [] };
+  const existingIndex = await loadDocosIndex(scan.rootDir);
+  const driftedFiles = (scan.sourceFiles || []).filter((f) => f.status === 'drifted');
+
+  const prevRouteSet = new Set(existingIndex.routeKeys || []);
+  const currentRouteKeys = Array.from(new Set((scan.routes || []).map((r) => `${String(r.method || 'GET').toUpperCase()} ${r.path || '/'}`)));
+  const addedRoutes = currentRouteKeys.filter((k) => !prevRouteSet.has(k));
+
+  const prevTableSet = new Set(existingIndex.tableKeys || []);
+  const currentTableKeys = Array.from(new Set([...(scan.tables || []), ...(scan.schemaModels || []).map((m) => m.name || m)]));
+  const addedTables = currentTableKeys.filter((k) => !prevTableSet.has(k));
+
+  if (driftedFiles.length === 0 && addedRoutes.length === 0 && addedTables.length === 0) {
+    return { patchedCount: 0, addedRoutes: [], addedTables: [], updatedFiles: [] };
   }
 
   const docsDir = path.join(scan.rootDir, 'docs');
@@ -1275,31 +1289,43 @@ export async function patchDriftedDocs(scan, options = {}) {
     existingOverview = buildDeterministicOverviewMdx(scan, options.preset || 'all-purpose');
   }
 
-  const patchSection = `\n\n## Drift Patch (${new Date().toISOString()})\n\n` +
-    driftedFiles
-      .map((f) => `- **Patched** \`${f.path}\` (${f.exports.length} exports, ${f.routes.length} routes, hash \`${f.hash}\`)`)
-      .join('\n') +
-    '\n';
+  const deltaLines = [
+    ...driftedFiles.map((f) => `- **Patched** \`${f.path}\` (${f.exports.length} exports, ${f.routes.length} routes, hash \`${f.hash}\`)`),
+    ...addedRoutes.map((r) => `- **New Route** \`${r}\``),
+    ...addedTables.map((t) => `- **New Model/Table** \`${t}\``),
+  ];
+  const patchSection = `\n\n## Drift Patch (${new Date().toISOString()})\n\n${deltaLines.join('\n')}\n`;
 
-  await fs.writeFile(overviewPath, existingOverview.trimEnd() + patchSection, 'utf8');
+  const nextOverview = mergePreservingUserBlocks(existingOverview, existingOverview.trimEnd() + patchSection);
+  await fs.writeFile(overviewPath, nextOverview, 'utf8');
 
-  // If any drifted file has routes, refresh 02-api-reference.mdx
+  // If any drifted file has routes or new routes were added, refresh 02-api-reference.mdx preserving USER_CONTENT
   const updatedFiles = ['docs/01-overview.mdx'];
-  if (driftedFiles.some((f) => f.routes.length > 0)) {
-    await fs.writeFile(path.join(docsDir, '02-api-reference.mdx'), buildDeterministicApiMdx(scan), 'utf8');
+  if (driftedFiles.some((f) => f.routes.length > 0) || addedRoutes.length > 0) {
+    const apiPath = path.join(docsDir, '02-api-reference.mdx');
+    let existingApi = '';
+    try { existingApi = await fs.readFile(apiPath, 'utf8'); } catch {}
+    const nextApi = mergePreservingUserBlocks(existingApi, buildDeterministicApiMdx(scan));
+    await fs.writeFile(apiPath, nextApi, 'utf8');
     updatedFiles.push('docs/02-api-reference.mdx');
   }
 
-  const existingIndex = await loadDocosIndex(scan.rootDir);
   const nextFiles = { ...(existingIndex.files || {}) };
-  for (const sf of scan.sourceFiles) {
+  for (const sf of scan.sourceFiles || []) {
     nextFiles[sf.path] = { hash: sf.hash, documentedAt: new Date().toISOString() };
   }
   await saveDocosIndex(scan.rootDir, {
     ...existingIndex,
     lastGeneratedAt: new Date().toISOString(),
     files: nextFiles,
+    routeKeys: currentRouteKeys,
+    tableKeys: currentTableKeys,
   });
 
-  return { patchedCount: driftedFiles.length, updatedFiles };
+  return {
+    patchedCount: driftedFiles.length + addedRoutes.length + addedTables.length,
+    addedRoutes,
+    addedTables,
+    updatedFiles,
+  };
 }

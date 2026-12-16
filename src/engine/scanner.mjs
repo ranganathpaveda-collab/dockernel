@@ -421,9 +421,11 @@ export async function saveScanCache(rootDir, cacheData) {
 
 export async function scanWorkspace(rootDir, options = {}) {
   const resolvedRoot = path.resolve(rootDir);
+  const readOnly = Boolean(options.readOnly);
+  const cacheRoot = options.cacheDir ? path.resolve(options.cacheDir) : resolvedRoot;
   const maxFiles = options.maxFiles ?? 15000;
-  const previousIndex = await loadDocosIndex(resolvedRoot);
-  const scanCache = options.noCache ? { version: 1, files: {} } : await loadScanCache(resolvedRoot);
+  const previousIndex = await loadDocosIndex(readOnly && !options.cacheDir ? resolvedRoot : cacheRoot);
+  const scanCache = options.noCache ? { version: 1, files: {} } : await loadScanCache(cacheRoot);
   const nextScanCache = { version: 1, files: {} };
   let cacheHits = 0;
   let cacheMisses = 0;
@@ -637,7 +639,9 @@ export async function scanWorkspace(rootDir, options = {}) {
   }
 
   await walk(resolvedRoot);
-  await saveScanCache(resolvedRoot, nextScanCache);
+  if (!readOnly || options.cacheDir) {
+    await saveScanCache(cacheRoot, nextScanCache);
+  }
   const legacySops = await ingestLegacySops(resolvedRoot);
   for (const sop of legacySops) {
     searchableDocs.push({
@@ -647,8 +651,10 @@ export async function scanWorkspace(rootDir, options = {}) {
       content: sop.content,
     });
   }
-  await buildSearchIndex(resolvedRoot, searchableDocs);
-  await buildVectorIndex(resolvedRoot, searchableDocs);
+  if (!readOnly || options.cacheDir) {
+    await buildSearchIndex(cacheRoot, searchableDocs);
+    await buildVectorIndex(cacheRoot, searchableDocs);
+  }
 
   const summary = {
     totalSourceFiles: sourceFiles.length,

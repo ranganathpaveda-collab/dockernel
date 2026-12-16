@@ -5,6 +5,9 @@ import {
   sanitizeClientProfileForResponse,
 } from '../cloudflare/routes/client-profile.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
+import { scanWorkspace } from '../src/engine/scanner.mjs';
+import { generateDocumentation, patchDriftedDocs } from '../src/engine/generator.mjs';
+import { exportAllFormats } from '../src/engine/exporter.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -796,4 +799,64 @@ test('buildFullProductGuide produces all 5 sections with 3840x2160 4K visuals fo
   const hwGuide = buildFullProductGuide({ wsSlug: 'acme-iot', orgName: 'Acme IoT', productType: 'hardware', primaryPlatform: 'embedded-mcu', preset: 'manufacturing-iot' });
   assert.ok(hwGuide.sections.features.some((f) => f.id === 'feat-hardware'));
   assert.ok(hwGuide.sections.troubleshooting.some((t) => t.id === 'ts-hardware'));
+});
+
+test('scanWorkspace readOnly/cacheDir, patchDriftedDocs route-delta with USER_CONTENT preservation, and exportAllFormats manifest/attestation', async () => {
+  const roSrc = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-ro-src-'));
+  const cacheOut = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-ro-cache-'));
+  const genOut = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-ro-gen-'));
+  try {
+    await fs.mkdir(path.join(roSrc, 'src'), { recursive: true });
+    await fs.writeFile(
+      path.join(roSrc, 'src', 'routes.js'),
+      "export function register(app) { app.get('/api/ping', () => ({ ok: true })); }\n",
+      'utf8'
+    );
+
+    // 1. readOnly: true without cacheDir leaves roSrc/.docos completely absent
+    const scan1 = await scanWorkspace(roSrc, { readOnly: true });
+    assert.equal(scan1.summary.totalSourceFiles, 1);
+    await assert.rejects(fs.access(path.join(roSrc, '.docos')));
+
+    // 2. readOnly: true with cacheDir writes cache/index to cacheDir only
+    await scanWorkspace(roSrc, { readOnly: true, cacheDir: cacheOut });
+    await assert.rejects(fs.access(path.join(roSrc, '.docos')));
+    await fs.access(path.join(cacheOut, '.docos', 'scan-cache.json'));
+
+    // 3. Generate into genOut, inject USER_CONTENT, then simulate new-route delta without hash drift
+    const scratchScan = { ...scan1, rootDir: genOut, projectName: 'ro-demo' };
+    await generateDocumentation(scratchScan, { preset: 'saas-api' });
+    const overviewPath = path.join(genOut, 'docs', '01-overview.mdx');
+    const origOverview = await fs.readFile(overviewPath, 'utf8');
+    const customNote = 'PRESERVED_HUMAN_NOTE_ROUTE_DELTA';
+    const withNote = origOverview.includes('<!-- USER_CONTENT_START -->')
+      ? origOverview.replace('<!-- USER_CONTENT_START -->', `<!-- USER_CONTENT_START -->\n${customNote}`)
+      : `${origOverview}\n<!-- USER_CONTENT_START -->\n${customNote}\n<!-- USER_CONTENT_END -->\n`;
+    await fs.writeFile(overviewPath, withNote, 'utf8');
+
+    const deltaScan = {
+      ...scratchScan,
+      sourceFiles: scratchScan.sourceFiles.map((sf) => ({ ...sf, status: 'verified' })),
+      routes: [...scratchScan.routes, { method: 'POST', path: '/api/v2/deed-verify', source: 'src/routes.js' }],
+    };
+    const patchRes = await patchDriftedDocs(deltaScan);
+    assert.ok(patchRes.patchedCount >= 1);
+    assert.ok(patchRes.addedRoutes.includes('POST /api/v2/deed-verify'));
+    assert.ok(patchRes.updatedFiles.includes('docs/02-api-reference.mdx'));
+    const updatedOverview = await fs.readFile(overviewPath, 'utf8');
+    assert.ok(updatedOverview.includes(customNote));
+
+    // 4. exportAllFormats emits llms.txt, llms-full.txt, docs/mcp-manifest.json, docs/attestation.json
+    const exp = await exportAllFormats(genOut);
+    assert.ok(exp.exported.includes('llms.txt'));
+    assert.ok(exp.exported.includes('llms-full.txt'));
+    assert.ok(exp.exported.includes('docs/mcp-manifest.json'));
+    assert.ok(exp.exported.includes('docs/attestation.json'));
+    await fs.access(path.join(genOut, 'docs', 'mcp-manifest.json'));
+    await fs.access(path.join(genOut, 'docs', 'attestation.json'));
+  } finally {
+    await fs.rm(roSrc, { recursive: true, force: true });
+    await fs.rm(cacheOut, { recursive: true, force: true });
+    await fs.rm(genOut, { recursive: true, force: true });
+  }
 });
