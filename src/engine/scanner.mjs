@@ -8,6 +8,8 @@ import {
   parseMermaidDiagram,
   parseExcalidrawDiagram,
   parseDrawioDiagram,
+  parsePumlOrD2Diagram,
+  parseProtocolContracts,
   parseKicadOrBom,
   parseIaCConfig,
   parseSchemaDetails,
@@ -46,7 +48,7 @@ const HARDWARE_EXTENSIONS = new Set([
 ]);
 
 const DIAGRAM_EXTENSIONS = new Set([
-  '.mmd', '.mermaid', '.excalidraw', '.drawio',
+  '.mmd', '.mermaid', '.excalidraw', '.drawio', '.puml', '.d2',
 ]);
 
 const IAC_EXTENSIONS = new Set(['.tf']);
@@ -59,7 +61,7 @@ const IAC_FILENAMES = new Set([
 const CODE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs',
   '.py', '.go', '.rs', '.java', '.cs', '.rb', '.php',
-  '.sql', '.prisma', '.graphql', '.gql',
+  '.sql', '.prisma', '.graphql', '.gql', '.proto',
   ...HARDWARE_EXTENSIONS,
 ]);
 
@@ -443,6 +445,7 @@ export async function scanWorkspace(rootDir, options = {}) {
   const cadAssets = [];
   const iacConfigs = [];
   const schemaModels = [];
+  const protocolOperations = [];
   const languages = new Set();
   const searchableDocs = [];
 
@@ -505,6 +508,7 @@ export async function scanWorkspace(rootDir, options = {}) {
               let parsed = null;
               if (ext === '.mmd' || ext === '.mermaid') parsed = parseMermaidDiagram(relPath, rawContent);
               else if (ext === '.excalidraw') parsed = parseExcalidrawDiagram(relPath, rawContent);
+              else if (ext === '.puml' || ext === '.d2') parsed = parsePumlOrD2Diagram(relPath, rawContent, lowerName);
               else parsed = parseDrawioDiagram(relPath, rawContent);
               if (parsed) diagrams.push(parsed);
             } else if (isKicadOrBom) {
@@ -567,6 +571,8 @@ export async function scanWorkspace(rootDir, options = {}) {
         if (ext === '.prisma' || ext === '.sql') {
           const schemaInfo = parseSchemaDetails(relPath, content, lowerName);
           signals.schemaInfo = schemaInfo;
+        } else if (ext === '.graphql' || ext === '.gql' || ext === '.proto') {
+          signals.protocolInfo = parseProtocolContracts(relPath, content, lowerName);
         }
         searchSnippet = `${signals.exports.join(' ')} ${signals.routes.map((r) => `${r.method} ${r.path}`).join(' ')} ${content.slice(0, 4000)}`;
       }
@@ -598,6 +604,9 @@ export async function scanWorkspace(rootDir, options = {}) {
       }
       if (signals.schemaInfo?.piiColumns?.length) {
         for (const col of signals.schemaInfo.piiColumns) allPiiFields.add(col);
+      }
+      if (signals.protocolInfo?.operations?.length) {
+        protocolOperations.push(...signals.protocolInfo.operations);
       }
 
       const prevRecord = previousIndex.files?.[relPath];
@@ -681,6 +690,7 @@ export async function scanWorkspace(rootDir, options = {}) {
     cadAssets: cadAssets.slice(0, 20),
     iacConfigs: iacConfigs.slice(0, 20),
     schemaModels: schemaModels.slice(0, 40),
+    protocolOperations: protocolOperations.slice(0, 40),
     verifications: previousIndex.verifications ?? {},
   };
 }

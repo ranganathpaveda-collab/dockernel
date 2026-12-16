@@ -5,6 +5,7 @@ import { loadDocosIndex, saveDocosIndex } from './scanner.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
 import { getRegionalComplianceProfile } from './regional-compliance.mjs';
 import { CANONICAL_GUIDE_CATALOG } from '../shared/editorial-rubric.mjs';
+import { classifyAssetIntent, renderAssetMarkerBlock } from './asset-router.mjs';
 
 const INDUSTRY_PRESETS = {
   'all-purpose': {
@@ -1005,10 +1006,11 @@ export function buildRoutedSectionsForScan(scan) {
   const cadAssets = Array.isArray(scan?.cadAssets) ? scan.cadAssets : [];
   const iacConfigs = Array.isArray(scan?.iacConfigs) ? scan.iacConfigs : [];
   const schemaModels = Array.isArray(scan?.schemaModels) ? scan.schemaModels : [];
+  const protocolOperations = Array.isArray(scan?.protocolOperations) ? scan.protocolOperations : [];
 
   const diagramChunks = [];
   for (const d of diagrams.slice(0, 6)) {
-    const slug = String(d.path || 'diagram').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
+    const intent = classifyAssetIntent(d.path, d);
     const nodesCount = d.nodes?.length || 0;
     const edgesCount = d.edges?.length || 0;
     const edgeRows = (d.edges || []).slice(0, 10).map((e) => `| \`${e.from}\` | \`${e.to}\` | ${e.label || '-'} |`).join('\n');
@@ -1018,7 +1020,12 @@ export function buildRoutedSectionsForScan(scan) {
         ? `| Source | Target | Flow |\n| :--- | :--- | :--- |\n${edgeRows}`
         : `Nodes: ${(d.nodes || []).slice(0, 10).map((n) => `\`${n.label}\``).join(', ') || 'None'}.`);
     diagramChunks.push(
-      `<!-- DOCKERNEL_DIAGRAM:${slug} -->\n### System Diagram: \`${d.path}\` (${d.format})\n\nExtracted ${nodesCount} node(s) and ${edgesCount} connection(s) locally.\n\n${body}\n<!-- /DOCKERNEL_DIAGRAM:${slug} -->`
+      renderAssetMarkerBlock({
+        path: d.path,
+        altText: `${d.format} ${intent} diagram (${nodesCount} nodes, ${edgesCount} edges)`,
+        intent,
+        body: `Extracted ${nodesCount} node(s) and ${edgesCount} connection(s) locally.\n\n${body}`,
+      })
     );
   }
   const diagramBlock = diagramChunks.length ? `\n## Ingested Architecture Diagrams\n\n${diagramChunks.join('\n\n')}\n` : '';
@@ -1051,7 +1058,14 @@ export function buildRoutedSectionsForScan(scan) {
     ? `\n<!-- DOCKERNEL_SECTION:schema-models -->\n## Schema Models & Relations\n\n| Model / Table | Fields | Relations | Source |\n| :--- | :--- | :--- | :--- |\n${schemaRows.join('\n')}\n<!-- /DOCKERNEL_SECTION:schema-models -->\n`
     : '';
 
-  return { diagramBlock, cadBlock, iacBlock, schemaBlock };
+  const protoRows = protocolOperations.slice(0, 20).map((op) =>
+    `| \`${op.protocol}\` | \`${op.kind}\` | \`${op.name}\` | \`${op.returns}\` | \`${op.source}\` |`
+  );
+  const protocolBlock = protoRows.length
+    ? `\n<!-- DOCKERNEL_SECTION:protocol-contracts -->\n## GraphQL & gRPC Protocol Contracts\n\n| Protocol | Scope / Service | Operation / RPC | Signature / Return | Source |\n| :--- | :--- | :--- | :--- | :--- |\n${protoRows.join('\n')}\n<!-- /DOCKERNEL_SECTION:protocol-contracts -->\n`
+    : '';
+
+  return { diagramBlock, cadBlock, iacBlock, schemaBlock, protocolBlock };
 }
 
 export async function generateDocumentation(scan, options = {}) {
@@ -1126,6 +1140,10 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   if (routed.schemaBlock) {
     apiContent += routed.schemaBlock;
     privacyContent += routed.schemaBlock;
+  }
+  if (routed.protocolBlock) {
+    apiContent += routed.protocolBlock;
+    rfcContent += routed.protocolBlock;
   }
 
   const allDocs = [

@@ -662,7 +662,7 @@ test('Multimodal Diagram, CAD, IaC, and Schema ingestion with section routing an
 
     const rfcPath = path.join(mmRepo, 'docs', '12-architecture-rfc.mdx');
     const rfc = await fs.readFile(rfcPath, 'utf8');
-    assert.match(rfc, /DOCKERNEL_DIAGRAM:/);
+    assert.match(rfc, /DOCKERNEL_ASSET:/);
     assert.match(rfc, /Client App/);
     assert.match(rfc, /Ingress/);
 
@@ -726,8 +726,53 @@ test('Per-client product profile isolation and secret-safe integrations redactio
   assert.equal(nextSecrets.linear.apiKey, 'lin_api_secret_123');
 
   const sanitized = sanitizeClientProfileForResponse(nextProfile, nextSecrets);
-  assert.equal(sanitized.secretsStatus.hasJiraToken, true);
+    assert.equal(sanitized.secretsStatus.hasJiraToken, true);
   assert.equal(sanitized.secretsStatus.hasLinearKey, true);
   assert.equal(JSON.stringify(sanitized).includes('ATATT3x_secret_token'), false);
   assert.equal(JSON.stringify(sanitized).includes('lin_api_secret_123'), false);
+});
+
+test('PlantUML, D2, GraphQL, Protobuf ingestion and DOCKERNEL_ASSET intent routing', async () => {
+  const protoRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-proto-d2-'));
+  try {
+    await fs.writeFile(
+      path.join(protoRepo, 'flow.puml'),
+      '@startuml\nClient -> Gateway : Auth Request\nGateway -> Service : Forward\n@enduml\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(protoRepo, 'arch-mesh.d2'),
+      'edge -> worker: Dispatch\nworker -> kv: Persist\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(protoRepo, 'schema.graphql'),
+      'type Query {\n  getOrder(id: ID!): Order\n}\ntype Order {\n  id: ID!\n}\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(protoRepo, 'billing.proto'),
+      'service BillingService {\n  rpc CreateInvoice (InvoiceReq) returns (InvoiceRes);\n}\nmessage InvoiceReq { string id = 1; }\n',
+      'utf8'
+    );
+
+    const engine = createDocOsEngine(protoRepo);
+    const scan = await engine.scan();
+    assert.ok(scan.diagrams.some((d) => d.format === 'plantuml' && d.edges.length >= 2));
+    assert.ok(scan.diagrams.some((d) => d.format === 'd2' && d.edges.length >= 2));
+    assert.ok(scan.protocolOperations.some((op) => op.protocol === 'GraphQL' && op.name === 'getOrder'));
+    assert.ok(scan.protocolOperations.some((op) => op.protocol === 'gRPC' && op.name === 'CreateInvoice'));
+
+    await engine.generate({ preset: 'saas-api' });
+    const apiMdx = await fs.readFile(path.join(protoRepo, 'docs', '02-api-reference.mdx'), 'utf8');
+    assert.match(apiMdx, /DOCKERNEL_SECTION:protocol-contracts/);
+    assert.match(apiMdx, /CreateInvoice/);
+    assert.match(apiMdx, /getOrder/);
+
+    const rfcMdx = await fs.readFile(path.join(protoRepo, 'docs', '12-architecture-rfc.mdx'), 'utf8');
+    assert.match(rfcMdx, /DOCKERNEL_ASSET:/);
+    assert.match(rfcMdx, /architecture-topology/);
+  } finally {
+    await fs.rm(protoRepo, { recursive: true, force: true });
+  }
 });

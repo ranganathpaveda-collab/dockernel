@@ -416,3 +416,99 @@ export function parseSchemaDetails(relPath, content, lowerName) {
     piiColumns: Array.from(new Set(piiColumns)).slice(0, 40),
   };
 }
+
+/**
+ * Parse PlantUML (.puml) and D2 (.d2) diagram files locally.
+ */
+export function parsePumlOrD2Diagram(relPath, content, lowerName) {
+  const raw = String(content || '');
+  const isPuml = lowerName.endsWith('.puml') || /@startuml\b/i.test(raw);
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const nodeMap = new Map();
+  const edges = [];
+
+  for (const line of lines) {
+    if (line.startsWith("'") || line.startsWith('#') || line.startsWith('@')) continue;
+    // PlantUML: A -> B : label or A --> B
+    // D2: a -> b: label or a <-> b
+    const m = line.match(/^([A-Za-z0-9_."-]+)\s*(?:<--?>|--?>|->|\.\.>)\s*([A-Za-z0-9_."-]+)(?:\s*:\s*(.+))?$/);
+    if (m) {
+      const from = cleanLabel(m[1].replace(/^"|"$/g, ''), 40);
+      const to = cleanLabel(m[2].replace(/^"|"$/g, ''), 40);
+      const label = m[3] ? cleanLabel(m[3], 40) : '';
+      edges.push({ from, to, label });
+      if (!nodeMap.has(from)) nodeMap.set(from, from);
+      if (!nodeMap.has(to)) nodeMap.set(to, to);
+      continue;
+    }
+    const decl = line.match(/^(?:participant|component|node|actor|database|queue)\s+(?:"([^"]+)"|([A-Za-z0-9_.-]+))(?:\s+as\s+([A-Za-z0-9_.-]+))?/i);
+    if (decl) {
+      const id = cleanLabel(decl[3] || decl[2] || decl[1], 40);
+      const lbl = cleanLabel(decl[1] || decl[2] || id, 60);
+      nodeMap.set(id, lbl);
+    }
+  }
+
+  return {
+    format: isPuml ? 'plantuml' : 'd2',
+    path: relPath,
+    diagramType: isPuml ? 'sequence' : 'topology',
+    nodes: Array.from(nodeMap.entries()).map(([id, label]) => ({ id, label })).slice(0, 40),
+    edges: edges.slice(0, 40),
+  };
+}
+
+/**
+ * Parse GraphQL (.graphql/.gql) and gRPC Protobuf (.proto) contracts locally.
+ */
+export function parseProtocolContracts(relPath, content, lowerName) {
+  const raw = String(content || '');
+  const operations = [];
+  const types = [];
+
+  if (lowerName.endsWith('.graphql') || lowerName.endsWith('.gql')) {
+    const typeRe = /\b(?:type|input|interface|enum)\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\}/g;
+    let m;
+    while ((m = typeRe.exec(raw)) !== null) {
+      const name = cleanLabel(m[1], 40);
+      const body = m[2];
+      if (name === 'Query' || name === 'Mutation' || name === 'Subscription') {
+        for (const line of body.split(/\r?\n/)) {
+          const t = line.trim();
+          if (!t || t.startsWith('#')) continue;
+          const fm = t.match(/^([A-Za-z0-9_]+)(?:\([^)]*\))?\s*:\s*([^\s#]+)/);
+          if (fm) operations.push({ protocol: 'GraphQL', kind: name, name: fm[1], returns: cleanLabel(fm[2], 40), source: relPath });
+        }
+      } else {
+        types.push({ name, protocol: 'GraphQL', source: relPath });
+      }
+    }
+  } else if (lowerName.endsWith('.proto')) {
+    const svcRe = /\bservice\s+([A-Za-z0-9_]+)\s*\{([\s\S]*?)\}/g;
+    let m;
+    while ((m = svcRe.exec(raw)) !== null) {
+      const svc = cleanLabel(m[1], 40);
+      const rpcRe = /\brpc\s+([A-Za-z0-9_]+)\s*\(([^)]+)\)\s*returns\s*\(([^)]+)\)/g;
+      let rm;
+      while ((rm = rpcRe.exec(m[2])) !== null) {
+        operations.push({
+          protocol: 'gRPC',
+          kind: svc,
+          name: cleanLabel(rm[1], 40),
+          returns: `${cleanLabel(rm[2], 30)} -> ${cleanLabel(rm[3], 30)}`,
+          source: relPath,
+        });
+      }
+    }
+    const msgRe = /\bmessage\s+([A-Za-z0-9_]+)\s*\{/g;
+    let mm;
+    while ((mm = msgRe.exec(raw)) !== null) {
+      types.push({ name: cleanLabel(mm[1], 40), protocol: 'gRPC', source: relPath });
+    }
+  }
+
+  return {
+    operations: operations.slice(0, 40),
+    types: types.slice(0, 40),
+  };
+}

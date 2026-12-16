@@ -85,6 +85,40 @@ export function computeStyleAndCompliance(content, valeAlerts = null) {
   return { styleScore, complianceScore, valeSummary, hasFrontmatter };
 }
 
+export function auditEmbeddedAssets(content, options = {}) {
+  const withoutCode = String(content || '').replace(/```[\s\S]*?```/g, ' ');
+  const imgMatches = [...withoutCode.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)];
+  const missingAlt = [];
+  const invalidPaths = [];
+  const leakedUrls = [];
+  const existingSet = options.existingAssets instanceof Set
+    ? options.existingAssets
+    : Array.isArray(options.existingAssets)
+      ? new Set(options.existingAssets.map((p) => String(p).replace(/^\.?\//, '')))
+      : null;
+
+  for (const m of imgMatches) {
+    const alt = String(m[1] || '').trim();
+    const src = String(m[2] || '').trim();
+    if (!alt) missingAlt.push(src);
+    if (/^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?/i.test(src)) {
+      leakedUrls.push(src);
+    }
+    if (existingSet && !/^https?:\/\//i.test(src) && !src.startsWith('data:')) {
+      const normalized = src.replace(/^\.?\//, '');
+      if (!existingSet.has(normalized)) invalidPaths.push(src);
+    }
+  }
+
+  return {
+    totalImages: imgMatches.length,
+    missingAlt,
+    invalidPaths,
+    leakedUrls,
+    passed: missingAlt.length === 0 && invalidPaths.length === 0 && leakedUrls.length === 0,
+  };
+}
+
 export function evaluateEditorialRubric(filePathOrSlug, rawContent, options = {}) {
   const content = String(rawContent || '');
   const catalog = options.catalog || CANONICAL_GUIDE_CATALOG;
@@ -131,7 +165,10 @@ export function evaluateEditorialRubric(filePathOrSlug, rawContent, options = {}
   else if (fkGrade > maxFkGrade) readabilityScore -= 4;
   readabilityScore = Math.max(0, readabilityScore);
 
-  const { styleScore, complianceScore, valeSummary, hasFrontmatter } = computeStyleAndCompliance(content, options.valeAlerts);
+  const { styleScore, complianceScore: baseCompliance, valeSummary, hasFrontmatter } = computeStyleAndCompliance(content, options.valeAlerts);
+  const assetAudit = auditEmbeddedAssets(content, options);
+  const assetPenalty = assetAudit.missingAlt.length * 3 + assetAudit.invalidPaths.length * 5 + assetAudit.leakedUrls.length * 5;
+  const complianceScore = Math.max(0, baseCompliance - assetPenalty);
   const totalScore = Math.min(100, styleScore + readabilityScore + sectionScore + complianceScore);
   const minScore = options.minScore ?? 75;
   const status = totalScore >= 90 ? 'PASS' : totalScore >= minScore ? 'WARN' : 'FAIL';
@@ -149,6 +186,7 @@ export function evaluateEditorialRubric(filePathOrSlug, rawContent, options = {}
     readabilityScore,
     styleScore,
     complianceScore,
+    assetAudit,
     totalScore,
     status,
     valeSummary,

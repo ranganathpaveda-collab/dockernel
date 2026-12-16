@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
 import { GUIDE_CATALOG, buildDeterministicHardwareSafetyMdx, buildDeterministicArchitectureRfcMdx, buildRoutedSectionsForScan } from '../src/engine/generator.mjs';
-import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
+import { evaluateEditorialRubric, auditEmbeddedAssets } from '../src/shared/editorial-rubric.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -133,4 +133,17 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
   const rfcWithDiagram = buildDeterministicArchitectureRfcMdx({ projectName: 'mm-app', routes: [{ method: 'GET', path: '/health' }], tables: ['users'] }, 'all-purpose') + routed.diagramBlock;
   const rfcScore = evaluateEditorialRubric('docs/12-architecture-rfc.mdx', rfcWithDiagram);
   assert.equal(rfcScore.totalScore, 100, `Expected routed 12-architecture-rfc.mdx to score 100, got ${rfcScore.totalScore}`);
+
+  // Embedded asset audit enforces non-empty alt text, valid paths, and no localhost URLs
+  const badAssets = auditEmbeddedAssets(
+    '![](docs/assets/missing.png)\n![Local](http://localhost:3000/img.png)\n',
+    { existingAssets: ['docs/assets/ok.png'] }
+  );
+  assert.equal(badAssets.passed, false);
+  assert.deepEqual(badAssets.missingAlt, ['docs/assets/missing.png']);
+  assert.deepEqual(badAssets.leakedUrls, ['http://localhost:3000/img.png']);
+  assert.deepEqual(badAssets.invalidPaths, ['docs/assets/missing.png']);
+
+  const goodAssets = auditEmbeddedAssets('![Architecture topology](docs/assets/ok.png)', { existingAssets: ['docs/assets/ok.png'] });
+  assert.equal(goodAssets.passed, true);
 });
