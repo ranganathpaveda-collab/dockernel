@@ -77,6 +77,19 @@ jobs:
               JSON.parse(fs.readFileSync('extensions/vscode-dockernel/package.json', 'utf8')).version,
             ];
             try {
+              const rawVersions = execSync('npm view dockernel versions --json', { encoding: 'utf8' }).trim();
+              if (rawVersions) {
+                const parsed = JSON.parse(rawVersions);
+                if (Array.isArray(parsed)) {
+                  for (const v of parsed) {
+                    if (typeof v === 'string' && v.trim()) candidates.push(v.trim());
+                  }
+                } else if (typeof parsed === 'string' && parsed.trim()) {
+                  candidates.push(parsed.trim());
+                }
+              }
+            } catch {}
+            try {
               const liveNpm = execSync('npm view dockernel version', { encoding: 'utf8' }).trim();
               if (liveNpm) candidates.push(liveNpm);
             } catch {}
@@ -215,7 +228,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json extensions/vscode-dockernel/package.json
-          git diff --cached --quiet || (git commit -m "chore(release): v${{ needs.test-and-build.outputs.version }} [skip ci]" && git push)
+          git diff --cached --quiet || (git commit -m "chore(release): v${{ needs.test-and-build.outputs.version }} [skip ci]" && (git pull --rebase origin main || true) && (git push || true))
       - name: Create Release with VSIX
         uses: softprops/action-gh-release@v2
         with:
