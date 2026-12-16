@@ -85,7 +85,9 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
   // Review & multi-signer approval
   if (
     (pathname === '/api/workspace/review' && m === 'POST') ||
-    pathname === '/api/workspace/approve-chain'
+    pathname === '/api/workspace/approve-chain' ||
+    (pathname === '/api/enquiries' && m === 'GET') ||
+    /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)
   ) {
     return ['Admin', 'Technical Lead', 'Reviewer'];
   }

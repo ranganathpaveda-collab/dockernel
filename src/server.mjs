@@ -28,6 +28,12 @@ import {
   mergeClientProfileUpdate,
 } from '../cloudflare/routes/client-profile.mjs';
 import {
+  createEnquiry,
+  listEnquiries,
+  replyToEnquiry,
+  scheduleEnquiryFollowUp,
+} from '../cloudflare/routes/enquiries.mjs';
+import {
   getDashboardState,
   createInviteLink,
   listInvites,
@@ -453,6 +459,48 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, rec);
       }
 
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)) {
+        const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
+        const kvGetJson = async (_env, key, fallback) => {
+          try {
+            const store = JSON.parse(await fs.readFile(enqPath, 'utf8'));
+            return key in store ? store[key] : fallback;
+          } catch {
+            return fallback;
+          }
+        };
+        const kvPutJson = async (_env, key, val) => {
+          let store = {};
+          try { store = JSON.parse(await fs.readFile(enqPath, 'utf8')); } catch {}
+          store[key] = val;
+          await fs.mkdir(path.dirname(enqPath), { recursive: true });
+          await fs.writeFile(enqPath, JSON.stringify(store, null, 2), 'utf8');
+        };
+        if (pathname === '/api/enquiries' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await createEnquiry({ body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/enquiries' && req.method === 'GET') {
+          const result = await listEnquiries({
+            wsSlug: reqUrl.searchParams.get('ws') || '',
+            status: reqUrl.searchParams.get('status') || '',
+            productType: reqUrl.searchParams.get('productType') || '',
+            q: reqUrl.searchParams.get('q') || '',
+            kvGetJson,
+          });
+          return sendJson(res, result.status, result.payload);
+        }
+        const m = pathname.match(/^\/api\/enquiries\/([^/]+)\/(reply|followup)$/);
+        if (m && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = m[2] === 'reply'
+            ? await replyToEnquiry({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson })
+            : await scheduleEnquiryFollowUp({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
+      }
+
       if (pathname === '/api/workspace/portal-bundle' && req.method === 'GET') {
         const wsSlug = reqUrl.searchParams.get('ws') || 'default';
         const requestedVer = (reqUrl.searchParams.get('version') || '').trim();
@@ -709,6 +757,48 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
       if (pathname === '/api/telemetry/event' && req.method === 'POST') {
         await readJsonBody(req).catch(() => ({}));
         return sendJson(res, 200, { ok: true, local: true });
+      }
+
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)) {
+        const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
+        const kvGetJson = async (_env, key, fallback) => {
+          try {
+            const store = JSON.parse(await fs.readFile(enqPath, 'utf8'));
+            return key in store ? store[key] : fallback;
+          } catch {
+            return fallback;
+          }
+        };
+        const kvPutJson = async (_env, key, val) => {
+          let store = {};
+          try { store = JSON.parse(await fs.readFile(enqPath, 'utf8')); } catch {}
+          store[key] = val;
+          await fs.mkdir(path.dirname(enqPath), { recursive: true });
+          await fs.writeFile(enqPath, JSON.stringify(store, null, 2), 'utf8');
+        };
+        if (pathname === '/api/enquiries' && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = await createEnquiry({ body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
+        if (pathname === '/api/enquiries' && req.method === 'GET') {
+          const result = await listEnquiries({
+            wsSlug: reqUrl.searchParams.get('ws') || '',
+            status: reqUrl.searchParams.get('status') || '',
+            productType: reqUrl.searchParams.get('productType') || '',
+            q: reqUrl.searchParams.get('q') || '',
+            kvGetJson,
+          });
+          return sendJson(res, result.status, result.payload);
+        }
+        const m = pathname.match(/^\/api\/enquiries\/([^/]+)\/(reply|followup)$/);
+        if (m && req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const result = m[2] === 'reply'
+            ? await replyToEnquiry({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson })
+            : await scheduleEnquiryFollowUp({ id: decodeURIComponent(m[1]), body, kvGetJson, kvPutJson });
+          return sendJson(res, result.status, result.payload);
+        }
       }
 
       if (pathname === '/api/workspace/portal-bundle' && req.method === 'GET') {

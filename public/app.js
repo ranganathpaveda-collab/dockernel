@@ -2754,3 +2754,188 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
     });
   }
 }
+
+// Avana Nanban Admin — Enquiries Inbox, Threaded Replies & Follow-Up Scheduler
+(function initAdminEnquiriesUi() {
+  const modal = document.getElementById('adminEnquiriesModal');
+  const listEl = document.getElementById('adminEnquiriesList');
+  const detailEl = document.getElementById('adminEnquiryDetail');
+  const summaryEl = document.getElementById('adminEnquiriesSummary');
+  let activeStatusFilter = '';
+  let cachedEnquiries = [];
+  let selectedEnqId = '';
+
+  const escHtml = (s) =>
+    String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  function renderDetail(enq) {
+    if (!detailEl) return;
+    if (!enq) {
+      detailEl.innerHTML = '<div style="color:var(--muted);font-size:12px;">Select an enquiry to view its thread, send a reply, or schedule a follow-up.</div>';
+      return;
+    }
+    const repliesHtml = (enq.replies || []).length
+      ? enq.replies.map((r) => `
+          <div style="padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:12px;">
+            <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:4px;">
+              <strong>${escHtml(r.author)} (${escHtml(r.channel)})</strong>
+              <span>${escHtml((r.sentAt || '').slice(0, 16).replace('T', ' '))}</span>
+            </div>
+            <div>${escHtml(r.body)}</div>
+          </div>
+        `).join('')
+      : '<div style="color:var(--muted);font-size:11px;">No replies sent yet.</div>';
+
+    const followUpsHtml = (enq.followUps || []).length
+      ? enq.followUps.map((f) => `
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--panel);">
+            <input type="checkbox" class="enq-fu-toggle" data-fu-id="${escHtml(f.id)}" ${f.completed ? 'checked' : ''} />
+            <span style="${f.completed ? 'text-decoration:line-through;opacity:0.65;' : ''}"><strong>${escHtml(f.dueAt)}</strong> &mdash; ${escHtml(f.note)}</span>
+          </label>
+        `).join('')
+      : '<div style="color:var(--muted);font-size:11px;">No follow-ups scheduled.</div>';
+
+    detailEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <strong style="font-size:14px;">${escHtml(enq.subject)}</strong>
+          <div style="font-size:11px;color:var(--muted);">${escHtml(enq.sender?.name)} &lt;${escHtml(enq.sender?.email)}&gt; ${enq.sender?.organization ? '· ' + escHtml(enq.sender.organization) : ''}</div>
+        </div>
+        <span class="pill">${escHtml(enq.productType)} &bull; ${escHtml(enq.status)}</span>
+      </div>
+      <div style="padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:12px;white-space:pre-wrap;">${escHtml(enq.message)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <strong style="font-size:12px;">Thread Replies</strong>
+        ${repliesHtml}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
+        <strong style="font-size:12px;">Send Reply</strong>
+        <textarea id="enqReplyBody" rows="2" placeholder="Write reply to client..." style="width:100%;"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <select id="enqReplyChannel" style="font-size:12px;">
+            <option value="portal_reply">Portal Reply</option>
+            <option value="email_draft">Email Draft</option>
+            <option value="internal_note">Internal Note</option>
+          </select>
+          <select id="enqReplyStatus" style="font-size:12px;">
+            <option value="awaiting_reply">Status: Awaiting Reply</option>
+            <option value="in_progress">Status: In Progress</option>
+            <option value="resolved">Status: Resolved</option>
+          </select>
+          <button type="button" id="btnSendEnqReply" class="btn btn-sm btn-primary">Send Reply</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--border);">
+        <strong style="font-size:12px;">Follow-Up Schedule</strong>
+        ${followUpsHtml}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <input id="enqFollowUpDate" type="date" value="${new Date().toISOString().slice(0, 10)}" style="font-size:12px;" />
+          <input id="enqFollowUpNote" type="text" placeholder="Follow-up action note..." style="flex:1;min-width:140px;font-size:12px;" />
+          <button type="button" id="btnAddEnqFollowUp" class="btn btn-sm">Schedule Follow-Up</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btnSendEnqReply')?.addEventListener('click', async () => {
+      const bodyTxt = (document.getElementById('enqReplyBody')?.value || '').trim();
+      if (!bodyTxt) return;
+      const channel = document.getElementById('enqReplyChannel')?.value || 'portal_reply';
+      const status = document.getElementById('enqReplyStatus')?.value || 'awaiting_reply';
+      const res = await api(`/api/enquiries/${encodeURIComponent(enq.id)}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ body: bodyTxt, channel, status, wsSlug: enq.wsSlug }),
+      });
+      if (res?.enquiry) {
+        showToast(`Reply sent on ${enq.id}`);
+        await loadAdminEnquiries();
+      }
+    });
+
+    document.getElementById('btnAddEnqFollowUp')?.addEventListener('click', async () => {
+      const dueAt = document.getElementById('enqFollowUpDate')?.value || new Date().toISOString().slice(0, 10);
+      const note = (document.getElementById('enqFollowUpNote')?.value || '').trim() || 'Follow up with client';
+      const res = await api(`/api/enquiries/${encodeURIComponent(enq.id)}/followup`, {
+        method: 'POST',
+        body: JSON.stringify({ dueAt, note, wsSlug: enq.wsSlug }),
+      });
+      if (res?.enquiry) {
+        showToast(`Follow-up scheduled for ${dueAt}`);
+        await loadAdminEnquiries();
+      }
+    });
+
+    detailEl.querySelectorAll('.enq-fu-toggle').forEach((cb) => {
+      cb.addEventListener('change', async () => {
+        const fuId = cb.getAttribute('data-fu-id');
+        await api(`/api/enquiries/${encodeURIComponent(enq.id)}/followup`, {
+          method: 'POST',
+          body: JSON.stringify({ followUpId: fuId, completed: cb.checked, wsSlug: enq.wsSlug }),
+        });
+        await loadAdminEnquiries();
+      });
+    });
+  }
+
+  async function loadAdminEnquiries() {
+    const q = encodeURIComponent((document.getElementById('enqSearchInput')?.value || '').trim());
+    const status = encodeURIComponent(activeStatusFilter);
+    const res = await api(`/api/enquiries?status=${status}&q=${q}`);
+    cachedEnquiries = res.enquiries || [];
+    if (summaryEl && res.summary) {
+      summaryEl.textContent = `${res.summary.total} total \u2022 ${res.summary.new} new \u2022 ${res.summary.followUpDue} follow-up due \u2022 ${res.summary.resolved} resolved`;
+    }
+    if (listEl) {
+      listEl.innerHTML = cachedEnquiries.length
+        ? cachedEnquiries.map((e) => `
+            <button type="button" class="btn btn-sm enq-item-btn" data-enq-id="${escHtml(e.id)}" style="text-align:left;justify-content:flex-start;flex-direction:column;align-items:flex-start;gap:3px;padding:8px;${e.id === selectedEnqId ? 'border-color:var(--accent,#6366f1);' : ''}">
+              <div style="display:flex;width:100%;justify-content:space-between;font-size:11px;color:var(--muted);">
+                <span>${escHtml(e.id)}</span>
+                <span>${escHtml(e.status)}</span>
+              </div>
+              <strong style="font-size:12px;">${escHtml(e.subject)}</strong>
+              <span style="font-size:11px;color:var(--muted);">${escHtml(e.sender?.name)} &bull; ${escHtml(e.productType)}</span>
+            </button>
+          `).join('')
+        : '<div style="color:var(--muted);font-size:12px;padding:8px;">No enquiries match the current filter.</div>';
+
+      listEl.querySelectorAll('.enq-item-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedEnqId = btn.getAttribute('data-enq-id') || '';
+          const found = cachedEnquiries.find((x) => x.id === selectedEnqId);
+          renderDetail(found || null);
+        });
+      });
+    }
+    const active = cachedEnquiries.find((x) => x.id === selectedEnqId) || cachedEnquiries[0] || null;
+    if (active) {
+      selectedEnqId = active.id;
+      renderDetail(active);
+    } else {
+      renderDetail(null);
+    }
+  }
+
+  document.getElementById('studioEnquiriesBtn')?.addEventListener('click', async () => {
+    modal?.classList.remove('hidden');
+    await loadAdminEnquiries();
+  });
+  document.getElementById('closeAdminEnquiriesBtn')?.addEventListener('click', () => modal?.classList.add('hidden'));
+  document.querySelectorAll('.enq-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      activeStatusFilter = btn.getAttribute('data-enq-status') || '';
+      document.querySelectorAll('.enq-filter-btn').forEach((b) => {
+        const act = b === btn;
+        b.classList.toggle('btn-primary', act);
+        b.classList.toggle('active', act);
+      });
+      await loadAdminEnquiries();
+    });
+  });
+  document.getElementById('enqSearchInput')?.addEventListener('input', () => {
+    loadAdminEnquiries().catch(() => {});
+  });
+})();

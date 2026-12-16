@@ -11,6 +11,12 @@ import {
   sanitizeClientProfileForResponse,
   mergeClientProfileUpdate,
 } from './routes/client-profile.mjs';
+import {
+  createEnquiry,
+  listEnquiries,
+  replyToEnquiry,
+  scheduleEnquiryFollowUp,
+} from './routes/enquiries.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -2572,6 +2578,41 @@ export default {
       if (gateErr) return gateErr;
       const result = await dispatchIntegrationTicket({ body, request, env, wsSlug, kvGetJson, kvPutJson });
       return jsonRes(result.payload, result.status);
+    }
+
+    if (pathname === '/api/enquiries' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const result = await createEnquiry({ body, kvGetJson, kvPutJson, env });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    if (pathname === '/api/enquiries' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || '';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug || 'default', pathname, {});
+      if (rbacErr) return rbacErr;
+      const result = await listEnquiries({
+        wsSlug,
+        status: url.searchParams.get('status') || '',
+        productType: url.searchParams.get('productType') || '',
+        q: url.searchParams.get('q') || '',
+        kvGetJson,
+        env,
+      });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    const enquiryActionMatch = pathname.match(/^\/api\/enquiries\/([^/]+)\/(reply|followup)$/);
+    if (enquiryActionMatch && request.method === 'POST') {
+      const enqId = decodeURIComponent(enquiryActionMatch[1]);
+      const action = enquiryActionMatch[2];
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const result = action === 'reply'
+        ? await replyToEnquiry({ id: enqId, body, kvGetJson, kvPutJson, env })
+        : await scheduleEnquiryFollowUp({ id: enqId, body, kvGetJson, kvPutJson, env });
+      return jsonRes(result.payload, result.status, true);
     }
 
     if (pathname === '/api/integrations/postman/import' && request.method === 'POST') {

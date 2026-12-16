@@ -96,10 +96,37 @@
       <span id="portalVersionBadge" class="dk-badge-live">VERIFIED RELEASE</span>
     </div>
     <div class="dk-nav-right">
+      <button type="button" id="dk-open-enquiry-btn" class="dk-btn-ghost-sm">Contact Us / Enquiry</button>
       <button type="button" id="btnAcceptPortal" class="dk-btn-emerald">Accept Deliverable</button>
       <a href="/dashboard" class="dk-btn-ghost-sm">Back to Dashboard</a>
     </div>
   </header>
+
+  <!-- Contact Us / Enquiry Modal -->
+  <div id="dk-enquiry-modal" class="dk-modal hidden" role="dialog" aria-modal="true" aria-labelledby="dkEnquiryTitle">
+    <div class="dk-modal-card" style="max-width:480px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <h2 id="dkEnquiryTitle" style="margin:0;">Contact Us / Enquiry</h2>
+        <button type="button" id="dk-close-enquiry-btn" class="dk-btn-ghost-sm">Close</button>
+      </div>
+      <p class="dk-panel-sub" style="margin-bottom:12px;">Submit a product or documentation enquiry directly to the Avana Nanban Admin team.</p>
+      <form id="dk-contact-form" class="dk-auth-form" style="display:flex;flex-direction:column;gap:8px;">
+        <input id="enqName" type="text" class="dk-input" placeholder="Your Name *" required />
+        <input id="enqEmail" type="email" class="dk-input" placeholder="Work Email *" required />
+        <input id="enqOrg" type="text" class="dk-input" placeholder="Organization / Client Name" />
+        <select id="enqProductType" class="dk-input">
+          <option value="software">Software (APIs, Cloud, SDKs)</option>
+          <option value="hardware">Hardware / IoT (Firmware, CAD, SOP)</option>
+          <option value="hybrid">Hybrid (Connected Hardware + Cloud)</option>
+          <option value="general">General Enquiry</option>
+        </select>
+        <input id="enqSubject" type="text" class="dk-input" placeholder="Subject *" required />
+        <textarea id="enqMessage" class="dk-input" rows="4" placeholder="How can we help? *" required></textarea>
+        <button type="submit" id="enqSubmitBtn" class="dk-btn-primary-full">Send Enquiry &rarr;</button>
+      </form>
+      <div id="enqConfirmBox" class="hidden" style="margin-top:10px;padding:10px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);font-size:12px;color:#a7f3d0;"></div>
+    </div>
+  </div>
 
   <!-- NDA Passcode Gate -->
   <div id="ndaGateModal" class="dk-modal hidden" role="dialog" aria-modal="true">
@@ -801,6 +828,50 @@
         showActionStatus(`Reference Check PASSED • Health: ${h.ok ? '200 OK' : 'Warn'} • SHA-256 Attestation: ${String(a.sha256 || a.attestationHash || 'verified').slice(0, 18)}...`);
       });
       $('btnPortalPrintPdf')?.addEventListener('click', () => window.print());
+
+      $('dk-open-enquiry-btn')?.addEventListener('click', () => {
+        $('enqConfirmBox')?.classList.add('hidden');
+        $('dk-enquiry-modal')?.classList.remove('hidden');
+      });
+      $('dk-close-enquiry-btn')?.addEventListener('click', () => {
+        $('dk-enquiry-modal')?.classList.add('hidden');
+      });
+      $('dk-contact-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = ($('enqName')?.value || '').trim();
+        const email = ($('enqEmail')?.value || '').trim();
+        const organization = ($('enqOrg')?.value || '').trim();
+        const productType = $('enqProductType')?.value || 'general';
+        const subject = ($('enqSubject')?.value || '').trim();
+        const message = ($('enqMessage')?.value || '').trim();
+        const res = await fetch('/api/enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            email,
+            organization,
+            productType,
+            subject,
+            message,
+            wsSlug: currentWsSlug,
+            sourcePage: window.location.pathname,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const box = $('enqConfirmBox');
+        if (res.ok && data.ok) {
+          if (box) {
+            box.textContent = `Enquiry submitted (${data.enquiryId}) • Status: ${data.status}`;
+            box.classList.remove('hidden');
+          }
+          $('dk-contact-form')?.reset();
+          toast(`Enquiry ${data.enquiryId} sent!`);
+        } else if (box) {
+          box.textContent = data.error || 'Failed to submit enquiry';
+          box.classList.remove('hidden');
+        }
+      });
 
       init();
     })();

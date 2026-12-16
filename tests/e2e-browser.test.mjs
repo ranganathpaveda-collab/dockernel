@@ -361,6 +361,38 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     await page.click('#btnAcceptPortal');
     await page.waitForFunction(() => document.body.innerText.includes('accepted!'));
 
+    // 13. Contact Us / Enquiry submission on /portal -> Avana Nanban Admin Reply & Follow-Up on /studio
+    await page.click('#dk-open-enquiry-btn');
+    await page.waitForSelector('#dk-enquiry-modal:not(.hidden)');
+    await page.fill('#enqName', 'Karthik Rao');
+    await page.fill('#enqEmail', 'karthik@acme-iot.com');
+    await page.fill('#enqOrg', 'Acme IoT');
+    await page.selectOption('#enqProductType', 'hybrid');
+    await page.fill('#enqSubject', 'Hardware LOTO & API Enquiry');
+    await page.fill('#enqMessage', 'Need onboarding walkthrough for hybrid gateway.');
+    await page.click('#enqSubmitBtn');
+    await page.waitForSelector('#enqConfirmBox:not(.hidden)');
+    assert.match((await page.locator('#enqConfirmBox').textContent()) || '', /Enquiry submitted \(ENQ-/);
+    await page.click('#dk-close-enquiry-btn');
+
+    await page.goto(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' });
+    await page.click('#studioEnquiriesBtn');
+    await page.waitForSelector('#adminEnquiriesModal:not(.hidden)');
+    await page.waitForFunction(() =>
+      (document.getElementById('adminEnquiriesList')?.textContent || '').includes('Hardware LOTO & API Enquiry')
+    );
+    await page.fill('#enqReplyBody', 'Scheduled onboarding session and shared LOTO guide.');
+    await page.click('#btnSendEnqReply');
+    await page.waitForFunction(() =>
+      (document.getElementById('adminEnquiryDetail')?.textContent || '').includes('Scheduled onboarding session and shared LOTO guide.')
+    );
+    await page.fill('#enqFollowUpNote', 'Send calibration checklist');
+    await page.click('#btnAddEnqFollowUp');
+    await page.waitForFunction(() =>
+      (document.getElementById('adminEnquiryDetail')?.textContent || '').includes('Send calibration checklist')
+    );
+    await page.click('#closeAdminEnquiriesBtn');
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {
