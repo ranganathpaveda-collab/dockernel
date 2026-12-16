@@ -147,3 +147,12 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
   const goodAssets = auditEmbeddedAssets('![Architecture topology](docs/assets/ok.png)', { existingAssets: ['docs/assets/ok.png'] });
   assert.equal(goodAssets.passed, true);
 });
+
+test('Shared isomorphic modules match byte-for-byte (CRLF-normalized) between src/shared and public/shared', () => {
+  const norm = (s) => String(s).replace(/\r\n/g, '\n');
+  for (const file of ['editorial-rubric.mjs', 'block-doc-packs.mjs']) {
+    const src = norm(fs.readFileSync(path.join(process.cwd(), 'src/shared', file), 'utf8'));
+    const pub = norm(fs.readFileSync(path.join(process.cwd(), 'public/shared', file), 'utf8'));
+    assert.equal(src, pub, `Expected src/shared/${file} and public/shared/${file} to match`);
+  }
+});

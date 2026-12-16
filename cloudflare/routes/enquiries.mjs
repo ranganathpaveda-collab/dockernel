@@ -416,12 +416,23 @@ export async function sendOutreachEmail({ wsSlug = 'default', body = {}, kvGetJs
   }
 
   const dailyLimit = Math.max(1, Number(env?.OUTREACH_DAILY_LIMIT || 50));
-  const dayKey = `outreach:quota:${wsSlug}:${new Date().toISOString().slice(0, 10)}`;
-  const quota = (await kvGetJson(env, dayKey, { count: 0 })) || { count: 0 };
-  if (Number(quota.count || 0) >= dailyLimit) {
-    return { status: 429, payload: { ok: false, code: 'RATE_LIMIT_EXCEEDED', error: `Daily outbound outreach limit (${dailyLimit}/day) reached for workspace ${wsSlug}.` } };
+  const wsSuppressed = (await kvGetJson(env, `ws_outreach_suppressed:${wsSlug}`, [])) || [];
+  const globalSuppressed = (await kvGetJson(env, 'outreach:suppressed', [])) || [];
+  const suppressedSet = new Set(
+    [...(Array.isArray(wsSuppressed) ? wsSuppressed : []), ...(Array.isArray(globalSuppressed) ? globalSuppressed : [])]
+      .map((e) => String(e || '').trim().toLowerCase())
+      .filter(Boolean),
+  );
+  if (suppressedSet.has(toEmail)) {
+    return { status: 409, payload: { ok: false, blocked: true, reason: 'RECIPIENT_SUPPRESSED' } };
   }
-  await kvPutJson(env, dayKey, { count: Number(quota.count || 0) + 1 });
+
+  const dayKey = `ws_outreach_daily:${wsSlug}:${new Date().toISOString().slice(0, 10)}`;
+  const quota = (await kvGetJson(env, dayKey, { count: 0 })) || { count: 0 };
+  const currentCount = Number(quota.count || 0);
+  if (currentCount >= dailyLimit) {
+    return { status: 429, payload: { ok: false, error: 'OUTREACH_DAILY_LIMIT_EXCEEDED', limit: dailyLimit } };
+  }
 
   const deliveryStatus = await dispatchOutboundReply({
     enquiry: {
@@ -434,6 +445,9 @@ export async function sendOutreachEmail({ wsSlug = 'default', body = {}, kvGetJs
     kvGetJson,
     env,
   });
+
+  const nextSent = currentCount + 1;
+  await kvPutJson(env, dayKey, { count: nextSent }, { expirationTtl: 172800 });
 
   const rec = {
     id: 'MAIL-' + Date.now().toString(36).toUpperCase(),
@@ -452,7 +466,19 @@ export async function sendOutreachEmail({ wsSlug = 'default', body = {}, kvGetJs
   const list = (await kvGetJson(env, 'outreach:index', [])) || [];
   list.unshift(rec);
   await kvPutJson(env, 'outreach:index', list.slice(0, 300));
-  return { status: 200, payload: { ok: true, mail: rec } };
+  return { status: 200, payload: { ok: true, mail: rec, dailySent: nextSent, dailyLimit } };
+}
+
+export async function suppressOutreachRecipient({ wsSlug = 'default', email, kvGetJson, kvPutJson, env = {} }) {
+  const normalized = stripCrlf(cleanStr(email, 160)).toLowerCase();
+  if (!normalized || !EMAIL_RE.test(normalized)) {
+    return { status: 400, payload: { ok: false, error: 'INVALID_EMAIL' } };
+  }
+  const key = `ws_outreach_suppressed:${wsSlug}`;
+  const existing = (await kvGetJson(env, key, [])) || [];
+  const next = Array.from(new Set([...(Array.isArray(existing) ? existing : []), normalized]));
+  await kvPutJson(env, key, next);
+  return { status: 200, payload: { ok: true, suppressed: normalized, count: next.length } };
 }
 
 export async function listOutreachMessages({ kvGetJson, env = {} }) {
@@ -483,34 +509,21 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
   let fetched = false;
 
   try {
-    let currentUrl = safeUrl;
-    let res = null;
-    for (let hop = 0; hop <= 2; hop++) {
-      res = await fetch(currentUrl, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: { 'User-Agent': 'DocKernel-Policy-Inspector/2.5' },
-        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
-      });
-      if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers?.get?.('location');
-        if (!loc || hop === 2) {
-          res = null;
-          break;
-        }
-        const resolvedLoc = new URL(loc, currentUrl).toString();
-        const locCheck = validateHttpsBaseUrl(resolvedLoc);
-        if (!locCheck.ok) {
-          return { status: 400, payload: { ok: false, code: 'SSRF_REDIRECT_BLOCKED', error: locCheck.error } };
-        }
-        const locDns = await verifyPublicDnsResolution(locCheck.hostname);
-        if (!locDns.ok) {
-          return { status: 400, payload: { ok: false, code: 'SSRF_REDIRECT_BLOCKED', error: locDns.error } };
-        }
-        currentUrl = locCheck.baseUrl;
-        continue;
-      }
-      break;
+    const res = await fetch(safeUrl, {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'User-Agent': 'DocKernel-Policy-Inspector/2.5' },
+      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined,
+    });
+    if (res.type === 'opaqueredirect' || [301, 302, 303, 307, 308].includes(res.status)) {
+      return {
+        status: 400,
+        payload: {
+          ok: false,
+          error: 'REDIRECT_NOT_ALLOWED',
+          message: 'Upstream redirects are blocked for SSRF protection.',
+        },
+      };
     }
     if (res?.ok) {
       const rawText = await res.text();

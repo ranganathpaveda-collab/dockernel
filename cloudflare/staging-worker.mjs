@@ -21,6 +21,7 @@ import {
   getAdminMailboxSettings,
   sendOutreachEmail,
   listOutreachMessages,
+  suppressOutreachRecipient,
   inspectProductUrlForPolicies,
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
@@ -1880,6 +1881,15 @@ export default {
       return jsonRes({ ok: true, guide });
     }
 
+    if (pathname === '/api/outreach/suppress' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await suppressOutreachRecipient({ wsSlug, email: body.email, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
     if (pathname === '/api/studio/generate-pack' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2108,6 +2118,15 @@ export default {
       });
       await kvPutJson(env, `ws_product_guide:${wsSlug}`, guide);
       return jsonRes({ ok: true, guide });
+    }
+
+    if (pathname === '/api/outreach/suppress' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await suppressOutreachRecipient({ wsSlug, email: body.email, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
     }
 
     if (pathname === '/api/studio/generate-pack' && request.method === 'POST') {

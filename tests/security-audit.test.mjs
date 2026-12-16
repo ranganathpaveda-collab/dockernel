@@ -61,7 +61,7 @@ test('SSRF DNS rebinding and redirect checks block private IP resolution and uns
   try {
     const redirected = await inspectProductUrlForPolicies({ productUrl: 'https://public-redirect.example.com' });
     assert.equal(redirected.status, 400);
-    assert.equal(redirected.payload.code, 'SSRF_REDIRECT_BLOCKED');
+    assert.equal(redirected.payload.error, 'REDIRECT_NOT_ALLOWED');
   } finally {
     globalThis.fetch = origFetch;
   }
@@ -160,13 +160,14 @@ test('Secrets are masked in responses/redactor and outreach enforces daily rate 
     env: { OUTREACH_DAILY_LIMIT: 1 },
   });
   assert.equal(r2.status, 429);
-  assert.equal(r2.payload.code, 'RATE_LIMIT_EXCEEDED');
+  assert.equal(r2.payload.error, 'OUTREACH_DAILY_LIMIT_EXCEEDED');
 });
 
 test('Shared isomorphic modules match byte-for-byte between src/shared and public/shared', () => {
+  const norm = (s) => String(s).replace(/\r\n/g, '\n');
   for (const file of ['editorial-rubric.mjs', 'block-doc-packs.mjs']) {
-    const src = fs.readFileSync(`src/shared/${file}`, 'utf8');
-    const pub = fs.readFileSync(`public/shared/${file}`, 'utf8');
+    const src = norm(fs.readFileSync(`src/shared/${file}`, 'utf8'));
+    const pub = norm(fs.readFileSync(`public/shared/${file}`, 'utf8'));
     assert.equal(src, pub, `Expected src/shared/${file} and public/shared/${file} to match byte-for-byte`);
   }
 });

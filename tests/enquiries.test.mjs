@@ -10,6 +10,7 @@ import {
   getAdminMailboxSettings,
   sendOutreachEmail,
   listOutreachMessages,
+  suppressOutreachRecipient,
   inspectProductUrlForPolicies,
 } from '../cloudflare/routes/enquiries.mjs';
 import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
@@ -423,4 +424,62 @@ test('buildBlockPackMdx generates all 4 blocks across scratch and upload CSV/MD 
   });
   assert.equal(clientPack.allowed, false);
   assert.equal(clientPack.status, 403);
+});
+
+test('Outreach suppression list and OUTREACH_DAILY_LIMIT guardrails block opt-outs and excess sends', async () => {
+  const store = new Map();
+  const kvGetJson = async (_e, k, fb) => (store.has(k) ? store.get(k) : fb);
+  const kvPutJson = async (_e, k, v) => { store.set(k, v); };
+
+  await suppressOutreachRecipient({ wsSlug: 'acme', email: 'optout@startup.io', kvGetJson, kvPutJson });
+  let fetchCalled = false;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    fetchCalled = true;
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const blocked = await sendOutreachEmail({
+      wsSlug: 'acme',
+      body: { toEmail: 'optout@startup.io', subject: 'Hello', message: 'Hi' },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(blocked.status, 409);
+    assert.equal(blocked.payload.reason, 'RECIPIENT_SUPPRESSED');
+    assert.equal(fetchCalled, false);
+
+    const s1 = await sendOutreachEmail({
+      wsSlug: 'acme',
+      body: { toEmail: 'a@startup.io', subject: 'Hello 1', message: 'Hi' },
+      kvGetJson,
+      kvPutJson,
+      env: { OUTREACH_DAILY_LIMIT: '2' },
+    });
+    assert.equal(s1.status, 200);
+    assert.equal(s1.payload.dailySent, 1);
+    assert.equal(s1.payload.dailyLimit, 2);
+
+    const s2 = await sendOutreachEmail({
+      wsSlug: 'acme',
+      body: { toEmail: 'b@startup.io', subject: 'Hello 2', message: 'Hi' },
+      kvGetJson,
+      kvPutJson,
+      env: { OUTREACH_DAILY_LIMIT: '2' },
+    });
+    assert.equal(s2.status, 200);
+    assert.equal(s2.payload.dailySent, 2);
+
+    const s3 = await sendOutreachEmail({
+      wsSlug: 'acme',
+      body: { toEmail: 'c@startup.io', subject: 'Hello 3', message: 'Hi' },
+      kvGetJson,
+      kvPutJson,
+      env: { OUTREACH_DAILY_LIMIT: '2' },
+    });
+    assert.equal(s3.status, 429);
+    assert.equal(s3.payload.error, 'OUTREACH_DAILY_LIMIT_EXCEEDED');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
