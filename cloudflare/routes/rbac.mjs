@@ -73,6 +73,7 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
   if (
     (pathname === '/api/workspace/file' && m === 'POST') ||
     (pathname === '/api/workspace/state' && m === 'POST') ||
+    (pathname === '/api/workspace/client-profile' && m === 'POST') ||
     pathname === '/api/workspace/generate' ||
     pathname === '/api/workspace/restore' ||
     pathname === '/api/workspace/style' ||

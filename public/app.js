@@ -1332,18 +1332,226 @@ function applyBrandLogo(logoUrl) {
   });
 })();
 
-els.settingsBtn.addEventListener('click', () => {
+function getActiveClientWsSlug() {
+  const qp = new URLSearchParams(window.location.search).get('ws');
+  const sel = document.getElementById('studioClientWsSelect')?.value;
+  return (qp || sel || 'default').trim() || 'default';
+}
+
+function getActiveOrgId() {
+  try {
+    const sess = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
+    return (sess.orgName || 'default-org').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  } catch {
+    return 'default-org';
+  }
+}
+
+let activeClientProfile = null;
+
+function applyClientProductContext(profile) {
+  if (!profile) return;
+  activeClientProfile = profile;
+  const pt = profile.productType || 'software';
+  const primaryPlat = profile.primaryPlatform || (profile.platforms && profile.platforms[0]) || 'web-api';
+  const pill = document.getElementById('dkClientContextPill');
+  if (pill) {
+    const ptLabel = pt === 'hardware' ? 'Hardware/IoT' : pt === 'hybrid' ? 'Hybrid' : 'Software';
+    pill.textContent = `${ptLabel} \u2022 ${primaryPlat}`;
+  }
+
+  const presetEl = document.getElementById('presetSelect');
+  if (presetEl && profile.preset && [...presetEl.options].some((o) => o.value === profile.preset)) {
+    presetEl.value = profile.preset;
+  }
+
+  const cadBadge = document.getElementById('intCadHwBadge');
+  if (cadBadge) {
+    cadBadge.classList.toggle('hidden', pt === 'software');
+  }
+
+  const cliInput = document.getElementById('cliCmdInput');
+  if (cliInput && profile.integrations?.runtime?.deviceCliCmd) {
+    cliInput.placeholder = profile.integrations.runtime.deviceCliCmd;
+  }
+
+  const apiUrlInput = document.getElementById('verifyUrl');
+  if (apiUrlInput && profile.integrations?.runtime?.apiBaseUrl && !apiUrlInput.value) {
+    apiUrlInput.value = profile.integrations.runtime.apiBaseUrl;
+  }
+
+  // Emphasize context-relevant guides in the Recommended Guides list if rendered
+  const recBox = document.getElementById('recommendedGuides');
+  if (recBox) {
+    const hwPriority = ['13-hardware-safety-sop', '03-operations-guide', '05-troubleshooting'];
+    const swPriority = ['02-api-reference', '07-security-auth-compliance', '09-quickstart-sdk-examples', '12-architecture-rfc'];
+    const prioritySet = pt === 'hardware' ? hwPriority : pt === 'hybrid' ? [...hwPriority, ...swPriority] : swPriority;
+    recBox.querySelectorAll('[data-guide], .rec-guide-item').forEach((el) => {
+      const slug = el.getAttribute('data-guide') || el.textContent || '';
+      const isEmphasized = prioritySet.some((k) => slug.includes(k));
+      el.classList.toggle('dk-context-emphasized', isEmphasized);
+    });
+  }
+
+  window.DocKernelClientContext = profile;
+}
+
+async function loadClientProductProfile(wsSlug = getActiveClientWsSlug()) {
+  const orgId = getActiveOrgId();
+  const storageKey = `dk_client_profile:${orgId}:${wsSlug}`;
+  try {
+    const cached = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (cached) applyClientProductContext(cached);
+  } catch {}
+
+  try {
+    const res = await api(`/api/workspace/client-profile?ws=${encodeURIComponent(wsSlug)}`);
+    if (res?.profile) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(res.profile));
+      } catch {}
+      applyClientProductContext(res.profile);
+      return res.profile;
+    }
+  } catch {}
+  return activeClientProfile;
+}
+
+function populateSettingsModalFromProfile(profile) {
+  if (!profile) return;
+  const ptEl = document.getElementById('cfgProductType');
+  const prEl = document.getElementById('cfgClientPreset');
+  if (ptEl) ptEl.value = profile.productType || 'software';
+  if (prEl && profile.preset) prEl.value = profile.preset;
+
+  const plats = new Set(profile.platforms || []);
+  document.querySelectorAll('#cfgPlatformChecks input[type="checkbox"]').forEach((cb) => {
+    cb.checked = plats.has(cb.value);
+  });
+
+  const comps = new Set(profile.complianceFrameworks || []);
+  document.querySelectorAll('#cfgComplianceChecks input[type="checkbox"]').forEach((cb) => {
+    cb.checked = comps.has(cb.value);
+  });
+
+  const ints = profile.integrations || {};
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+  setVal('intGithubRepo', ints.source?.githubRepo);
+  setVal('intGitlabRepo', ints.source?.gitlabRepo);
+  setVal('intJiraBaseUrl', ints.trackers?.jiraBaseUrl);
+  setVal('intJiraEmail', ints.trackers?.jiraEmail);
+  setVal('intJiraProjectKey', ints.trackers?.jiraProjectKey);
+  setVal('intLinearTeamId', ints.trackers?.linearTeamId);
+  setVal('intFigmaKey', ints.designCad?.figmaFileKey);
+  setVal('intDiagramPath', ints.designCad?.diagramPath);
+  setVal('intCadBomPath', ints.designCad?.cadBomPath);
+  setVal('intApiBaseUrl', ints.runtime?.apiBaseUrl);
+  setVal('intDeviceCliCmd', ints.runtime?.deviceCliCmd);
+
+  // Never echo raw tokens back; clear password inputs and show Saved pills
+  setVal('intJiraToken', '');
+  setVal('intLinearKey', '');
+  document.getElementById('intJiraTokenBadge')?.classList.toggle('hidden', !profile.secretsStatus?.hasJiraToken);
+  document.getElementById('intLinearKeyBadge')?.classList.toggle('hidden', !profile.secretsStatus?.hasLinearKey);
+  document.getElementById('intCadHwBadge')?.classList.toggle('hidden', (profile.productType || 'software') === 'software');
+}
+
+document.querySelectorAll('.dk-settings-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.getAttribute('data-settings-tab');
+    document.querySelectorAll('.dk-settings-tab').forEach((b) => {
+      const isAct = b === btn;
+      b.classList.toggle('active', isAct);
+      b.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+    document.getElementById('settingsTabProfile')?.classList.toggle('hidden', tab !== 'profile');
+    document.getElementById('settingsTabIntegrations')?.classList.toggle('hidden', tab !== 'integrations');
+  });
+});
+
+document.getElementById('cfgProductType')?.addEventListener('change', (e) => {
+  const pt = e.target.value;
+  const prEl = document.getElementById('cfgClientPreset');
+  if (prEl) prEl.value = (pt === 'hardware' || pt === 'hybrid') ? 'manufacturing-iot' : 'saas-api';
+  document.getElementById('intCadHwBadge')?.classList.toggle('hidden', pt === 'software');
+});
+
+els.settingsBtn.addEventListener('click', async () => {
+  const wsSlug = getActiveClientWsSlug();
+  const scopeEl = document.getElementById('settingsClientScopeLabel');
+  if (scopeEl) scopeEl.textContent = `Scoped to: ${wsSlug}`;
   els.ollamaModelInput.value = localStorage.getItem('dockernel_ollama_model') || 'qwen2.5-coder:7b';
   els.apiKeyInput.value = localStorage.getItem('dockernel_openai_key') || '';
+  const profile = await loadClientProductProfile(wsSlug);
+  populateSettingsModalFromProfile(profile);
   els.settingsModal.classList.remove('hidden');
 });
 els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
-els.saveSettingsBtn.addEventListener('click', () => {
+els.saveSettingsBtn.addEventListener('click', async () => {
   localStorage.setItem('dockernel_ollama_model', els.ollamaModelInput.value.trim());
   localStorage.setItem('dockernel_openai_key', els.apiKeyInput.value.trim());
+
+  const wsSlug = getActiveClientWsSlug();
+  const orgId = getActiveOrgId();
+  const productType = document.getElementById('cfgProductType')?.value || 'software';
+  const preset = document.getElementById('cfgClientPreset')?.value || 'saas-api';
+  const platforms = [...document.querySelectorAll('#cfgPlatformChecks input[type="checkbox"]:checked')].map((cb) => cb.value);
+  const complianceFrameworks = [...document.querySelectorAll('#cfgComplianceChecks input[type="checkbox"]:checked')].map((cb) => cb.value);
+
+  const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+  const payload = {
+    wsSlug,
+    clientId: wsSlug,
+    orgId,
+    productType,
+    platforms,
+    primaryPlatform: platforms[0] || 'web-api',
+    preset,
+    complianceFrameworks,
+    integrations: {
+      source: {
+        githubRepo: getVal('intGithubRepo'),
+        gitlabRepo: getVal('intGitlabRepo'),
+      },
+      trackers: {
+        jiraBaseUrl: getVal('intJiraBaseUrl'),
+        jiraEmail: getVal('intJiraEmail'),
+        jiraProjectKey: getVal('intJiraProjectKey'),
+        ...(getVal('intJiraToken') ? { jiraApiToken: getVal('intJiraToken') } : {}),
+        linearTeamId: getVal('intLinearTeamId'),
+        ...(getVal('intLinearKey') ? { linearApiKey: getVal('intLinearKey') } : {}),
+      },
+      designCad: {
+        figmaFileKey: getVal('intFigmaKey'),
+        diagramPath: getVal('intDiagramPath'),
+        cadBomPath: getVal('intCadBomPath'),
+      },
+      runtime: {
+        apiBaseUrl: getVal('intApiBaseUrl'),
+        deviceCliCmd: getVal('intDeviceCliCmd'),
+      },
+    },
+  };
+
+  try {
+    const res = await api('/api/workspace/client-profile', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (res?.profile) {
+      try {
+        localStorage.setItem(`dk_client_profile:${orgId}:${wsSlug}`, JSON.stringify(res.profile));
+      } catch {}
+      applyClientProductContext(res.profile);
+    }
+    showToast(`Saved settings & integrations for ${wsSlug}`);
+  } catch (e) {
+    showToast(`Local settings saved (${e.message})`, 'warn');
+  }
   els.settingsModal.classList.add('hidden');
-  showToast('Local settings saved');
 });
+
+loadClientProductProfile().catch(() => {});
 
 els.policyBtn.addEventListener('click', async () => {
   const root = encodeURIComponent(els.rootDirInput.value.trim());

@@ -23,6 +23,11 @@ import { autoHealEndpoint } from './engine/auto-heal.mjs';
 import { runPrDiffToDocAgent } from './engine/pr-agent.mjs';
 import { probeInspector } from './sdk/docos-inspector.mjs';
 import {
+  getDefaultClientProfile,
+  sanitizeClientProfileForResponse,
+  mergeClientProfileUpdate,
+} from '../cloudflare/routes/client-profile.mjs';
+import {
   getDashboardState,
   createInviteLink,
   listInvites,
@@ -428,6 +433,47 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         const cr = await requestDocChanges({ rootDir: body.rootDir || defaultRootDir, ...body });
         await recordWorkPattern(body.rootDir || defaultRootDir, { changeRequestNote: body.note }).catch(() => {});
         return sendJson(res, 200, cr);
+      }
+
+      if (pathname === '/api/workspace/workspaces' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const name = body.name || 'New Client Workspace';
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
+        const productType = body.productType || ((body.industry === 'manufacturing-iot' || body.industry === 'regulated-sop') ? 'hardware' : 'software');
+        const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType };
+        const profilesPath = path.join(defaultRootDir, '.docos', 'client-profiles.json');
+        let store = {};
+        try { store = JSON.parse(await fs.readFile(profilesPath, 'utf8')); } catch {}
+        store[slug] = {
+          profile: getDefaultClientProfile(slug, { wsSlug: slug, clientId: slug, productType, platforms: body.platforms, preset: body.industry || body.preset }),
+          secrets: {},
+        };
+        await fs.mkdir(path.dirname(profilesPath), { recursive: true });
+        await fs.writeFile(profilesPath, JSON.stringify(store, null, 2), 'utf8');
+        return sendJson(res, 200, rec);
+      }
+
+      if (pathname === '/api/workspace/client-profile') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const profilesPath = path.join(defaultRootDir, '.docos', 'client-profiles.json');
+        let store = {};
+        try {
+          store = JSON.parse(await fs.readFile(profilesPath, 'utf8'));
+        } catch {}
+        if (req.method === 'GET') {
+          const entry = store[wsSlug] || { profile: getDefaultClientProfile(wsSlug), secrets: {} };
+          return sendJson(res, 200, { ok: true, profile: sanitizeClientProfileForResponse(entry.profile, entry.secrets) });
+        }
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const targetWs = body.wsSlug || wsSlug;
+          const prev = store[targetWs] || { profile: null, secrets: {} };
+          const { nextProfile, nextSecrets } = mergeClientProfileUpdate(prev.profile, prev.secrets, { ...body, wsSlug: targetWs });
+          store[targetWs] = { profile: nextProfile, secrets: nextSecrets };
+          await fs.mkdir(path.dirname(profilesPath), { recursive: true });
+          await fs.writeFile(profilesPath, JSON.stringify(store, null, 2), 'utf8');
+          return sendJson(res, 200, { ok: true, profile: sanitizeClientProfileForResponse(nextProfile, nextSecrets) });
+        }
       }
 
       if (pathname === '/api/workspace/diff-preview' && req.method === 'GET') {

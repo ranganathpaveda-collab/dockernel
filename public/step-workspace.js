@@ -634,18 +634,48 @@
   document.getElementById('studioNewClientWsBtn')?.addEventListener('click', () => document.getElementById('newClientWsModal')?.classList.remove('hidden'));
   document.getElementById('closeNewClientWsBtn')?.addEventListener('click', () => document.getElementById('newClientWsModal')?.classList.add('hidden'));
   document.getElementById('cancelNewClientWsBtn')?.addEventListener('click', () => document.getElementById('newClientWsModal')?.classList.add('hidden'));
+  document.getElementById('newClientProductType')?.addEventListener('change', (e) => {
+    const pt = e.target.value;
+    const indSel = document.getElementById('newClientWsIndustry');
+    if (indSel) {
+      indSel.value = (pt === 'hardware' || pt === 'hybrid') ? 'manufacturing-iot' : 'saas-api';
+    }
+    const defaults = pt === 'hardware'
+      ? ['embedded-mcu', 'edge-iot']
+      : pt === 'hybrid'
+        ? ['edge-iot', 'web-api']
+        : ['web-api', 'cloud-saas'];
+    document.querySelectorAll('#newClientPlatforms input[type="checkbox"]').forEach((cb) => {
+      cb.checked = defaults.includes(cb.value);
+    });
+  });
+
   document.getElementById('saveNewClientWsBtn')?.addEventListener('click', async () => {
     const name = document.getElementById('newClientWsName')?.value.trim();
     if (!name) return;
+    const productType = document.getElementById('newClientProductType')?.value || 'software';
     const industry = document.getElementById('newClientWsIndustry')?.value || 'saas-api';
+    const platforms = [...document.querySelectorAll('#newClientPlatforms input[type="checkbox"]:checked')].map((cb) => cb.value);
     const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
     const r = await fetch('/api/workspace/workspaces', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email: sess.email || '', industry }),
+      body: JSON.stringify({ name, email: sess.email || '', industry, productType, platforms }),
     });
     const rec = await r.json();
     if (rec?.slug) {
+      const orgId = (sess.orgName || 'default-org').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      try {
+        localStorage.setItem(`dk_client_profile:${orgId}:${rec.slug}`, JSON.stringify({
+          wsSlug: rec.slug,
+          clientId: rec.slug,
+          orgId,
+          productType,
+          platforms,
+          primaryPlatform: platforms[0] || 'web-api',
+          preset: industry,
+        }));
+      } catch {}
       workspacesList.push(rec);
       stepState.targetClient = rec.slug;
       await saveStepState();

@@ -6,6 +6,11 @@
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
 import { dispatchIntegrationTicket } from './routes/tickets.mjs';
 import { evaluateWorkspaceRbac } from './routes/rbac.mjs';
+import {
+  getDefaultClientProfile,
+  sanitizeClientProfileForResponse,
+  mergeClientProfileUpdate,
+} from './routes/client-profile.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -1752,7 +1757,16 @@ export default {
       const wsListKey = userEmail ? `ws_list:${userEmail}` : 'ws_list';
       const isTestUser = FULL_ACCESS_EMAILS.has(userEmail);
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'client';
-      const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api' };
+      const productType = body.productType || ((body.industry === 'manufacturing-iot' || body.industry === 'regulated-sop') ? 'hardware' : 'software');
+      const rec = { id: 'ws-' + Math.random().toString(16).slice(2, 6), name, slug, industry: body.industry || 'saas-api', productType };
+      const initialProfile = getDefaultClientProfile(slug, {
+        wsSlug: slug,
+        clientId: slug,
+        productType,
+        platforms: body.platforms,
+        preset: body.industry || body.preset,
+      });
+      await kvPutJson(env, `ws_client_profile:${slug}`, initialProfile);
       const defaultList = isTestUser
         ? [
             { id: 'ws-default', name: 'Primary Organization', slug: 'default', industry: 'saas-api' },
@@ -1763,6 +1777,28 @@ export default {
       list.push(rec);
       await kvPutJson(env, wsListKey, list);
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/client-profile') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const stored = await kvGetJson(env, `ws_client_profile:${wsSlug}`, null);
+        const secrets = await kvGetJson(env, `ws_integrations:${wsSlug}`, {});
+        const profile = sanitizeClientProfileForResponse(stored || getDefaultClientProfile(wsSlug), secrets || {});
+        return jsonRes({ ok: true, profile });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = await kvGetJson(env, `ws_client_profile:${targetWs}`, null);
+        const existingSecrets = await kvGetJson(env, `ws_integrations:${targetWs}`, {});
+        const { nextProfile, nextSecrets } = mergeClientProfileUpdate(existing, existingSecrets, { ...body, wsSlug: targetWs });
+        await kvPutJson(env, `ws_client_profile:${targetWs}`, nextProfile);
+        await kvPutJson(env, `ws_integrations:${targetWs}`, nextSecrets);
+        return jsonRes({ ok: true, profile: sanitizeClientProfileForResponse(nextProfile, nextSecrets) });
+      }
     }
 
     if (pathname === '/api/workspace/billing/tax-invoice' && request.method === 'GET') {
@@ -1849,6 +1885,28 @@ export default {
       list.unshift(rec);
       await kvPutJson(env, `ws:${wsSlug}:invites`, list.slice(0, 50));
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/client-profile') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const stored = await kvGetJson(env, `ws_client_profile:${wsSlug}`, null);
+        const secrets = await kvGetJson(env, `ws_integrations:${wsSlug}`, {});
+        const profile = sanitizeClientProfileForResponse(stored || getDefaultClientProfile(wsSlug), secrets || {});
+        return jsonRes({ ok: true, profile });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = await kvGetJson(env, `ws_client_profile:${targetWs}`, null);
+        const existingSecrets = await kvGetJson(env, `ws_integrations:${targetWs}`, {});
+        const { nextProfile, nextSecrets } = mergeClientProfileUpdate(existing, existingSecrets, { ...body, wsSlug: targetWs });
+        await kvPutJson(env, `ws_client_profile:${targetWs}`, nextProfile);
+        await kvPutJson(env, `ws_integrations:${targetWs}`, nextSecrets);
+        return jsonRes({ ok: true, profile: sanitizeClientProfileForResponse(nextProfile, nextSecrets) });
+      }
     }
 
     if (pathname === '/api/workspace/invite/revoke' && request.method === 'POST') {

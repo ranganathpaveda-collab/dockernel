@@ -1362,3 +1362,54 @@ input:focus, select:focus, textarea:focus {
   transform: translateY(-1px);
   border-color: var(--border-glow);
 }
+
+.dk-context-pill {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(99, 102, 241, 0.18));
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dk-settings-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: 6px 12px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dk-settings-tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent, #6366f1);
+}
+
+.dk-chip-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dk-int-group {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dk-int-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}

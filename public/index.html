@@ -73,6 +73,7 @@
           <option value="default">WS: Primary Org</option>
         </select>
         <button id="studioNewClientWsBtn" type="button" class="btn btn-sm" title="Create New Client Workspace">+ Client WS</button>
+        <span id="dkClientContextPill" class="pill dk-context-pill" title="Active Client Product Type &amp; Platform">Software &bull; web-api</span>
         <input id="rootDirInput" type="text" placeholder="Local workspace path..." aria-label="Workspace Path" />
         <select id="presetSelect" aria-label="Industry Preset">
           <option value="all-purpose">All-Industry (General)</option>
@@ -610,23 +611,130 @@
     </div>
   </div>
 
-  <!-- Settings Modal -->
+  <!-- Settings & Per-Client Integrations Hub Modal -->
   <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:680px;">
       <div class="modal-header">
-        <h3 id="settingsTitle">DocKernel AI &amp; Local Settings</h3>
-        <button id="closeSettingsBtn" class="btn btn-sm">Close</button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="/assets/crystal-twin.jpg" alt="" class="dk-crystal-icon" style="width:28px;height:28px;border-radius:8px;object-fit:cover;" />
+          <div>
+            <h3 id="settingsTitle" style="margin:0;">Client Settings &amp; Integrations Hub</h3>
+            <span id="settingsClientScopeLabel" style="font-size:11px;color:var(--muted);">Scoped to: Primary Org (default)</span>
+          </div>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="btn btn-sm">Close</button>
       </div>
-      <div class="modal-body">
-        <label>Local Ollama Model
-          <input id="ollamaModelInput" type="text" placeholder="qwen2.5-coder:7b" />
-        </label>
-        <label>BYOK Cloud API Key (OpenAI / Anthropic / Gemini — stored in browser localStorage only)
-          <input id="apiKeyInput" type="password" placeholder="sk-... / AIza..." />
-        </label>
+      <div class="dk-settings-tabs" role="tablist" style="display:flex;gap:8px;padding:10px 16px 0;border-bottom:1px solid var(--border);">
+        <button type="button" class="dk-settings-tab active" data-settings-tab="profile" role="tab" aria-selected="true">Product &amp; AI Profile</button>
+        <button type="button" class="dk-settings-tab" data-settings-tab="integrations" role="tab" aria-selected="false">Integrations Matrix</button>
+      </div>
+      <div class="modal-body" style="max-height:66vh;overflow-y:auto;">
+        <div id="settingsTabProfile" class="dk-settings-pane" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+              <span>Product Type</span>
+              <select id="cfgProductType">
+                <option value="software">Software (APIs, Web, Cloud, SDK)</option>
+                <option value="hardware">Hardware / IoT (Firmware, CAD, LOTO SOP)</option>
+                <option value="hybrid">Hybrid (Connected Hardware + Cloud API)</option>
+              </select>
+            </label>
+            <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+              <span>Default Industry Preset</span>
+              <select id="cfgClientPreset">
+                <option value="saas-api">SaaS &amp; Developer APIs</option>
+                <option value="fintech">FinTech &amp; Payments</option>
+                <option value="healthtech">HealthTech &amp; Clinical</option>
+                <option value="manufacturing-iot">Manufacturing, IoT &amp; Hardware</option>
+                <option value="regulated-sop">Regulated / ISO / SOC2 SOP</option>
+                <option value="ecommerce">E-Commerce &amp; Retail</option>
+                <option value="enterprise-it">Enterprise IT</option>
+                <option value="all-purpose">All-Purpose</option>
+              </select>
+            </label>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+            <span>Target Platform(s)</span>
+            <div id="cfgPlatformChecks" style="display:flex;flex-wrap:wrap;gap:8px;">
+              <label class="dk-chip-check"><input type="checkbox" value="web-api" checked /> web-api</label>
+              <label class="dk-chip-check"><input type="checkbox" value="cloud-saas" /> cloud-saas</label>
+              <label class="dk-chip-check"><input type="checkbox" value="mobile-sdk" /> mobile-sdk</label>
+              <label class="dk-chip-check"><input type="checkbox" value="embedded-mcu" /> embedded-mcu</label>
+              <label class="dk-chip-check"><input type="checkbox" value="edge-iot" /> edge-iot</label>
+              <label class="dk-chip-check"><input type="checkbox" value="desktop-cli" /> desktop-cli</label>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+            <span>Compliance Frameworks</span>
+            <div id="cfgComplianceChecks" style="display:flex;flex-wrap:wrap;gap:8px;">
+              <label class="dk-chip-check"><input type="checkbox" value="SOC 2" checked /> SOC 2</label>
+              <label class="dk-chip-check"><input type="checkbox" value="GDPR" checked /> GDPR</label>
+              <label class="dk-chip-check"><input type="checkbox" value="DPDP" /> DPDP</label>
+              <label class="dk-chip-check"><input type="checkbox" value="CCPA" /> CCPA</label>
+              <label class="dk-chip-check"><input type="checkbox" value="UK" /> UK</label>
+              <label class="dk-chip-check"><input type="checkbox" value="SG" /> SG</label>
+            </div>
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:2px 0;" />
+          <label>Local Ollama Model
+            <input id="ollamaModelInput" type="text" placeholder="qwen2.5-coder:7b" />
+          </label>
+          <label>BYOK Cloud API Key (OpenAI / Anthropic / Gemini — stored in browser localStorage only)
+            <input id="apiKeyInput" type="password" placeholder="sk-... / AIza..." />
+          </label>
+        </div>
+
+        <div id="settingsTabIntegrations" class="dk-settings-pane hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="dk-int-group">
+            <div class="dk-int-head">
+              <img src="/assets/crystal-sandbox.jpg" alt="" style="width:20px;height:20px;border-radius:6px;" />
+              <strong>Source &amp; CI/CD</strong>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:12px;">GitHub Repository<input id="intGithubRepo" type="text" placeholder="org/repo" /></label>
+              <label style="font-size:12px;">GitLab Repository<input id="intGitlabRepo" type="text" placeholder="group/project" /></label>
+            </div>
+          </div>
+          <div class="dk-int-group">
+            <div class="dk-int-head">
+              <img src="/assets/crystal-compliance.jpg" alt="" style="width:20px;height:20px;border-radius:6px;" />
+              <strong>Issue &amp; Project Trackers (BYOK — Secrets Masked)</strong>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:12px;">Jira Base URL<input id="intJiraBaseUrl" type="url" placeholder="https://company.atlassian.net" /></label>
+              <label style="font-size:12px;">Jira Email<input id="intJiraEmail" type="email" placeholder="lead@company.com" /></label>
+              <label style="font-size:12px;">Jira Project Key<input id="intJiraProjectKey" type="text" placeholder="DOCS" /></label>
+              <label style="font-size:12px;">Jira API Token <span id="intJiraTokenBadge" class="pill hidden" style="font-size:10px;">Saved</span><input id="intJiraToken" type="password" placeholder="•••• (leave blank to keep)" /></label>
+              <label style="font-size:12px;">Linear Team ID<input id="intLinearTeamId" type="text" placeholder="team_..." /></label>
+              <label style="font-size:12px;">Linear API Key <span id="intLinearKeyBadge" class="pill hidden" style="font-size:10px;">Saved</span><input id="intLinearKey" type="password" placeholder="lin_api_... (leave blank to keep)" /></label>
+            </div>
+          </div>
+          <div class="dk-int-group" id="intDesignCadGroup">
+            <div class="dk-int-head">
+              <img src="/assets/crystal-views.jpg" alt="" style="width:20px;height:20px;border-radius:6px;" />
+              <strong>Design, Diagrams &amp; Hardware/CAD</strong>
+              <span id="intCadHwBadge" class="pill hidden" style="margin-left:auto;color:#34d399;border-color:rgba(16,185,129,0.4);">Recommended for Hardware/Hybrid</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:12px;">Figma File Key<input id="intFigmaKey" type="text" placeholder="AbCdEf123456" /></label>
+              <label style="font-size:12px;">Mermaid / Excalidraw / Draw.io Path<input id="intDiagramPath" type="text" placeholder="docs/diagrams" /></label>
+              <label style="font-size:12px;grid-column:1 / -1;">KiCad / BOM / Gerber Path<input id="intCadBomPath" type="text" placeholder="hardware/bom.csv" /></label>
+            </div>
+          </div>
+          <div class="dk-int-group">
+            <div class="dk-int-head">
+              <img src="/assets/unique-icon-os.jpg" alt="" style="width:20px;height:20px;border-radius:6px;" />
+              <strong>Observability &amp; Runtime Verification</strong>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="font-size:12px;">API Runner Base URL<input id="intApiBaseUrl" type="url" placeholder="https://api.example.com" /></label>
+              <label style="font-size:12px;">CLI / Device Runner Command<input id="intDeviceCliCmd" type="text" placeholder="dockernel verify" /></label>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
-        <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
+        <button id="saveSettingsBtn" type="button" class="btn btn-primary">Save Client Settings &amp; Integrations</button>
       </div>
     </div>
   </div>
@@ -751,25 +859,50 @@
     <div id="stepWsSubList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px;"></div>
   </section>
 
-  <!-- Create New Client Workspace Modal -->
+  <!-- Create New Client Workspace & Product Onboarding Modal -->
   <div id="newClientWsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="newClientWsTitle">
-    <div class="modal-card" style="max-width:440px;">
+    <div class="modal-card" style="max-width:520px;">
       <div class="modal-header">
-        <h3 id="newClientWsTitle">Create Client Delivery Workspace</h3>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="/assets/crystal-sandbox.jpg" alt="" style="width:24px;height:24px;border-radius:6px;" />
+          <h3 id="newClientWsTitle" style="margin:0;">Client Product Onboarding</h3>
+        </div>
         <button id="closeNewClientWsBtn" type="button" class="btn btn-sm">Close</button>
       </div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
         <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
           <span>Client / Workspace Name</span>
-          <input id="newClientWsName" type="text" placeholder="e.g. Acme FinTech Corp" />
+          <input id="newClientWsName" type="text" placeholder="e.g. Acme Robotics or Acme FinTech" />
         </label>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+          <span>Product Type</span>
+          <select id="newClientProductType">
+            <option value="software">Software (APIs, Cloud SaaS, SDKs, Auth/Compliance)</option>
+            <option value="hardware">Hardware / IoT (Firmware, CAD/BOM, LOTO &amp; Calibration SOP)</option>
+            <option value="hybrid">Hybrid (Connected Hardware/IoT + Cloud Control Plane)</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
+          <span>Target Platform(s)</span>
+          <div id="newClientPlatforms" style="display:flex;flex-wrap:wrap;gap:8px;">
+            <label class="dk-chip-check"><input type="checkbox" value="web-api" checked /> web-api</label>
+            <label class="dk-chip-check"><input type="checkbox" value="cloud-saas" /> cloud-saas</label>
+            <label class="dk-chip-check"><input type="checkbox" value="mobile-sdk" /> mobile-sdk</label>
+            <label class="dk-chip-check"><input type="checkbox" value="embedded-mcu" /> embedded-mcu</label>
+            <label class="dk-chip-check"><input type="checkbox" value="edge-iot" /> edge-iot</label>
+            <label class="dk-chip-check"><input type="checkbox" value="desktop-cli" /> desktop-cli</label>
+          </div>
+        </div>
         <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
-          <span>Industry Preset</span>
+          <span>Default Industry Preset</span>
           <select id="newClientWsIndustry">
             <option value="saas-api">SaaS &amp; Developer APIs</option>
             <option value="fintech">FinTech, Banking &amp; Payments</option>
             <option value="healthtech">HealthTech &amp; Clinical</option>
+            <option value="manufacturing-iot">Manufacturing, IoT &amp; Hardware</option>
+            <option value="regulated-sop">Regulated / ISO / SOC2 SOP</option>
             <option value="ecommerce">E-Commerce &amp; Retail</option>
+            <option value="enterprise-it">Enterprise IT</option>
             <option value="all-purpose">All-Purpose</option>
           </select>
         </label>

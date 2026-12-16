@@ -1,4 +1,9 @@
 import test from 'node:test';
+import {
+  getDefaultClientProfile,
+  mergeClientProfileUpdate,
+  sanitizeClientProfileForResponse,
+} from '../cloudflare/routes/client-profile.mjs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -682,4 +687,47 @@ test('Multimodal Diagram, CAD, IaC, and Schema ingestion with section routing an
   } finally {
     await fs.rm(mmRepo, { recursive: true, force: true });
   }
+});
+
+test('Per-client product profile isolation and secret-safe integrations redaction', () => {
+  const hwBase = getDefaultClientProfile('acme-iot', { productType: 'hardware' });
+  const swBase = getDefaultClientProfile('acme-saas', { productType: 'software' });
+
+  assert.equal(hwBase.productType, 'hardware');
+  assert.equal(hwBase.preset, 'manufacturing-iot');
+  assert.ok(hwBase.platforms.includes('embedded-mcu'));
+
+  assert.equal(swBase.productType, 'software');
+  assert.equal(swBase.preset, 'saas-api');
+  assert.ok(swBase.platforms.includes('web-api'));
+
+  const { nextProfile, nextSecrets } = mergeClientProfileUpdate(hwBase, {}, {
+    wsSlug: 'acme-iot',
+    productType: 'hybrid',
+    platforms: ['edge-iot', 'web-api'],
+    integrations: {
+      trackers: {
+        jiraBaseUrl: 'https://acme.atlassian.net',
+        jiraEmail: 'lead@acme.com',
+        jiraProjectKey: 'IOT',
+        jiraApiToken: 'ATATT3x_secret_token',
+        linearApiKey: 'lin_api_secret_123',
+      },
+      designCad: {
+        cadBomPath: 'hardware/bom.csv',
+      },
+    },
+  });
+
+  assert.equal(nextProfile.productType, 'hybrid');
+  assert.equal(nextProfile.integrations.trackers.jiraApiToken, undefined);
+  assert.equal(nextProfile.integrations.trackers.linearApiKey, undefined);
+  assert.equal(nextSecrets.jira.apiToken, 'ATATT3x_secret_token');
+  assert.equal(nextSecrets.linear.apiKey, 'lin_api_secret_123');
+
+  const sanitized = sanitizeClientProfileForResponse(nextProfile, nextSecrets);
+  assert.equal(sanitized.secretsStatus.hasJiraToken, true);
+  assert.equal(sanitized.secretsStatus.hasLinearKey, true);
+  assert.equal(JSON.stringify(sanitized).includes('ATATT3x_secret_token'), false);
+  assert.equal(JSON.stringify(sanitized).includes('lin_api_secret_123'), false);
 });

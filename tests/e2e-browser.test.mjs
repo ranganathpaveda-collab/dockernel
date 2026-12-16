@@ -144,13 +144,34 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       document.getElementById('verifyResult')?.textContent?.includes('100/100')
     );
 
-    // 7. Theme Toggle & Settings Modal
+    // 7. Theme Toggle & Per-Client Settings / Integrations Hub Modal
     await page.click('#themeBtn');
     assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
     await page.click('#settingsBtn');
     await page.waitForSelector('#settingsModal:not(.hidden)');
+    await page.selectOption('#cfgProductType', 'hardware');
     await page.fill('#ollamaModelInput', 'qwen2.5-coder:14b');
+    await page.click('.dk-settings-tab[data-settings-tab="integrations"]');
+    await page.waitForSelector('#intCadHwBadge:not(.hidden)');
+    await page.fill('#intJiraBaseUrl', 'https://acme.atlassian.net');
+    await page.fill('#intJiraToken', 'secret_jira_tok_e2e');
     await page.click('#saveSettingsBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('settingsModal')?.classList.contains('hidden') &&
+      (document.getElementById('dkClientContextPill')?.textContent || '').includes('Hardware/IoT')
+    );
+
+    // Re-open settings: verify token is masked (Saved badge visible, input cleared) and other client remains isolated
+    await page.click('#settingsBtn');
+    await page.waitForSelector('#intJiraTokenBadge:not(.hidden)');
+    assert.equal(await page.locator('#intJiraToken').inputValue(), '');
+    const otherProfile = await page.evaluate(async () => {
+      const r = await fetch('/api/workspace/client-profile?ws=other-client');
+      return r.json();
+    });
+    assert.equal(otherProfile.profile.productType, 'software');
+    assert.equal(otherProfile.profile.secretsStatus.hasJiraToken, false);
+    await page.click('#closeSettingsBtn');
     await page.waitForFunction(() =>
       document.getElementById('settingsModal')?.classList.contains('hidden')
     );
