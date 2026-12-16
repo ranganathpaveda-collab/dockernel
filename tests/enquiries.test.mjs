@@ -542,3 +542,45 @@ test('All 15 BLOCK_DOC_PACKS and 4 inspectProductUrlForPolicies drafts score 100
     globalThis.fetch = origFetch;
   }
 });
+
+test('inspectProductUrlForPolicies decodes HTML entities, parses reversed meta/og:description, and extracts mailto & script hosts', async () => {
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const s = String(url);
+    if (s.includes('cloudflare-dns.com/dns-query')) {
+      return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 1, data: '93.184.216.34' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/dns-json' },
+      });
+    }
+    return new Response(
+      `<html><head>
+        <title>Acme &amp; Co &ndash; Cloud &#39;OS&#39;</title>
+        <meta content="Fast API &amp; Billing Platform." name="description">
+        <script src="https://cdn.jsdelivr.net/npm/app.js"></script>
+        <script src="https://example.com/local.js"></script>
+      </head><body>
+        <a href="mailto:privacy@acme.test">Privacy</a>
+      </body></html>`,
+      { status: 200, headers: { 'content-type': 'text/html' } }
+    );
+  };
+  try {
+    const out = await inspectProductUrlForPolicies({
+      productUrl: 'https://example.com',
+      region: 'dpdp',
+      clientName: 'Acme',
+    });
+    assert.equal(out.status, 200);
+    assert.equal(out.payload.pageTitle, "Acme & Co \u2013 Cloud 'OS'");
+    assert.equal(out.payload.metaDesc, 'Fast API & Billing Platform.');
+    assert.deepEqual(out.payload.contactEmails, ['privacy@acme.test']);
+    assert.deepEqual(out.payload.thirdPartyScripts, ['cdn.jsdelivr.net']);
+    assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /privacy@acme\.test/);
+    assert.match(out.payload.drafts['docs/06-privacy-data-policy.mdx'], /cdn\.jsdelivr\.net/);
+    const score = evaluateEditorialRubric('docs/06-privacy-data-policy.mdx', out.payload.drafts['docs/06-privacy-data-policy.mdx']);
+    assert.equal(score.totalScore, 100);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

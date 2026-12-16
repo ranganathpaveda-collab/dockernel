@@ -488,6 +488,26 @@ export async function listOutreachMessages({ kvGetJson, env = {} }) {
   return { status: 200, payload: { ok: true, messages: list } };
 }
 
+function decodeHtmlEntities(str) {
+  return String(str ?? '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&ndash;/gi, '\u2013')
+    .replace(/&mdash;/gi, '\u2014')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) && cp > 0 ? String.fromCodePoint(cp) : '';
+    });
+}
+
 /**
  * SSRF-safe URL Policy & Product Catalog Inspector for Block 3 (Catalogs & URL Policies).
  */
@@ -508,6 +528,8 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
   let pageTitle = `${brand} Product & Platform`;
   let metaDesc = `Official product catalog and compliance documentation for ${brand}.`;
   let signals = { hasAuth: true, hasEmailForm: true, hasPayments: false, hasCookies: true, hasJsonLdProduct: false };
+  let contactEmails = [];
+  let thirdPartyScripts = [];
   let fetched = false;
 
   try {
@@ -531,10 +553,26 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
       const rawText = await res.text();
       const html = rawText.slice(0, 512 * 1024); // Bounded 512 KB read
       fetched = true;
-      const tMatch = html.match(/<title[^>]*>([^<]{1,140})<\/title>/i);
-      if (tMatch?.[1]) pageTitle = cleanStr(tMatch[1].replace(/\s+/g, ' '), 120);
-      const dMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{1,240})["']/i);
-      if (dMatch?.[1]) metaDesc = cleanStr(dMatch[1].replace(/\s+/g, ' '), 200);
+      const tMatch = html.match(/<title[^>]*>([^<]{1,200})<\/title>/i);
+      if (tMatch?.[1]) pageTitle = cleanStr(decodeHtmlEntities(tMatch[1]).replace(/\s+/g, ' '), 120);
+      const dMatch =
+        html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{1,300})["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']{1,300})["'][^>]+name=["']description["']/i) ||
+        html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']{1,300})["']/i) ||
+        html.match(/<meta[^>]+content=["']([^"']{1,300})["'][^>]+property=["']og:description["']/i);
+      if (dMatch?.[1]) metaDesc = cleanStr(decodeHtmlEntities(dMatch[1]).replace(/\s+/g, ' '), 200);
+      const mailMatches = Array.from(html.matchAll(/href=["']mailto:([^"'?#\s>]+)/gi))
+        .map((m) => cleanStr(m[1], 120).toLowerCase())
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+      contactEmails = Array.from(new Set(mailMatches)).slice(0, 10);
+      const scriptHosts = [];
+      for (const sm of html.matchAll(/<script[^>]+src=["'](https?:\/\/[^"'\s>]+)["']/gi)) {
+        try {
+          const sh = new URL(sm[1]).hostname.toLowerCase();
+          if (sh && sh !== host.toLowerCase()) scriptHosts.push(sh);
+        } catch {}
+      }
+      thirdPartyScripts = Array.from(new Set(scriptHosts)).slice(0, 15);
       signals = {
         hasAuth: /login|sign in|password|oauth|sso/i.test(html),
         hasEmailForm: /type=["']email["']|newsletter|contact|enquiry/i.test(html),
@@ -554,7 +592,9 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
     'GDPR, India DPDP Act, and CCPA/CPRA';
 
   const today = new Date().toISOString().slice(0, 10);
-  const privacyMdx = `---\ntitle: "${brand} Privacy, Cookie & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Cookie Consent\n\n${brand} processes only the minimum operational data needed to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}\n\n## Retention & User Rights\n\nUsers can request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Compliance\n\n${brand} audits cookie consent and privacy controls under ${regionClauses}.\n\n## Related Navigation\n\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
+  const contactLine = contactEmails.length > 0 ? `\n- **Privacy Contact:** ${contactEmails.join(', ')}` : '';
+  const scriptLine = thirdPartyScripts.length > 0 ? `\n- **Third-Party Scripts:** ${thirdPartyScripts.join(', ')}` : '';
+  const privacyMdx = `---\ntitle: "${brand} Privacy, Cookie & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Cookie Consent\n\n${brand} processes only the minimum operational data needed to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}${contactLine}${scriptLine}\n\n## Retention & User Rights\n\nUsers can request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Compliance\n\n${brand} audits cookie consent and privacy controls under ${regionClauses}.\n\n## Related Navigation\n\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
   const securityMdx = `---\ntitle: "${brand} Security, SLA & Refund Policy"\nguideId: "07-security-auth-compliance"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Security, Procurement & Customers"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${pageTitle} |\n| Target URL | ${safeUrl} |\n| Payments Detected | ${signals.hasPayments ? 'Yes (PCI-DSS tokenized)' : 'No direct card storage'} |\n\n## Authentication\n\n${brand} protects user accounts with encrypted sessions and scoped API tokens.\n\n## Access Control\n\nAll traffic to ${safeUrl} enforces TLS 1.2+ transport encryption, role checks, and strict SSRF boundaries.\n\n## Compliance\n\n- **Target Availability:** 99.9% monthly uptime SLA.\n- **Refunds & Cancellations:** Customers can cancel before renewal and request prorated review via support.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
@@ -573,6 +613,8 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
       region: reg,
       fetched,
       signals,
+      contactEmails,
+      thirdPartyScripts,
       drafts: {
         'docs/06-privacy-data-policy.mdx': privacyMdx,
         'docs/07-security-auth-compliance.mdx': securityMdx,
