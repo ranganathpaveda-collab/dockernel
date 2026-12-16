@@ -247,6 +247,7 @@ function renderMarkdown(md) {
       setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
     });
   });
+  updateLiveEditorialScorecard(els.activeFileLabel?.textContent || '', md);
 }
 
 function renderScan(scan) {
@@ -1529,3 +1530,167 @@ els.insertProofBtn.addEventListener('click', () => {
   closeHistoryBtn?.addEventListener('click', () => historyModal?.classList.add('hidden'));
   refreshHistoryBtn?.addEventListener('click', loadHistoryAndLogs);
 })();
+
+const DK_REQUIRED_SECTIONS = {
+  '01-overview': ['Document Control', 'Architecture Overview', 'Glossary', 'System Requirements'],
+  '02-api-reference': ['Document Control', 'Authentication', 'Endpoint Inventory', 'Error Catalog', 'Rate Limits'],
+  '03-operations-guide': ['Document Control', 'Data Models', 'Standard Operating', 'Backup', 'Monitoring'],
+  '04-installation-guide': ['Document Control', 'Prerequisites', 'Installation', 'Verification', 'Rollback'],
+  '05-troubleshooting': ['Document Control', 'Environment Variables', 'Error Codes', 'Diagnostic', 'FAQ'],
+  '06-privacy-data-policy': ['Document Control', 'PII', 'Retention', 'Compliance'],
+  '07-security-auth-compliance': ['Document Control', 'Authentication', 'RBAC', 'Compliance'],
+  '08-product-user-guide': ['Document Control', 'Getting Started', 'Workflows', 'Quotas'],
+  '09-quickstart-sdk-examples': ['Document Control', 'Token Setup', 'Quickstart', 'Verification'],
+  '10-changelog-migration': ['Document Control', 'Current Release', 'Breaking Changes', 'Rollback'],
+  '11-editorial-style-guide': ['Document Control', 'Voice', 'Terminology', 'Formatting'],
+  '11-hardware-safety-sop': ['Document Control', 'Safety', 'Lockout', 'Calibration', 'Firmware'],
+  '12-architecture-rfc': ['Document Control', 'Context', 'Decision', 'Alternatives', 'Rollback'],
+};
+
+function countWordSyllables(word) {
+  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return 0;
+  if (clean.length <= 3) return 1;
+  const trimmed = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
+  const groups = trimmed.match(/[aeiouy]{1,2}/g);
+  return groups ? Math.max(1, groups.length) : 1;
+}
+
+function evaluateEditorialScore(guideSlug, rawMdx) {
+  const slug = String(guideSlug || '').replace(/^docs\//, '').replace(/\.(md|mdx)$/i, '');
+  const content = String(rawMdx || '');
+
+  const hasFrontmatter = /^---\r?\n[\s\S]*?\r?\n---/.test(content);
+  const bodyWithoutCode = content
+    .replace(/^---[\s\S]*?---\s*/m, '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]+`/g, ' ');
+
+  const placeholderMatches = bodyWithoutCode.match(/\b(TODO|FIXME|TBD|coming soon)\b|\{\{[^}]+\}\}/gi) || [];
+  let metaScore = 10;
+  if (!hasFrontmatter) metaScore -= 4;
+  metaScore -= Math.min(6, placeholderMatches.length * 3);
+  metaScore = Math.max(0, metaScore);
+
+  const passiveMatches =
+    bodyWithoutCode.match(/\b(is|are|was|were|be|been)\s+(automatically\s+)?(generated|preserved|configured|deployed|handled|found)\b/gi) || [];
+  const wordyMatches =
+    bodyWithoutCode.match(/\b(in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
+  const styleDeductions = passiveMatches.length * 3 + wordyMatches.length * 2;
+  const styleScore = Math.max(0, 35 - styleDeductions);
+
+  const prose = bodyWithoutCode
+    .replace(/^#+\s+.*$/gm, ' ')
+    .replace(/\|[^\n]+\|/g, ' ')
+    .replace(/[*_>#-]/g, ' ')
+    .trim();
+
+  const sentences = prose.split(/[.!?]+/).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 3);
+  const words = prose.split(/\s+/).filter((w) => /[a-zA-Z0-9]/.test(w));
+  const syllables = words.reduce((sum, w) => sum + countWordSyllables(w), 0);
+
+  const avgSentenceLen = sentences.length ? words.length / sentences.length : 0;
+  const fkGrade =
+    sentences.length && words.length
+      ? 0.39 * (words.length / sentences.length) + 11.8 * (syllables / words.length) - 15.59
+      : 8.0;
+
+  let readabilityScore = 30;
+  if (avgSentenceLen > 22) readabilityScore -= 8;
+  else if (avgSentenceLen > 18) readabilityScore -= 4;
+  if (fkGrade > 13 || fkGrade < 5) readabilityScore -= 8;
+  else if (fkGrade > 11.5) readabilityScore -= 4;
+  readabilityScore = Math.max(0, readabilityScore);
+
+  const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
+  const required = DK_REQUIRED_SECTIONS[slug] || ['Document Control', 'Overview'];
+  const sectionResults = required.map((req) => ({
+    name: req,
+    present: headings.some((h) => h.toLowerCase().includes(req.toLowerCase())),
+  }));
+  const presentCount = sectionResults.filter((s) => s.present).length;
+  const sectionScore = Math.round((presentCount / required.length) * 25);
+
+  const total = styleScore + readabilityScore + sectionScore + metaScore;
+  return {
+    total,
+    styleScore,
+    passiveCount: passiveMatches.length,
+    wordyCount: wordyMatches.length,
+    readabilityScore,
+    fkGrade: Number(fkGrade.toFixed(1)),
+    avgSentenceLen: Number(avgSentenceLen.toFixed(1)),
+    sectionScore,
+    sectionResults,
+    metaScore,
+    hasFrontmatter,
+    placeholderCount: placeholderMatches.length,
+  };
+}
+
+function updateLiveEditorialScorecard(guideSlug, rawMdx) {
+  const badge = document.getElementById('dk-score-badge');
+  const panel = document.getElementById('dk-score-panel');
+  if (!badge || !panel) return;
+
+  const res = evaluateEditorialScore(guideSlug, rawMdx);
+  const statusClass = res.total >= 90 ? 'dk-score-pass' : res.total >= 75 ? 'dk-score-warn' : 'dk-score-fail';
+  const statusTag = res.total >= 90 ? 'PASS' : res.total >= 75 ? 'WARN' : 'FAIL';
+
+  badge.classList.remove('dk-score-pass', 'dk-score-warn', 'dk-score-fail');
+  badge.classList.add(statusClass);
+  document.getElementById('dk-score-label').textContent = `Score: ${res.total}/100 · ${statusTag}`;
+
+  document.getElementById('dk-m-style').textContent = `${res.styleScore}/35`;
+  document.getElementById('dk-b-style').style.width = `${(res.styleScore / 35) * 100}%`;
+  document.getElementById('dk-d-style').textContent =
+    res.passiveCount + res.wordyCount === 0
+      ? 'Active voice & concise phrasing'
+      : `${res.passiveCount} passive, ${res.wordyCount} wordy phrase(s)`;
+
+  document.getElementById('dk-m-readability').textContent = `${res.readabilityScore}/30`;
+  document.getElementById('dk-b-readability').style.width = `${(res.readabilityScore / 30) * 100}%`;
+  document.getElementById('dk-d-readability').textContent =
+    `FK Grade ${res.fkGrade} · ${res.avgSentenceLen} words/sentence`;
+
+  document.getElementById('dk-m-sections').textContent = `${res.sectionScore}/25`;
+  document.getElementById('dk-b-sections').style.width = `${(res.sectionScore / 25) * 100}%`;
+  const missingCount = res.sectionResults.filter((s) => !s.present).length;
+  document.getElementById('dk-d-sections').textContent =
+    missingCount === 0 ? 'All required headings present' : `${missingCount} required section(s) missing`;
+
+  document.getElementById('dk-m-meta').textContent = `${res.metaScore}/10`;
+  document.getElementById('dk-b-meta').style.width = `${(res.metaScore / 10) * 100}%`;
+  document.getElementById('dk-d-meta').textContent =
+    res.hasFrontmatter && res.placeholderCount === 0
+      ? 'Frontmatter & tokens clean'
+      : `${res.hasFrontmatter ? 'Frontmatter OK' : 'Missing frontmatter'} · ${res.placeholderCount} token(s)`;
+
+  const list = document.getElementById('dk-section-checklist');
+  list.innerHTML = res.sectionResults
+    .map(
+      (s) =>
+        `<li class="${s.present ? 'is-ok' : 'is-missing'}">${s.present ? '✓' : '✕'} ${s.name}</li>`
+    )
+    .join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const badge = document.getElementById('dk-score-badge');
+  const panel = document.getElementById('dk-score-panel');
+  const chevron = document.getElementById('dk-score-chevron');
+  if (!badge || !panel) return;
+
+  badge.addEventListener('click', () => {
+    const isOpen = !panel.hasAttribute('hidden');
+    if (isOpen) {
+      panel.setAttribute('hidden', '');
+      badge.setAttribute('aria-expanded', 'false');
+      if (chevron) chevron.textContent = '▾';
+    } else {
+      panel.removeAttribute('hidden');
+      badge.setAttribute('aria-expanded', 'true');
+      if (chevron) chevron.textContent = '▴';
+    }
+  });
+});

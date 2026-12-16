@@ -7,7 +7,7 @@ presets: ["all"]
 title: "technical-documentation-os — All-Industry Product Docs"
 generatedBy: "DocKernel"
 preset: "all-purpose"
-generatedAt: "2026-12-16T18:23:11.476Z"
+generatedAt: "2026-12-16T18:40:45.922Z"
 ---
 
 # technical-documentation-os
@@ -31,22 +31,36 @@ flowchart LR
 
 | Metric | Count |
 | :--- | :--- |
-| Source Files Scanned | 61 |
+| Source Files Scanned | 62 |
 | Discovered API Routes | 11 |
 | Database Tables / Models | 2 |
-| Drifted Files | 17 |
-| Undocumented Files | 33 |
+| Drifted Files | 1 |
+| Undocumented Files | 0 |
 
 ## 3. Discovered Modules
 
 DocKernel scans each source file to track exports, routes, and documentation coverage.
 
-- `cloudflare/routes/guide-catalog.mjs` exposes 2 exports (`undocumented`).
-- `cloudflare/staging-worker.mjs` exposes 1 export (`drifted`).
-- `desktop/electron-main.cjs` serves the desktop shell (`verified`).
-- `public/mermaid-lite.js` renders local diagrams (`verified`).
-- `scripts/score-docs.mjs` exposes 2 exports for editorial scoring (`undocumented`).
-- `scripts/pre-commit-docs.mjs` and `scripts/post-docs-pr-comment.mjs` run CI and Git hooks (`undocumented`).
+- `cloudflare/routes/guide-catalog.mjs` has 2 export(s) and 0 route(s) (**verified**).
+- `cloudflare/staging-worker.mjs` has 1 export(s) and 0 route(s) (**verified**).
+- `desktop/electron-main.cjs` has 0 export(s) and 0 route(s) (**verified**).
+- `desktop/package.json` has 0 export(s) and 0 route(s) (**verified**).
+- `extensions/vscode-dockernel/extension.js` has 0 export(s) and 0 route(s) (**verified**).
+- `extensions/vscode-dockernel/package.json` has 0 export(s) and 0 route(s) (**verified**).
+- `package.json` has 0 export(s) and 0 route(s) (**verified**).
+- `public/app.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/dashboard.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/mercury-loader.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/mermaid-lite.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/step-workspace.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/studio-drawings.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/studio-roadmap.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/video-extractor.js` has 0 export(s) and 0 route(s) (**verified**).
+- `public/widget.js` has 0 export(s) and 0 route(s) (**verified**).
+- `scripts/post-docs-pr-comment.mjs` has 0 export(s) and 0 route(s) (**verified**).
+- `scripts/pre-commit-docs.mjs` has 0 export(s) and 0 route(s) (**verified**).
+- `scripts/release.mjs` has 0 export(s) and 0 route(s) (**verified**).
+- `scripts/score-docs.mjs` has 2 export(s) and 0 route(s) (**verified**).
 
 ## 4. Glossary & Key Concepts
 
@@ -61,7 +75,7 @@ DocKernel scans each source file to track exports, routes, and documentation cov
 
 - **Availability Target:** Production API endpoints maintain 99.9% monthly uptime.
 - **API Latency SLO:** Read endpoints respond in under 250ms (P95). Mutation endpoints respond in under 600ms (P95).
-- **Runtime & Storage:** The platform runs on JavaScript, Go, and Python with TLS 1.3 transport and encrypted storage.
+- **Runtime & Storage:** The platform runs on JavaScript, Go, Python with TLS 1.3 transport and encrypted storage.
 
 ## 6. Stakeholder RACI Matrix
 
@@ -73,9 +87,9 @@ DocKernel scans each source file to track exports, routes, and documentation cov
 
 ## 7. Industry Domain Architecture (All-Industry Product Docs)
 
-- **Focus Pillars:** Teams organize docs around Product Overview, Core Workflows, Technical Reference, and Troubleshooting.
-- **Cross-Functional Alignment:** The workspace connects product architecture, developer APIs, end-user workflows, and compliance governance in one source of truth.
-- **Lifecycle Coverage:** Guides cover onboarding, daily operations, troubleshooting, and release attestation.
+- **Focus Pillars:** Teams organize docs around Product Overview, Core Workflows, Technical Reference, Troubleshooting.
+- **Cross-Functional Alignment:** Connects product architecture, developer APIs, end-user workflows, and compliance governance in a single source of truth.
+- **Lifecycle Coverage:** Covers onboarding, daily operations, troubleshooting, and release attestation.
 
 ---
 

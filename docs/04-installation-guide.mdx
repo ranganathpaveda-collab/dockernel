@@ -48,6 +48,7 @@ DOCKERNEL_TOKEN=your_value_here
 OLLAMA_HOST=your_value_here
 API_TOKEN=your_value_here
 STRIPE_KEY=your_value_here
+PATH=your_value_here
 ```
 
 ## 3. Available Commands & Scripts
@@ -58,7 +59,7 @@ STRIPE_KEY=your_value_here
 | `npm run studio` | `node ./src/cli.mjs studio` |
 | `npm run scan` | `node ./src/cli.mjs scan` |
 | `npm run generate` | `node ./src/cli.mjs generate` |
-| `npm run test` | `node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs` |
+| `npm run test` | `node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs` |
 | `npm run score:docs` | `node ./scripts/score-docs.mjs docs` |
 | `npm run lint:docs` | `node ./scripts/score-docs.mjs` |
 | `npm run release` | `node ./scripts/release.mjs` |
@@ -92,10 +93,10 @@ NODE_ENV=production npm run start
 
 ```mermaid
 flowchart TD
-  Env["Configure 20 Env Vars"] --> Boot["Start technical-documentation-os"]
+  Env["Configure 21 Env Vars"] --> Boot["Start technical-documentation-os"]
   Boot --> Probe["Verify /api/health & Routes"]
 ```
-<!-- diagram-hash: e8cabfa18639 -->
+<!-- diagram-hash: 307beb639088 -->
 
 ---
 

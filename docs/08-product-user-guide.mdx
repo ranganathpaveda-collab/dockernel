@@ -19,23 +19,33 @@ generatedBy: "DocKernel"
 
 ## 1. Product Capabilities & Screens
 
-DocKernel Studio provides modular client interfaces for scanning repositories, editing guides, rendering diagrams, and publishing portals.
+DocKernel Studio provides modular client interfaces for scanning repositories, authoring guides, rendering diagrams, and publishing portals.
 
-- `public/app.js` manages the interactive documentation workspace and navigation controls.
-- `public/dashboard.js` displays release telemetry, review status, and workspace metrics.
-- `public/mermaid-lite.js` renders architecture and sequence diagrams locally without external dependencies.
-- `public/step-workspace.js` guides contributors through structured authoring and verification steps.
-- `public/widget.js` powers the embedded documentation assistant and feedback widget.
+- `public/app.js` provides interactive client components and workspace controls.
+- `public/dashboard.js` provides interactive client components and workspace controls.
+- `public/mercury-loader.js` provides interactive client components and workspace controls.
+- `public/mermaid-lite.js` provides interactive client components and workspace controls.
+- `public/step-workspace.js` provides interactive client components and workspace controls.
+- `public/studio-drawings.js` provides interactive client components and workspace controls.
+- `public/studio-roadmap.js` provides interactive client components and workspace controls.
+- `public/video-extractor.js` provides interactive client components and workspace controls.
+- `public/widget.js` provides interactive client components and workspace controls.
 
 ## 2. Core User & API Workflows
 
-Each workflow maps user actions to verified backend endpoints and static-analysis modules.
+Each workflow connects interactive user actions to verified backend endpoints and static-analysis modules.
 
-1. **GET `/api/users`** retrieves active workspace accounts from `tests/engine.test.mjs`.
-2. **POST `/api/pay`** processes billing transactions with idempotency protection.
-3. **GET `/v2/invoices/list`** and **POST `/v2/invoices/create`** manage invoice generation workflows.
-4. **GET `/__docos/manifest`** exposes runtime route metadata through `src/sdk/python/docos_inspector.py`.
-5. **GET `/go/health`** reports service readiness for automated monitoring checks.
+1. **GET `/path`** executes verified operations implemented in `src/engine/scanner.mjs`.
+1. **POST `/path`** executes verified operations implemented in `src/engine/scanner.mjs`.
+1. **GET `/prefix/sub`** executes verified operations implemented in `src/engine/scanner.mjs`.
+1. **GET `/__docos/manifest`** executes verified operations implemented in `src/sdk/python/docos_inspector.py`.
+1. **GET `/__docos/manifest`** executes verified operations implemented in `src/sdk/python/docos_inspector.py`.
+1. **GET `/api/billing`** executes verified operations implemented in `tests/e2e-browser.test.mjs`.
+1. **GET `/api/users`** executes verified operations implemented in `tests/engine.test.mjs`.
+1. **POST `/api/pay`** executes verified operations implemented in `tests/engine.test.mjs`.
+1. **GET `/v2/invoices/list`** executes verified operations implemented in `tests/engine.test.mjs`.
+1. **POST `/v2/invoices/create`** executes verified operations implemented in `tests/engine.test.mjs`.
+1. **GET `/go/health`** executes verified operations implemented in `tests/engine.test.mjs`.
 
 ## 3. Visual Walkthrough
 

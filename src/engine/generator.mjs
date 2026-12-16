@@ -200,7 +200,7 @@ function buildDeterministicOverviewMdx(scan, presetKey) {
 
   const topModules = scan.sourceFiles
     .slice(0, 20)
-    .map((f) => `- \`${f.path}\` (${f.exports.length} exports, ${f.routes.length} routes) — **${f.status}**`)
+    .map((f) => `- \`${f.path}\` has ${f.exports.length} export(s) and ${f.routes.length} route(s) (**${f.status}**).`)
     .join('\n');
 
   return `---
@@ -234,6 +234,8 @@ ${mermaid}
 
 ## 3. Discovered Modules
 
+DocKernel scans each source file to track exports, routes, and documentation coverage.
+
 ${topModules || '_No source modules discovered yet._'}
 
 ## 4. Glossary & Key Concepts
@@ -247,9 +249,9 @@ ${topModules || '_No source modules discovered yet._'}
 
 ## 5. System Requirements & SLA Targets
 
-- **Availability Target:** 99.9% monthly uptime for production API endpoints.
-- **API Latency SLO:** P95 < 250ms for read endpoints; P95 < 600ms for checkout/mutation endpoints.
-- **Runtime & Storage:** ${langList} runtime with TLS 1.3 transport and encrypted persistent storage.
+- **Availability Target:** Production API endpoints maintain 99.9% monthly uptime.
+- **API Latency SLO:** Read endpoints respond in under 250ms (P95). Mutation endpoints respond in under 600ms (P95).
+- **Runtime & Storage:** The platform runs on ${langList} with TLS 1.3 transport and encrypted storage.
 
 ## 6. Stakeholder RACI Matrix
 
@@ -261,7 +263,7 @@ ${topModules || '_No source modules discovered yet._'}
 
 ## 7. Industry Domain Architecture (${preset.label})
 
-- **Focus Pillars:** ${preset.sections.join(' · ')}
+- **Focus Pillars:** Teams organize docs around ${preset.sections.join(', ')}.
 ${(INDUSTRY_DOMAIN_PROFILES[presetKey] || INDUSTRY_DOMAIN_PROFILES['all-purpose']).overviewBody}
 `;
 }
@@ -476,7 +478,7 @@ generatedBy: "DocKernel"
 
 # Privacy & Data Governance (Code-Grounded Draft)
 
-> This policy draft is generated strictly from detected schemas, PII field identifiers, and outbound API hosts in \`${scan.projectName}\`.
+> DocKernel generates this policy draft strictly from detected schemas, PII field identifiers, and outbound API hosts in \`${scan.projectName}\`.
 
 ## 1. Detected PII & Sensitive Data Fields
 
@@ -496,15 +498,23 @@ ${domainRows || '_No external HTTPS API hosts detected in scanned files._'}
 
 - **Authentication & RBAC:** Scoped role permissions (\`Technical Writer\`, \`Reviewer\`, \`Technical Lead\`, \`Manager\`, \`Client\`) with server-side token validation.
 - **Encryption in Transit & At Rest:** TLS 1.3 enforced in transit; AES-256-GCM and key rotation every 90 days at rest.
-- **Secret Exclusion:** \`.env\`, \`.pem\`, and \`.key\` files are excluded from documentation indexing.
-- **Audit Logging & Rollback:** Every review, approval, and release is recorded in \`.docos/audit-log.jsonl\` with instant rollback capability.
+- **Secret Exclusion:** DocKernel excludes \`.env\`, \`.pem\`, and \`.key\` files from documentation indexing.
+- **Audit Logging & Rollback:** DocKernel records every review, approval, and release in \`.docos/audit-log.jsonl\` with instant rollback capability.
 - **Database Models Audited:** ${(scan.tables || []).length} table(s)/model(s) scanned.
 
 ## 4. Data Retention, Deletion & Right-to-Erasure
 
-- **Active Account Data:** Retained for the duration of the active subscription plus a 30-day grace window.
+- **Active Account Data:** DocKernel retains active account data for the subscription term plus a 30-day grace window.
 - **Right-to-Erasure (GDPR / DPDP):** Tenant admins request hard deletion; DocKernel purges or cryptographically anonymizes PII columns within 72 hours.
 - **Audit Logs:** DocKernel retains immutable compliance logs for 365 days without raw secret payloads.
+
+## 5. Regional Compliance & Regulatory Alignment
+
+DocKernel maps detected PII fields and retention rules to regional data-protection frameworks:
+
+- **India (DPDP Act):** Enforces explicit consent notices and 72-hour erasure workflows for personal identifiers.
+- **European Union (GDPR):** Supports data minimization, subprocessor disclosure, and right-to-erasure requests.
+- **United States (SOC 2 / CCPA):** Maintains immutable audit logs and blocks unredacted secret indexing.
 `;
 }
 
@@ -748,12 +758,12 @@ function buildDeterministicProductGuideMdx(scan) {
   const uiFiles = (scan.sourceFiles || [])
     .filter((f) => /\.(tsx|jsx|html|vue|svelte)$/i.test(f.path) || f.path.includes('public/') || f.path.includes('app/'))
     .slice(0, 15)
-    .map((f) => `- \`${f.path}\``)
+    .map((f) => `- \`${f.path}\` provides interactive client components and workspace controls.`)
     .join('\n');
 
   const routeFlows = (scan.routes || [])
     .slice(0, 15)
-    .map((r) => `1. **${r.method} \`${r.path}\`** — Backed by \`${r.source}\``)
+    .map((r) => `1. **${r.method} \`${r.path}\`** executes verified operations implemented in \`${r.source}\`.`)
     .join('\n');
 
   return `---
@@ -770,9 +780,13 @@ generatedBy: "DocKernel"
 
 ## 1. Product Capabilities & Screens
 
+DocKernel Studio provides modular client interfaces for scanning repositories, authoring guides, rendering diagrams, and publishing portals.
+
 ${uiFiles || '_No UI screen files detected; run Playwright UI Crawler to capture live app flows._'}
 
 ## 2. Core User & API Workflows
+
+Each workflow connects interactive user actions to verified backend endpoints and static-analysis modules.
 
 ${routeFlows || '_Run DocKernel Scan or Inspector SDK probe to map interactive workflows._'}
 
@@ -867,7 +881,7 @@ Define the technical scope for **${scan.projectName}** (${preset.label}) coverin
 
 ## 5. Security & Data-Flow Impact
 
-- Exclude \`.env*\`, \`*.pem\`, and \`*.key\` files before AST/regex extraction; redact PII prior to portal export.
+- Exclude \`.env*\`, \`*.pem\`, and \`*.key\` files before AST/regex extraction; redact PII before portal export.
 
 ## 6. Rollout, Testing & Rollback Plan
 
