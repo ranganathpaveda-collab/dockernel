@@ -4,6 +4,7 @@
  * and interactive Cloud Demo APIs on techwrittech.com.
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
+import { dispatchIntegrationTicket } from './routes/tickets.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
 
@@ -2420,24 +2421,8 @@ export default {
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
       const gateErr = await enforceConnectorTier(wsSlug, 'pro', 'Jira & Linear Issue Sync');
       if (gateErr) return gateErr;
-      const provider = String(body.provider || 'jira').toLowerCase();
-      const summary = String(body.summary || 'Client Doc Clarification Request').slice(0, 140);
-      const description = String(body.description || 'Created from DocKernel Portal / Dashboard.');
-      const existing = (await kvGetJson(env, `ws_tickets:${wsSlug}`, [])) || [];
-      const num = 101 + existing.length;
-      const ticketId = provider === 'linear' ? `DK-${num}` : `DOC-${num}`;
-      const ticket = {
-        ticketId,
-        provider,
-        summary,
-        description,
-        status: 'Open',
-        createdAt: new Date().toISOString(),
-        url: provider === 'linear' ? `https://linear.app/dockernel/issue/${ticketId}` : `https://jira.atlassian.net/browse/${ticketId}`,
-      };
-      existing.unshift(ticket);
-      await kvPutJson(env, `ws_tickets:${wsSlug}`, existing.slice(0, 30));
-      return jsonRes({ ok: true, wsSlug, ticket });
+      const result = await dispatchIntegrationTicket({ body, request, env, wsSlug, kvGetJson, kvPutJson });
+      return jsonRes(result.payload, result.status);
     }
 
     if (pathname === '/api/integrations/postman/import' && request.method === 'POST') {
