@@ -16,6 +16,9 @@
     .gv-nav { position: sticky; top: 76px; align-self: start; background: rgba(15, 23, 42, 0.78); border: 1px solid #243154; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
     .gv-nav a { color: #94a3b8; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; }
     .gv-nav a:hover { background: #16203a; color: #fff; }
+    .gv-nav a.active { background: rgba(56, 189, 248, 0.2); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .gv-section.gv-deck-focus { border-color: rgba(56, 189, 248, 0.72); box-shadow: 0 0 32px rgba(56, 189, 248, 0.16); }
+    .gv-deck-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(165, 243, 252, 0.3); }
     .gv-main { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
     .gv-section { background: rgba(15, 23, 42, 0.78); border: 1px solid #243154; border-radius: 14px; padding: 20px; }
     .gv-section h2 { margin: 0 0 14px; font-size: 20px; }
@@ -83,6 +86,18 @@
     </aside>
 
     <main class="gv-main">
+      <div id="gvDeckBar" class="gv-deck-bar">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="gv-pill">5K SECTION SLIDESHOW</span>
+          <strong id="gvDeckCounter" style="font-size:12px;color:#cbd5e1;">Section 1 / 7: 5K Interactive Slideshow</strong>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button type="button" id="gvDeckPrevBtn" class="gv-btn">&larr; Prev Section</button>
+          <button type="button" id="gvDeckNextBtn" class="gv-btn">Next Section &rarr;</button>
+          <button type="button" id="gvDeckToggleModeBtn" class="gv-btn" style="background:#0ea5e9;color:#04121f;border-color:#38bdf8;font-weight:700;">Focus Slide Mode</button>
+        </div>
+      </div>
+
       <section id="sec-slideshow" class="gv-slideshow" aria-label="5K Crystal Interactive Walkthrough Slideshow">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <div>
@@ -429,6 +444,49 @@
         document.getElementById('dkQrModal')?.classList.add('hidden');
       });
       document.getElementById('gvQrPrintBtn')?.addEventListener('click', () => window.print());
+
+      // 5K Section-by-Section Interactive Slideshow Deck
+      const deckLinks = Array.from(document.querySelectorAll('aside[aria-label="Guide Sections"] a'));
+      const deckIds = deckLinks.map((a) => (a.getAttribute('href') || '').replace('#', '')).filter(Boolean);
+      let deckIdx = 0;
+      let focusSlideMode = false;
+
+      function applyDeckSection(idx) {
+        if (!deckIds.length) return;
+        deckIdx = (idx + deckIds.length) % deckIds.length;
+        const activeId = deckIds[deckIdx];
+        deckLinks.forEach((a, i) => a.classList.toggle('active', i === deckIdx));
+        deckIds.forEach((id, i) => {
+          const sec = document.getElementById(id);
+          if (!sec) return;
+          sec.classList.toggle('gv-deck-focus', i === deckIdx);
+          sec.style.display = focusSlideMode && i !== deckIdx ? 'none' : '';
+        });
+        const label = deckLinks[deckIdx]?.textContent?.trim() || activeId;
+        const counter = document.getElementById('gvDeckCounter');
+        if (counter) counter.textContent = `Section ${deckIdx + 1} / ${deckIds.length}: ${label}`;
+      }
+
+      deckLinks.forEach((a, i) => {
+        a.addEventListener('click', (e) => {
+          if (focusSlideMode) e.preventDefault();
+          applyDeckSection(i);
+        });
+      });
+      document.getElementById('gvDeckPrevBtn')?.addEventListener('click', () => {
+        applyDeckSection(deckIdx - 1);
+        document.getElementById(deckIds[deckIdx])?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.getElementById('gvDeckNextBtn')?.addEventListener('click', () => {
+        applyDeckSection(deckIdx + 1);
+        document.getElementById(deckIds[deckIdx])?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      document.getElementById('gvDeckToggleModeBtn')?.addEventListener('click', (e) => {
+        focusSlideMode = !focusSlideMode;
+        e.currentTarget.textContent = focusSlideMode ? 'Show All Sections' : 'Focus Slide Mode';
+        applyDeckSection(deckIdx);
+      });
+      applyDeckSection(0);
     })();
   </script>
 </body>

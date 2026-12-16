@@ -57,8 +57,8 @@
     </div>
     <nav class="dk-nav-links" aria-label="Workspace Sections">
       <button type="button" class="dk-nav-tab active" data-tab="overview">Overview &amp; Approvals</button>
-      <button type="button" class="dk-nav-tab" data-tab="client-portal">Client Portal &amp; Billing</button>
-      <button type="button" class="dk-nav-tab" data-tab="gst">Purchases &amp; GST Claims</button>
+      <button type="button" class="dk-nav-tab" data-tab="client-portal">Portal, Releases &amp; Billing</button>
+      <button type="button" class="dk-nav-tab" data-tab="gst">Invoices, Receipts &amp; Tax Reports</button>
       <button type="button" class="dk-nav-tab hidden" data-tab="admin-attribution" id="btnTabAdminAttribution">Admin: Marketplace &amp; Logs</button>
       <a id="navStudioLink" href="/studio" class="dk-nav-link">3-Pane Studio</a>
       <a id="navPortalLink" href="/portal" target="_blank" class="dk-nav-link">Live Client Portal &nearr;</a>
@@ -127,6 +127,63 @@
         <button id="btnPublishRelease" class="dk-btn-emerald">Publish Release</button>
         <button id="btnRefreshDash" class="dk-btn-ghost">Refresh</button>
       </div>
+    </section>
+
+    <!-- Diff Preview Drawer -->
+    <div id="diffPreviewBox" class="dk-diff-box hidden">
+      <div class="dk-panel-header">
+        <strong>Changes Since Last Release (<span id="diffBaseVer">v2.4.0</span>)</strong>
+        <button type="button" id="btnCloseDiff" class="dk-btn-ghost-sm">Close</button>
+      </div>
+      <p id="diffSummaryText" class="dk-panel-sub"></p>
+      <div id="diffFilesList" class="dk-doc-path" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- 4 KPI Cards with 5D Liquid-Mercury Icons (Moved Above Onboarding/Clients) -->
+    <section class="dk-kpi-grid" aria-label="Organization KPIs">
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-pending.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Pending Approval</div>
+          <div id="kpiPending" class="dk-kpi-value">--</div>
+          <div id="kpiPendingSub" class="dk-kpi-sub">Docs awaiting sign-off</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-published.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Published Releases</div>
+          <div id="kpiPublished" class="dk-kpi-value">--</div>
+          <div id="kpiCurrentVer" class="dk-kpi-sub">Latest: --</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-views.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Client Views</div>
+          <div id="kpiViews" class="dk-kpi-value">--</div>
+          <div id="kpiClients" class="dk-kpi-sub">-- Active Clients</div>
+        </div>
+      </article>
+
+      <article class="dk-kpi-card">
+        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
+          <img src="/assets/crystal-compliance.jpg" alt="" class="dk-crystal-img" />
+        </div>
+        <div>
+          <div class="dk-kpi-label">Compliance Score</div>
+          <div id="kpiCompliance" class="dk-kpi-value">--</div>
+          <div id="kpiComplianceSub" class="dk-kpi-sub">Rule &amp; Drift Gate</div>
+        </div>
+      </article>
     </section>
 
     <!-- Role-Aware Onboarding, Client-Wise Cards & 4-Block 5D Crystal Doc-Type Selector -->
@@ -240,63 +297,6 @@
           </article>
         </div>
       </div>
-    </section>
-
-    <!-- Diff Preview Drawer -->
-    <div id="diffPreviewBox" class="dk-diff-box hidden">
-      <div class="dk-panel-header">
-        <strong>Changes Since Last Release (<span id="diffBaseVer">v2.4.0</span>)</strong>
-        <button type="button" id="btnCloseDiff" class="dk-btn-ghost-sm">Close</button>
-      </div>
-      <p id="diffSummaryText" class="dk-panel-sub"></p>
-      <div id="diffFilesList" class="dk-doc-path" style="margin-top:8px;"></div>
-    </div>
-
-    <!-- 4 KPI Cards with 5D Liquid-Mercury Icons -->
-    <section class="dk-kpi-grid" aria-label="Organization KPIs">
-      <article class="dk-kpi-card">
-        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
-          <img src="/assets/crystal-pending.jpg" alt="" class="dk-crystal-img" />
-        </div>
-        <div>
-          <div class="dk-kpi-label">Pending Approval</div>
-          <div id="kpiPending" class="dk-kpi-value">--</div>
-          <div id="kpiPendingSub" class="dk-kpi-sub">Docs awaiting sign-off</div>
-        </div>
-      </article>
-
-      <article class="dk-kpi-card">
-        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
-          <img src="/assets/crystal-published.jpg" alt="" class="dk-crystal-img" />
-        </div>
-        <div>
-          <div class="dk-kpi-label">Published Releases</div>
-          <div id="kpiPublished" class="dk-kpi-value">--</div>
-          <div id="kpiCurrentVer" class="dk-kpi-sub">Latest: --</div>
-        </div>
-      </article>
-
-      <article class="dk-kpi-card">
-        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
-          <img src="/assets/crystal-views.jpg" alt="" class="dk-crystal-img" />
-        </div>
-        <div>
-          <div class="dk-kpi-label">Client Views</div>
-          <div id="kpiViews" class="dk-kpi-value">--</div>
-          <div id="kpiClients" class="dk-kpi-sub">-- Active Clients</div>
-        </div>
-      </article>
-
-      <article class="dk-kpi-card">
-        <div class="dk-kpi-icon dk-crystal-frame" aria-hidden="true">
-          <img src="/assets/crystal-compliance.jpg" alt="" class="dk-crystal-img" />
-        </div>
-        <div>
-          <div class="dk-kpi-label">Compliance Score</div>
-          <div id="kpiCompliance" class="dk-kpi-value">--</div>
-          <div id="kpiComplianceSub" class="dk-kpi-sub">Rule &amp; Drift Gate</div>
-        </div>
-      </article>
     </section>
 
     <!-- TAB 1: OVERVIEW & APPROVALS -->
@@ -423,8 +423,8 @@
         <div id="invitePanelWrap">
           <div class="dk-panel-header">
             <div class="dk-hdr-with-icon">
-              <div class="dk-hdr-icon" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <div class="dk-hdr-icon dk-crystal-frame" aria-hidden="true" style="padding:0;overflow:hidden;">
+                <img src="/assets/5k/crystal-5d-icon-portal.jpg" alt="" class="dk-crystal-img" style="width:100%;height:100%;object-fit:cover;" />
               </div>
               <div>
                 <h2>5-Role Invite Links</h2>
@@ -437,23 +437,23 @@
             <label class="dk-label">Select Role</label>
             <div id="roleChips" class="dk-role-stack" role="radiogroup" aria-label="Invite Role">
               <button type="button" class="dk-role-chip dk-role-row active" data-role="Technical Writer">
-                <span class="dk-role-left"><span class="dk-role-ico">&#9998;</span><span class="dk-role-meta"><strong>Technical Writer</strong><span>Content &amp; Drafts</span></span></span>
+                <span class="dk-role-left"><span class="dk-role-ico dk-crystal-frame" style="padding:0;overflow:hidden;"><img src="/assets/5k/crystal-5d-icon-code.jpg" alt="" style="width:24px;height:24px;object-fit:cover;display:block;border-radius:6px;" /></span><span class="dk-role-meta"><strong>Technical Writer</strong><span>Content &amp; Drafts</span></span></span>
                 <span class="dk-role-badge">Writer</span>
               </button>
               <button type="button" class="dk-role-chip dk-role-row" data-role="Reviewer">
-                <span class="dk-role-left"><span class="dk-role-ico">&#128269;</span><span class="dk-role-meta"><strong>Reviewer</strong><span>Audit &amp; Comment</span></span></span>
+                <span class="dk-role-left"><span class="dk-role-ico dk-crystal-frame" style="padding:0;overflow:hidden;"><img src="/assets/5k/crystal-5d-icon-proof.jpg" alt="" style="width:24px;height:24px;object-fit:cover;display:block;border-radius:6px;" /></span><span class="dk-role-meta"><strong>Reviewer</strong><span>Audit &amp; Comment</span></span></span>
                 <span class="dk-role-badge">Reviewer</span>
               </button>
               <button type="button" class="dk-role-chip dk-role-row" data-role="Technical Lead">
-                <span class="dk-role-left"><span class="dk-role-ico">&#9733;</span><span class="dk-role-meta"><strong>Technical Lead</strong><span>Team &amp; Approvals</span></span></span>
+                <span class="dk-role-left"><span class="dk-role-ico dk-crystal-frame" style="padding:0;overflow:hidden;"><img src="/assets/5k/crystal-5d-icon-portal.jpg" alt="" style="width:24px;height:24px;object-fit:cover;display:block;border-radius:6px;" /></span><span class="dk-role-meta"><strong>Technical Lead</strong><span>Team &amp; Approvals</span></span></span>
                 <span class="dk-role-badge">Lead</span>
               </button>
               <button type="button" class="dk-role-chip dk-role-row" data-role="Manager">
-                <span class="dk-role-left"><span class="dk-role-ico">&#128188;</span><span class="dk-role-meta"><strong>Manager</strong><span>Org &amp; Billing</span></span></span>
+                <span class="dk-role-left"><span class="dk-role-ico dk-crystal-frame" style="padding:0;overflow:hidden;"><img src="/assets/crystal-org.jpg" alt="" style="width:24px;height:24px;object-fit:cover;display:block;border-radius:6px;" /></span><span class="dk-role-meta"><strong>Manager</strong><span>Org &amp; Billing</span></span></span>
                 <span class="dk-role-badge">Manager</span>
               </button>
               <button type="button" class="dk-role-chip dk-role-row" data-role="Client">
-                <span class="dk-role-left"><span class="dk-role-ico">&#128100;</span><span class="dk-role-meta"><strong>Client</strong><span>View &amp; Sign Only</span></span></span>
+                <span class="dk-role-left"><span class="dk-role-ico dk-crystal-frame" style="padding:0;overflow:hidden;"><img src="/assets/crystal-freelancer.jpg" alt="" style="width:24px;height:24px;object-fit:cover;display:block;border-radius:6px;" /></span><span class="dk-role-meta"><strong>Client</strong><span>View &amp; Sign Only</span></span></span>
                 <span class="dk-role-badge">Client</span>
               </button>
             </div>
@@ -792,6 +792,26 @@
             </tbody>
           </table>
         </div>
+
+        <div id="dkTaxReportBox" style="margin-top:16px;padding:14px;border-radius:12px;border:1px solid rgba(56,189,248,0.28);background:rgba(10,16,34,0.86);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14px;">Tax Filing Reports (Receipts, Payments &amp; GST Claims)</strong>
+              <div style="font-size:12px;color:#94a3b8;">Export invoices, payment receipts &amp; tax input claims by filing cadence.</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="dkTaxReportPeriod" class="dk-input" aria-label="Tax Filing Cadence" style="min-width:160px;">
+                <option value="monthly">Monthly Filing</option>
+                <option value="fortnightly">Fortnightly Filing</option>
+                <option value="quarterly">Quarterly Filing</option>
+                <option value="halfyearly">Half-Yearly Filing</option>
+                <option value="yearly">Yearly Filing</option>
+              </select>
+              <button type="button" id="dkBtnGenTaxReport" class="dk-btn-emerald">Download Tax Report (CSV)</button>
+            </div>
+          </div>
+          <div id="dkTaxReportSummary" style="margin-top:8px;font-size:12px;color:#6ee7b7;"></div>
+        </div>
       </div>
 
       <aside class="dk-panel">
@@ -888,8 +908,25 @@
               <input id="obWorkspaceName" type="text" class="dk-input" placeholder="Acme Cloud Corp" required />
             </div>
             <div>
-              <label class="dk-label" for="obGstin">Optional GSTIN / Tax ID</label>
-              <input id="obGstin" type="text" class="dk-input" placeholder="33AAACD1234E1Z5" maxlength="20" />
+              <label class="dk-label" for="obCountrySelect">Country &amp; Currency</label>
+              <select id="obCountrySelect" class="dk-input" aria-label="Country and Currency">
+                <option value="US">United States (USD $ &bull; EIN)</option>
+                <option value="IN">India (INR &#8377; &bull; GSTIN)</option>
+                <option value="GB">United Kingdom (GBP &pound; &bull; VAT)</option>
+                <option value="EU">European Union (EUR &euro; &bull; VAT)</option>
+                <option value="SG">Singapore (SGD S$ &bull; UEN)</option>
+                <option value="AE">United Arab Emirates (AED &bull; TRN)</option>
+              </select>
+            </div>
+          </div>
+          <div class="dk-row-2" style="margin-top:8px;">
+            <div>
+              <label id="obTaxIdLabel" class="dk-label" for="obGstin">Optional Tax ID / EIN</label>
+              <input id="obGstin" type="text" class="dk-input" placeholder="12-3456789" maxlength="20" />
+            </div>
+            <div>
+              <label class="dk-label" for="obCurrencyDisplay">Billing Currency</label>
+              <input id="obCurrencyDisplay" type="text" class="dk-input" value="USD ($)" readonly />
             </div>
           </div>
           <div class="dk-row-2" style="margin-top:8px;">
@@ -1105,7 +1142,8 @@
       try {
         const sessIso = JSON.parse(localStorage.getItem('dockernel_user_session') || '{}');
         const isoEmail = String(sessIso.email || '').trim().toLowerCase();
-        const isReviewerAdmin = isoEmail === 'ranganathpaveda@gmail.com' || ['localhost', '127.0.0.1'].includes(location.hostname);
+        const isPlatformOwner = isoEmail === 'ranganathpaveda@gmail.com';
+        const isReviewerAdmin = isPlatformOwner || ['localhost', '127.0.0.1'].includes(location.hostname);
         const roleSelect = document.getElementById('rolePreviewSelect');
         const wsSwitcher = document.getElementById('workspaceSwitcher');
         const btnNewWs = document.getElementById('btnNewWorkspace');
@@ -1113,7 +1151,7 @@
 
         if (isReviewerAdmin) {
           const adminTabBtn = document.getElementById('btnTabAdminAttribution');
-          if (adminTabBtn) adminTabBtn.classList.remove('hidden');
+          if (adminTabBtn && isPlatformOwner) adminTabBtn.classList.remove('hidden');
           const loadAdminAttr = async () => {
             try {
               const r = await fetch('/api/admin/telemetry').then((res) => res.json());
@@ -1489,21 +1527,80 @@
         }).join('');
       }
 
+      const COUNTRY_CFG = {
+        US: { currency: 'USD', symbol: '$', taxLabel: 'Optional Tax ID / EIN', taxPh: '12-3456789', rates: { starter: 39, pro: 99, scale: 249 } },
+        IN: { currency: 'INR', symbol: '₹', taxLabel: 'Optional GSTIN (15-digit)', taxPh: '33AAACD1234E1Z5', rates: { starter: 3299, pro: 8299, scale: 20999 } },
+        GB: { currency: 'GBP', symbol: '£', taxLabel: 'Optional UK VAT Number', taxPh: 'GB123456789', rates: { starter: 31, pro: 79, scale: 199 } },
+        EU: { currency: 'EUR', symbol: '€', taxLabel: 'Optional EU VAT ID', taxPh: 'DE123456789', rates: { starter: 36, pro: 92, scale: 229 } },
+        SG: { currency: 'SGD', symbol: 'S$', taxLabel: 'Optional Singapore UEN', taxPh: '202012345A', rates: { starter: 52, pro: 132, scale: 335 } },
+        AE: { currency: 'AED', symbol: 'AED ', taxLabel: 'Optional UAE TRN', taxPh: '100123456789003', rates: { starter: 145, pro: 365, scale: 915 } },
+      };
+
+      const countrySel = document.getElementById('obCountrySelect');
       const tierSel = document.getElementById('obTierSelect');
       const seatInp = document.getElementById('obSeatCount');
       const syncTierPreview = () => {
+        const cCode = String(countrySel?.value || localStorage.getItem('dk_country_code') || 'US').toUpperCase();
+        const cfg = COUNTRY_CFG[cCode] || COUNTRY_CFG.US;
+        if (countrySel && countrySel.value !== cCode) countrySel.value = cCode;
+        localStorage.setItem('dk_country_code', cCode);
+        localStorage.setItem('dk_billing_currency', cfg.currency);
+
+        const taxLbl = document.getElementById('obTaxIdLabel');
+        const taxInp = document.getElementById('obGstin');
+        const curInp = document.getElementById('obCurrencyDisplay');
+        if (taxLbl) taxLbl.textContent = cfg.taxLabel;
+        if (taxInp) taxInp.placeholder = cfg.taxPh;
+        if (curInp) curInp.value = `${cfg.currency} (${cfg.symbol.trim()})`;
+
+        if (tierSel) {
+          const curVal = tierSel.value || 'pro';
+          tierSel.options[0].textContent = `Starter (${cfg.symbol}${cfg.rates.starter} / seat / mo)`;
+          tierSel.options[1].textContent = `Pro (${cfg.symbol}${cfg.rates.pro} / seat / mo)`;
+          tierSel.options[2].textContent = `Scale (${cfg.symbol}${cfg.rates.scale} / seat / mo — RBAC + SSO)`;
+          tierSel.value = curVal;
+        }
+
         const t = String(tierSel?.value || 'pro').toLowerCase();
         const s = Math.max(1, Number(seatInp?.value || 5));
-        const p = TIER_PRICE[t] || 99;
+        const p = cfg.rates[t] || cfg.rates.pro;
         localStorage.setItem('dk_plan_tier', t);
         localStorage.setItem('dk_seat_count', String(s));
         const prev = document.getElementById('obSeatPricePreview');
-        if (prev) prev.textContent = `${s} seats × $${p} = $${s * p}/mo`;
-        renderBanner();
+        if (prev) prev.textContent = `${s} seats × ${cfg.symbol}${p} = ${cfg.symbol}${s * p}/mo (${cfg.currency})`;
+        const planPill = document.getElementById('dkPlanSeatsPill');
+        if (planPill) planPill.textContent = `Plan: ${t.toUpperCase()} (${cfg.symbol}${p}/seat) • ${s} Seats (${cCode})`;
         renderClients();
       };
+      countrySel?.addEventListener('change', syncTierPreview);
       tierSel?.addEventListener('change', syncTierPreview);
       seatInp?.addEventListener('input', syncTierPreview);
+
+      document.getElementById('dkBtnGenTaxReport')?.addEventListener('click', () => {
+        const period = String(document.getElementById('dkTaxReportPeriod')?.value || 'monthly');
+        const cCode = String(localStorage.getItem('dk_country_code') || 'US').toUpperCase();
+        const cfg = COUNTRY_CFG[cCode] || COUNTRY_CFG.US;
+        const { tier, seats } = getPlanSeats();
+        const unitPrice = cfg.rates[tier] || cfg.rates.pro;
+        const subtotal = seats * unitPrice;
+        const taxRate = cCode === 'IN' ? 0.18 : cCode === 'GB' || cCode === 'EU' ? 0.2 : 0;
+        const taxAmt = Math.round(subtotal * taxRate * 100) / 100;
+        const total = subtotal + taxAmt;
+        const taxId = document.getElementById('gstinInput')?.value || document.getElementById('obGstin')?.value || 'N/A';
+        const csv = [
+          'Period,Country,Currency,Tax_ID,Plan,Seats,Subtotal,Tax_Amount,Total,Status',
+          `${period},${cCode},${cfg.currency},${taxId},${tier},${seats},${subtotal},${taxAmt},${total},PAID`,
+        ].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `dockernel-tax-report-${period}-${cCode.toLowerCase()}.csv`;
+        a.click();
+        const sumEl = document.getElementById('dkTaxReportSummary');
+        if (sumEl) {
+          sumEl.textContent = `Generated ${period.toUpperCase()} tax filing report (${cCode} / ${cfg.currency}): Subtotal ${cfg.symbol}${subtotal} + Tax ${cfg.symbol}${taxAmt} = ${cfg.symbol}${total}.`;
+        }
+      });
 
       document.getElementById('btnObAddClient')?.addEventListener('click', () => {
         const name = String(document.getElementById('obNewClientName')?.value || '').trim();
