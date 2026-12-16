@@ -1806,5 +1806,77 @@ function openExportReadinessModal() {
     .map((s) => `<li class="${s.present ? 'is-ok' : 'is-missing'}">${s.present ? '✓' : '✕'} ${s.name}</li>`)
     .join('');
 
+  renderExportModalReadiness({ [fileSlug]: rawMdx }, preset);
   modal.classList.remove('hidden');
+}
+
+function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
+  const container = document.getElementById('dk-export-readiness');
+  const summaryEl = document.getElementById('dk-export-score-summary');
+  const countEl = document.getElementById('dk-export-guide-count');
+  const noteEl = document.getElementById('dk-export-readiness-note');
+  const missingListEl = document.getElementById('dk-export-missing-list');
+  if (!container || !summaryEl || !countEl || !noteEl || !missingListEl) return;
+
+  const entries = Object.entries(bundleFiles || {}).filter(([name]) => /\.(md|mdx)$/i.test(name));
+  if (entries.length === 0) {
+    const activeSlug = els.activeFileLabel?.textContent?.trim() || '01-overview.mdx';
+    const activeRaw = els.editorArea?.value || '';
+    entries.push([activeSlug, activeRaw]);
+  }
+
+  const results = entries.map(([fileName, content]) => {
+    const evalRes = evaluateEditorialScore(fileName, content, activePreset);
+    const missing = (evalRes.sectionResults || [])
+      .filter((s) => !s.present)
+      .map((s) => s.name);
+    return {
+      fileName,
+      total: evalRes.total,
+      missing,
+      placeholderCount: evalRes.placeholderCount || 0,
+    };
+  });
+
+  const minScore = Math.min(...results.map((r) => r.total));
+  const avgScore = Math.round(results.reduce((sum, r) => sum + r.total, 0) / results.length);
+  const displayScore = results.length === 1 ? results[0].total : avgScore;
+
+  const statusClass =
+    minScore >= 90 ? 'dk-score-pass' : minScore >= 75 ? 'dk-score-warn' : 'dk-score-fail';
+  const statusTag = minScore >= 90 ? 'PASS' : minScore >= 75 ? 'WARN' : 'FAIL';
+
+  container.classList.remove('dk-score-pass', 'dk-score-warn', 'dk-score-fail');
+  container.classList.add(statusClass);
+
+  summaryEl.textContent =
+    results.length === 1
+      ? `Editorial Readiness: ${displayScore}/100 · ${statusTag}`
+      : `Bundle Readiness: ${avgScore}/100 avg (min ${minScore}/100) · ${statusTag}`;
+  countEl.textContent = `${results.length} ${results.length === 1 ? 'guide' : 'guides'}`;
+
+  const issues = results.filter((r) => r.missing.length > 0 || r.placeholderCount > 0 || r.total < 90);
+  if (issues.length === 0) {
+    noteEl.textContent = 'All required sections, frontmatter metadata, and active-voice checks pass.';
+    missingListEl.setAttribute('hidden', '');
+    missingListEl.innerHTML = '';
+    return;
+  }
+
+  const totalMissingSections = results.reduce((sum, r) => sum + r.missing.length, 0);
+  noteEl.textContent =
+    totalMissingSections > 0
+      ? `${totalMissingSections} required section(s) missing across ${issues.length} guide(s). You can still download or return to the editor to complete them.`
+      : `${issues.length} guide(s) scored below 90 due to readability, style, or placeholder tokens.`;
+
+  missingListEl.removeAttribute('hidden');
+  missingListEl.innerHTML = issues
+    .map((item) => {
+      const parts = [];
+      if (item.missing.length > 0) parts.push(`Missing: ${item.missing.join(', ')}`);
+      if (item.placeholderCount > 0) parts.push(`${item.placeholderCount} placeholder token(s)`);
+      if (parts.length === 0) parts.push(`Score ${item.total}/100`);
+      return `<li><strong>${item.fileName}</strong> (${item.total}/100) — ${parts.join(' · ')}</li>`;
+    })
+    .join('');
 }

@@ -1214,3 +1214,65 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid rgba(245, 158, 11, 0.42);
   color: var(--warn);
 }
+
+/* Crystal 5D Export Modal Readiness Summary */
+.dk-export-readiness {
+  margin: 0.35rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(56, 189, 248, 0.14), transparent 45%),
+    rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.dk-export-readiness-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.dk-export-readiness-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.dk-export-chip {
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dk-export-readiness-note {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.86;
+}
+
+.dk-export-missing-list {
+  margin: 0.55rem 0 0;
+  padding-left: 1.15rem;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #fda4af;
+}
+
+[data-theme="light"] .dk-export-readiness {
+  background: rgba(248, 250, 252, 0.88);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="light"] .dk-export-missing-list {
+  color: #be123c;
+}
