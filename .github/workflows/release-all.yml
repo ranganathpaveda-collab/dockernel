@@ -92,6 +92,8 @@ jobs:
       - name: Install dependencies & run test gate
         run: |
           npm ci || npm install
+          npm install --no-save playwright
+          npx playwright install chromium
           npm test
 
       - name: Sync version across package.json & VS Code extension
