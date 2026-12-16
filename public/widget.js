@@ -69,7 +69,7 @@
       <input id="dkWidgetInput" type="text" placeholder="Ask about APIs, compliance, setup..." style="flex:1;padding:7px 10px;border-radius:8px;border:1px solid #243154;background:#070b18;color:#fff;font-size:12px;" />
       <button id="dkWidgetSend" type="button" style="padding:7px 12px;border-radius:8px;border:none;background:#6366f1;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Ask</button>
     </div>
-    <div id="dkWidgetOut" class="dk-w-out">Powered by verified <code>llms-full.txt</code> &amp; Citation RAG.</div>
+    <div id="dkWidgetOut" class="dk-w-out">Powered by DocKernel OS.</div>
   `;
 
   document.body.appendChild(btn);
