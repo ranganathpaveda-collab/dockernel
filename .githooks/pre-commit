@@ -1,26 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 
-STAGED_DOCS="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(md|mdx)$' || true)"
-
-if [ -z "$STAGED_DOCS" ]; then
-  exit 0
-fi
-
-echo "Running pre-commit documentation checks on staged files..."
-
-if command -v vale >/dev/null 2>&1; then
-  # shellcheck disable=SC2086
-  vale --minAlertLevel=error $STAGED_DOCS
-else
-  echo "Note: vale CLI not found locally; skipping Vale pre-commit check (CI will enforce)."
-fi
-
-MIN_SCORE="${DOCS_MIN_SCORE:-75}"
-TEMP_REPORT="$(mktemp "${TMPDIR:-/tmp}/techwrittech-score-XXXXXX.json")"
-trap 'rm -f "$TEMP_REPORT"' EXIT
-
-# shellcheck disable=SC2086
-node scripts/score-docs.mjs --min-score "$MIN_SCORE" --json "$TEMP_REPORT" $STAGED_DOCS
-
-echo "Pre-commit documentation checks passed (minimum score: $MIN_SCORE)."
+exec node scripts/pre-commit-docs.mjs
