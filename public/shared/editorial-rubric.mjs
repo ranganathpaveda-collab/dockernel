@@ -79,7 +79,7 @@ export function computeStyleAndCompliance(content, valeAlerts = null) {
   }
 
   styleScore = Math.max(0, styleScore);
-  const hasFrontmatter = /^---\s*\r?\n[\s\S]*?\ntitle:/m.test(String(content || ''));
+  const hasFrontmatter = /^---\s*\r?\n(?:[\s\S]*?\r?\n)?title:/m.test(String(content || ''));
   const complianceScore = valeSummary.errors === 0 && hasFrontmatter ? 10 : valeSummary.errors === 0 ? 5 : 0;
 
   return { styleScore, complianceScore, valeSummary, hasFrontmatter };

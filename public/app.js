@@ -1657,7 +1657,7 @@ const DK_DEFAULT_CATALOG = [
   { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
   { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
   { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
-  { id: 'hardware-safety', fileName: 'docs/13-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+  { id: 'hardware-safety', fileName: 'docs/13-hardware-safety-sop.mdx', aliases: ['docs/11-hardware-safety-sop.mdx', '11-hardware-safety-sop'], title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
 ];
 
 let dkGuideCatalog = DK_DEFAULT_CATALOG;
@@ -2116,15 +2116,15 @@ const DK_GUIDE_STARTER_SCAFFOLDS = {
   },
   '13-hardware-safety-sop': {
     'document control':
-      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-11-SAFETY-SOP |\n| Version | 1.0.0 |\n| Status | Draft |\n',
+      '## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document ID | DOC-13-SAFETY-SOP |\n| Version | v2.5.0 |\n| Status | Active |\n',
     'safety hazard':
-      '## Safety Hazard Definitions\n\nClassify electrical, thermal, and mechanical hazards clearly using **DANGER**, **WARNING**, and **CAUTION** tiers.\n',
+      '## Safety Hazard Definitions\n\nClassify electrical, thermal, and mechanical hazards clearly using **DANGER**, **WARNING**, and **CAUTION** tiers.\n\n| Tier | Trigger Condition | Required Action |\n| :--- | :--- | :--- |\n| **DANGER** | Live high-voltage DC bus | De-energize and lock out power before access |\n| **WARNING** | Hot heatsink (> 40 C) | Allow enclosure to cool before servicing |\n',
     'ppe':
-      '## Required PPE & Lockout/Tagout (LOTO)\n\nDe-energize power sources, apply lockout/tagout devices, verify zero-energy state, and wear required PPE before servicing.\n',
+      '## Required PPE & Lockout/Tagout (LOTO)\n\nDe-energize power sources, apply lockout/tagout devices, verify zero-energy state, and wear ESD wrist straps and safety glasses before servicing.\n',
     'calibration':
-      '## Field Calibration & Verification\n\nCalibrate sensors and test instruments against traceable standards and log pass/fail checks before release.\n',
+      '## Field Calibration & Verification\n\n1. Connect the reference meter to the sensor test header.\n2. Run `dockernel verify` to log bench readings.\n3. Confirm zero drift outside tolerance before deployment.\n',
     'firmware recovery':
-      '## Firmware Recovery & Fail-Safe Rollback\n\nVerify checksums before flashing updates and follow documented fallback recovery steps if an update fails.\n',
+      '## Firmware Recovery & Fail-Safe Rollback\n\n1. Verify SHA-256 checksums before flashing updates.\n2. Hold the recovery pin for 5 seconds to restore the golden factory image if boot fails.\n',
   },
   '12-architecture-rfc': {
     'document control':

@@ -32,10 +32,25 @@ const SECRET_FILE_PATTERNS = [
   /secrets?\.(json|ya?ml)$/i,
 ];
 
+const HARDWARE_EXTENSIONS = new Set([
+  '.c', '.cpp', '.cc', '.h', '.hpp', '.ino', '.dts', '.dtsi', '.overlay',
+]);
+
 const CODE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs',
   '.py', '.go', '.rs', '.java', '.cs', '.rb', '.php',
   '.sql', '.prisma', '.graphql', '.gql',
+  ...HARDWARE_EXTENSIONS,
+]);
+
+const HARDWARE_FILENAMES = new Set([
+  'platformio.ini',
+  'cmakelists.txt',
+  'kconfig',
+  'bom.csv',
+  'calibration.json',
+  'calibration.yaml',
+  'calibration.yml',
 ]);
 
 const DOC_EXTENSIONS = new Set(['.md', '.mdx', '.txt', '.rst']);
@@ -305,7 +320,44 @@ function extractSignals(relPath, content, lowerName) {
     }
   }
 
-  return { routes, exports: exportsList, tables, symbols, envVars, errorSignals, piiFields, outboundDomains };
+  // Hardware / Embedded / IoT signals (pinouts, protocols, voltage limits, firmware configs)
+  const pinouts = [];
+  const protocols = [];
+  const voltageSpecs = [];
+  const ext = path.extname(lowerName || relPath).toLowerCase();
+  const isHardwareArtifact = HARDWARE_EXTENSIONS.has(ext) || HARDWARE_FILENAMES.has(lowerName);
+
+  if (isHardwareArtifact || /\b(?:gpio|pinout|modbus|mqtt|canbus|ble|uart|i2c|spi|rs485)\b/i.test(content)) {
+    const pinRe = /#define\s+([A-Z0-9_]*?(?:PIN|GPIO|LED|RELAY|ADC|PWM|SDA|SCL|MOSI|MISO|SCK|TX|RX|CS|RST)[A-Z0-9_]*)\s+([^\s/]+)/g;
+    while ((match = pinRe.exec(content)) !== null) {
+      pinouts.push({ name: match[1], value: match[2], source: relPath });
+    }
+    const protoRe = /\b(MQTT|Modbus|CAN|BLE|UART|I2C|SPI|RS485|RS232|LoRa|Zigbee|OTA)\b/gi;
+    while ((match = protoRe.exec(content)) !== null) {
+      protocols.push(match[1].toUpperCase());
+    }
+    const voltRe = /\b(\d+(?:\.\d+)?\s*(?:VDC|VAC|V|mA|A|W))\b/g;
+    while ((match = voltRe.exec(content)) !== null) {
+      voltageSpecs.push(match[1]);
+    }
+  }
+
+  return {
+    routes,
+    exports: exportsList,
+    tables,
+    symbols,
+    envVars,
+    errorSignals,
+    piiFields,
+    outboundDomains,
+    hardware: {
+      isHardwareArtifact,
+      pinouts: pinouts.slice(0, 30),
+      protocols: Array.from(new Set(protocols)),
+      voltageSpecs: Array.from(new Set(voltageSpecs)).slice(0, 15),
+    },
+  };
 }
 
 export async function loadDocosIndex(rootDir) {
@@ -363,6 +415,10 @@ export async function scanWorkspace(rootDir, options = {}) {
   const allErrorSignals = [];
   const allPiiFields = new Set();
   const allOutboundDomains = new Set();
+  const firmwareFiles = [];
+  const allPinouts = [];
+  const allProtocols = new Set();
+  const allVoltageSpecs = new Set();
   const languages = new Set();
   const searchableDocs = [];
 
@@ -412,7 +468,7 @@ export async function scanWorkspace(rootDir, options = {}) {
         continue;
       }
 
-      if (!CODE_EXTENSIONS.has(ext) && lowerName !== 'package.json' && !SPEC_FILENAMES.has(lowerName)) continue;
+      if (!CODE_EXTENSIONS.has(ext) && lowerName !== 'package.json' && !SPEC_FILENAMES.has(lowerName) && !HARDWARE_FILENAMES.has(lowerName)) continue;
 
       let stat;
       try {
@@ -428,6 +484,9 @@ export async function scanWorkspace(rootDir, options = {}) {
       else if (ext === '.go') languages.add('Go');
       else if (ext === '.rs') languages.add('Rust');
       else if (ext === '.sql' || ext === '.prisma') languages.add('SQL/Database');
+      else if (ext === '.c') languages.add('C');
+      else if (ext === '.cpp' || ext === '.cc' || ext === '.h' || ext === '.hpp') languages.add('C/C++');
+      else if (ext === '.ino') languages.add('Arduino/C++');
 
       let hash;
       let signals;
@@ -465,6 +524,14 @@ export async function scanWorkspace(rootDir, options = {}) {
       allErrorSignals.push(...signals.errorSignals);
       for (const p of signals.piiFields) allPiiFields.add(p);
       for (const d of signals.outboundDomains) allOutboundDomains.add(d);
+      if (signals.hardware?.isHardwareArtifact) firmwareFiles.push(relPath);
+      if (Array.isArray(signals.hardware?.pinouts)) allPinouts.push(...signals.hardware.pinouts);
+      if (Array.isArray(signals.hardware?.protocols)) {
+        for (const pr of signals.hardware.protocols) allProtocols.add(pr);
+      }
+      if (Array.isArray(signals.hardware?.voltageSpecs)) {
+        for (const vs of signals.hardware.voltageSpecs) allVoltageSpecs.add(vs);
+      }
 
       const prevRecord = previousIndex.files?.[relPath];
       let status = 'undocumented';
@@ -536,6 +603,13 @@ export async function scanWorkspace(rootDir, options = {}) {
     errorSignals: allErrorSignals.slice(0, 50),
     piiFields: Array.from(allPiiFields),
     outboundDomains: Array.from(allOutboundDomains),
+    hardwareSignals: {
+      isHardwareRepo: firmwareFiles.length > 0 || allPinouts.length > 0 || allProtocols.size >= 2,
+      firmwareFiles: firmwareFiles.slice(0, 50),
+      pinouts: allPinouts.slice(0, 50),
+      protocols: Array.from(allProtocols),
+      voltageSpecs: Array.from(allVoltageSpecs).slice(0, 20),
+    },
     verifications: previousIndex.verifications ?? {},
   };
 }

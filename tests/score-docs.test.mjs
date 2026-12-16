@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
-import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
+import { GUIDE_CATALOG, buildDeterministicHardwareSafetyMdx } from '../src/engine/generator.mjs';
 import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -111,4 +111,18 @@ test('GUIDE_CATALOG & Studio Scorecard Parity: all 13 guides and preset rules al
   );
   assert.ok(apiSpecRes.fkGrade > 10.5 && apiSpecRes.fkGrade <= 14.5);
   assert.ok(apiSpecRes.readabilityScore >= userGuideRes.readabilityScore, 'tech-spec should tolerate higher FK grade than user-guide');
+
+  // Generated 13-hardware-safety-sop.mdx scores 100/100 out of the box
+  const hwGeneratedMdx = buildDeterministicHardwareSafetyMdx({
+    projectName: 'iot-gateway',
+    hardwareSignals: {
+      isHardwareRepo: true,
+      firmwareFiles: ['platformio.ini', 'firmware/pins.h'],
+      pinouts: [{ name: 'RELAY_PIN', value: 'GPIO12', source: 'firmware/pins.h' }],
+      protocols: ['MQTT', 'RS485'],
+      voltageSpecs: ['24VDC'],
+    },
+  }, 'manufacturing-iot');
+  const hwScore = evaluateEditorialRubric('docs/13-hardware-safety-sop.mdx', hwGeneratedMdx, { preset: 'manufacturing-iot' });
+  assert.equal(hwScore.totalScore, 100, `Expected 13-hardware-safety-sop.mdx to score 100, got ${hwScore.totalScore} (missing: ${hwScore.missingSections.join(', ')})`);
 });

@@ -214,6 +214,34 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     assert.equal(await page.locator('#dk-undo-scaffold-btn').isVisible(), false);
     await page.fill('#editorArea', originalOverview);
 
+    // 8b. Verify manufacturing-iot preset + 13-hardware-safety-sop.mdx starter scaffolding
+    await page.selectOption('#presetSelect', 'manufacturing-iot');
+    await page.evaluate(() => {
+      const label = document.getElementById('activeFileLabel');
+      if (label) label.textContent = 'docs/13-hardware-safety-sop.mdx';
+    });
+    await page.fill('#editorArea', '---\ntitle: "Safety SOP"\nguideId: "13-hardware-safety-sop"\nversion: "v2.5.0"\nlastUpdated: "2026-12-16"\n---\n\n# Hardware Safety SOP\n\n## Required PPE & Lockout/Tagout (LOTO)\n\nWear ESD straps.\n\n## Field Calibration & Verification\n\nRun bench check.\n\n## Firmware Recovery & Fail-Safe Rollback\n\nHold recovery pin.\n');
+    await page.click('#exportBtn');
+    await page.waitForSelector('.dk-export-jump-btn');
+    await page.click('.dk-export-jump-btn');
+    await page.waitForFunction(() =>
+      document.getElementById('exportReadinessModal')?.classList.contains('hidden') &&
+      (document.getElementById('editorArea')?.value || '').includes('## Safety Hazard Definitions')
+    );
+    const hwInsertedVal = await page.locator('#editorArea').inputValue();
+    assert.match(hwInsertedVal, /\*\*manufacturing-iot\*\*/);
+    assert.match(hwInsertedVal, /DANGER/);
+    await page.waitForFunction(() =>
+      /Score:\s*(9\d|100)\/100/.test(document.getElementById('dk-score-label')?.textContent || '')
+    );
+    await page.click('#dk-undo-scaffold-btn');
+    await page.selectOption('#presetSelect', 'fintech');
+    await page.evaluate(() => {
+      const label = document.getElementById('activeFileLabel');
+      if (label) label.textContent = 'docs/01-overview.mdx';
+    });
+    await page.fill('#editorArea', originalOverview);
+
     await page.click('#releaseBtn');
     await page.waitForFunction(() =>
       document.getElementById('activeFileLabel')?.textContent?.includes('07-release-notes.mdx')

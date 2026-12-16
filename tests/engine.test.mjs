@@ -547,3 +547,42 @@ test('DocKernel Full Suite: YAML OpenAPI, search, surgical drift patch, multi-st
     await fs.rm(tempProject, { recursive: true, force: true });
   }
 });
+
+test('Hardware/IoT vs Software detection and 13-hardware-safety-sop generation', async () => {
+  const hwRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-hw-repo-'));
+  const swRepo = await fs.mkdtemp(path.join(os.tmpdir(), 'dk-sw-repo-'));
+  try {
+    await fs.mkdir(path.join(hwRepo, 'firmware'), { recursive: true });
+    await fs.writeFile(path.join(hwRepo, 'platformio.ini'), '[env:esp32]\nplatform = espressif32\n', 'utf8');
+    await fs.writeFile(
+      path.join(hwRepo, 'firmware', 'pins.h'),
+      '#define RELAY_PIN GPIO12\n// MQTT + RS485 telemetry bus at 24VDC\n',
+      'utf8'
+    );
+
+    const hwEngine = createDocOsEngine(hwRepo);
+    const hwScan = await hwEngine.scan();
+    assert.equal(hwScan.hardwareSignals.isHardwareRepo, true);
+    assert.ok(hwScan.hardwareSignals.pinouts.some((p) => p.name === 'RELAY_PIN' && p.value === 'GPIO12'));
+    assert.ok(hwScan.hardwareSignals.protocols.includes('MQTT'));
+
+    const hwGen = await hwEngine.generate({ preset: 'manufacturing-iot' });
+    assert.ok(hwGen.generatedFiles.includes('docs/13-hardware-safety-sop.mdx'));
+    const hwMdx = await fs.readFile(path.join(hwRepo, 'docs', '13-hardware-safety-sop.mdx'), 'utf8');
+    assert.match(hwMdx, /RELAY_PIN/);
+    assert.match(hwMdx, /Lockout\/Tagout/);
+    assert.match(hwMdx, /Field Calibration/);
+
+    await fs.writeFile(path.join(swRepo, 'server.js'), 'app.get("/api/orders", (req, res) => res.json([]));\n', 'utf8');
+    const swEngine = createDocOsEngine(swRepo);
+    const swScan = await swEngine.scan();
+    assert.equal(swScan.hardwareSignals.isHardwareRepo, false);
+    const swGen = await swEngine.generate({ preset: 'saas-api' });
+    assert.equal(swGen.generatedFiles.includes('docs/13-hardware-safety-sop.mdx'), false);
+    const swOps = await fs.readFile(path.join(swRepo, 'docs', '03-operations-guide.mdx'), 'utf8');
+    assert.doesNotMatch(swOps, /Device Telemetry & OTA Operations/);
+  } finally {
+    await fs.rm(hwRepo, { recursive: true, force: true });
+    await fs.rm(swRepo, { recursive: true, force: true });
+  }
+});

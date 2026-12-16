@@ -357,11 +357,19 @@ Use the **Live Product Runner** in the right pane (or \`tech-doc-os verify <url>
 `;
 }
 
+function isHardwareContext(scan, presetKey = 'all-purpose') {
+  return presetKey === 'manufacturing-iot' || presetKey === 'regulated-sop' || Boolean(scan?.hardwareSignals?.isHardwareRepo);
+}
+
 function buildDeterministicSopMdx(scan, presetKey) {
   const preset = INDUSTRY_PRESETS[presetKey] || INDUSTRY_PRESETS['all-purpose'];
   const tableList = scan.tables.length
     ? scan.tables.map((t) => `- \`${t}\``).join('\n')
     : '_No SQL tables or Prisma models detected._';
+  const hwMode = isHardwareContext(scan, presetKey);
+  const hwOpsBlock = hwMode
+    ? `\n### Device Telemetry & OTA Operations\n\n- **Connectivity Checks:** Verify MQTT broker heartbeat, serial port health, and watchdog timer status before field dispatch.\n- **OTA Rollback:** Revert failed firmware images to the signed golden slot and confirm telemetry recovery within 60 seconds.\n`
+    : '';
 
   return `---
 title: "${scan.projectName} — Operations & Data Guide"
@@ -401,16 +409,20 @@ ${tableList}
 
 ## Industry-Specific Operations (${preset.label})
 
-${(INDUSTRY_DOMAIN_PROFILES[presetKey] || INDUSTRY_DOMAIN_PROFILES['all-purpose']).operationsBody}
+${(INDUSTRY_DOMAIN_PROFILES[presetKey] || INDUSTRY_DOMAIN_PROFILES['all-purpose']).operationsBody}${hwOpsBlock}
 `;
 }
 
-function buildDeterministicTroubleshootingMdx(scan) {
+function buildDeterministicTroubleshootingMdx(scan, presetKey = 'all-purpose') {
   const envRows = (scan.envVars || []).map((v) => `- \`${v}\``).join('\n');
   const errRows = (scan.errorSignals || [])
     .slice(0, 25)
     .map((e) => `| \`${e.code}\` | ${e.message} | \`${e.source}\` |`)
     .join('\n');
+  const hwMode = isHardwareContext(scan, presetKey);
+  const hwDiagBlock = hwMode
+    ? `\n### Hardware & Device Fault Diagnostics\n\n- **Watchdog / Brownout Reset:** Check supply rail stability, decoupling capacitors, and serial fault logs.\n- **MQTT / Serial Disconnect:** Verify baud rate, TLS device certificate validity, and broker reachability.\n`
+    : '';
 
   return `---
 title: "${scan.projectName} — Troubleshooting Guide"
@@ -447,14 +459,15 @@ ${errRows || '| - | _No explicit HTTP 4xx/5xx or throw statements detected_ | - 
 | :--- | :--- | :--- | :--- |
 | **P1 (Critical)** | Production outage / auth down | 15 minutes | On-Call Engineering Lead |
 | **P2 (High)** | Degraded API / webhook delay | 2 hours | Backend Team + Technical Lead |
-| **P3 (Normal)** | Non-blocking bug or doc drift | 1 business day | Support Queue |
+| **P3 (Normal)** | Non-blocking bug or doc drift | 1 business day | Support Queue |${hwDiagBlock}
 `;
 }
 
-function buildDeterministicPrivacyMdx(scan) {
+function buildDeterministicPrivacyMdx(scan, presetKey = 'all-purpose') {
   const piiFields = scan.piiFields || [];
   const piiRows = piiFields.map((p) => `- \`${p}\``).join('\n');
   const domainRows = (scan.outboundDomains || []).map((d) => `- \`${d}\``).join('\n');
+  const hwMode = isHardwareContext(scan, presetKey);
   const inventoryRows = piiFields.length
     ? piiFields
         .map((field) => {
@@ -515,7 +528,7 @@ DocKernel maps detected PII fields and retention rules to regional data-protecti
 
 - **India (DPDP Act):** Enforces explicit consent notices and 72-hour erasure workflows for personal identifiers.
 - **European Union (GDPR):** Supports data minimization, subprocessor disclosure, and right-to-erasure requests.
-- **United States (SOC 2 / CCPA):** Maintains immutable audit logs and blocks unredacted secret indexing.
+- **United States (SOC 2 / CCPA):** Maintains immutable audit logs and blocks unredacted secret indexing.${hwMode ? '\n- **Edge Device Telemetry:** Redacts device serials and operator PII at the local gateway before cloud upload.' : ''}
 `;
 }
 
@@ -641,7 +654,7 @@ generatedBy: "DocKernel"
 
 ## 5. Industry Compliance & Governance (${preset.label})
 
-${domainProfile.securityBody}
+${domainProfile.securityBody}${isHardwareContext(scan, presetKey) ? '\n\n### Device Identity & Secure Boot\n\n- **Signed Firmware:** Verify cryptographic signatures before flashing field devices.\n- **Hardware Root of Trust:** Bind per-device MQTT/API credentials to hardware-backed keys.' : ''}
 `;
 }
 
@@ -891,39 +904,81 @@ Define the technical scope for **${scan.projectName}** (${preset.label}) coverin
 `;
 }
 
-export function buildDeterministicHardwareSafetyMdx(scan) {
+export function buildDeterministicHardwareSafetyMdx(scan, presetKey = 'manufacturing-iot') {
+  const todayStamp = new Date().toISOString().slice(0, 10);
+  const hw = scan?.hardwareSignals || {};
+  const pinRows = Array.isArray(hw.pinouts) && hw.pinouts.length
+    ? hw.pinouts.slice(0, 15).map((p) => `| \`${p.name}\` | \`${p.value}\` | \`${p.source}\` |`).join('\n')
+    : '| _Pending Hardware Revision Verification_ | Verify against schematic | `firmware/` |';
+  const protoList = Array.isArray(hw.protocols) && hw.protocols.length
+    ? hw.protocols.map((p) => `\`${p}\``).join(', ')
+    : '`UART`, `I2C`, `MQTT`';
+  const voltList = Array.isArray(hw.voltageSpecs) && hw.voltageSpecs.length
+    ? hw.voltageSpecs.map((v) => `\`${v}\``).join(', ')
+    : 'Verify against power supply datasheet';
+  const fwList = Array.isArray(hw.firmwareFiles) && hw.firmwareFiles.length
+    ? hw.firmwareFiles.slice(0, 10).map((f) => `\`${f}\``).join(', ')
+    : 'No firmware manifests detected';
+
   return `---
 title: "${scan.projectName} — Hardware Safety, Calibration & Field SOP"
+guideId: "13-hardware-safety-sop"
+version: "v2.5.0"
+lastUpdated: "${todayStamp}"
+audience: "Field Engineers, Safety Officers"
+presets:
+  - "${presetKey}"
 generatedBy: "DocKernel"
 ---
 
 # Hardware Safety, Calibration & Field SOP
 
-## 1. Safety Hazard Definitions
+## 1. Safety Hazard Definitions & LOTO Preconditions
 
 > [!WARNING]
 > **DANGER:** High-voltage DC bus present inside power enclosures. **WARNING:** Isolate power before servicing. **CAUTION:** Wear ESD protection when handling boards.
 
+- **Precondition:** De-energize all AC and DC power rails before opening the enclosure.
+- **Thermal Hazard:** Allow heatsinks and power regulators to cool below 40 C before contact.
+
 ## 2. Required PPE & Lockout/Tagout (LOTO) Procedure
 
-1. Wear ESD wrist straps and safety glasses before servicing gateway hardware.
-2. Isolate main AC/DC power breaker and apply a personal lockout tag.
-3. Confirm zero residual voltage with a calibrated multimeter.
+1. Put on ESD wrist straps, insulated gloves, and safety glasses before servicing hardware.
+2. Isolate the main power breaker and attach a personal lockout tag.
+3. Confirm zero residual voltage across bus terminals with a calibrated multimeter.
 
-## 3. Field Calibration & Pre-Check Steps
+## 3. Pinout, Bus & Power Envelope Specifications
 
-- Verify input voltage, grounding continuity, and gateway telemetry heartbeat before commissioning.
+- **Detected Protocols:** ${protoList}
+- **Power Envelope:** ${voltList}
+- **Scanned Firmware Artifacts:** ${fwList}
 
-## 4. Firmware Recovery & Fail-Safe Rollback
+| Signal / Pin | Assignment | Source File |
+| :--- | :--- | :--- |
+${pinRows}
 
-1. Connect via serial/USB maintenance port and run \`dockernel verify\` on the local gateway health endpoint.
-2. Flash signed firmware image; if boot fails, hold recovery pin for 5 seconds to restore factory golden image.
+## 4. Field Calibration & Bench Verification Procedure
 
-## 5. Compliance & Audit Sign-Off Log
+1. Connect the reference meter to the sensor test header and record baseline readings.
+2. Run \`dockernel verify\` against the local device telemetry endpoint to log bench output.
+3. Confirm zero drift outside tolerance before sealing the unit for field deployment.
+
+## 5. Firmware Recovery & Fail-Safe Rollback
+
+1. Connect via the serial or USB maintenance port and verify checksums before flashing.
+2. Flash the signed firmware image; hold the recovery pin for 5 seconds if boot fails.
+3. Verify the golden factory image boots cleanly and emits a healthy heartbeat.
+
+## 6. Field Maintenance & RMA Disposal Checklist
+
+1. Inspect connectors, seals, and ground lugs for corrosion or mechanical fatigue.
+2. Wipe device credentials before RMA shipment and log disposal per WEEE/RoHS rules.
+
+## 7. Compliance & Audit Sign-Off Log
 
 | Technician | Device ID | LOTO Verified | Calibration Status | Timestamp |
 | :--- | :--- | :---: | :---: | :--- |
-| _Field Engineer_ | \`gw-01\` | Pass | Calibrated | YYYY-MM-DD |
+| _Field Engineer_ | \`gw-01\` | Pass | Calibrated | ${todayStamp} |
 `;
 }
 
@@ -980,9 +1035,9 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   const sopContent = buildDeterministicSopMdx(scan, preset);
   let installContent = (await buildDeterministicInstallationMdx(scan)) +
     `\n## Deployment & Environment Flow\n\n\`\`\`mermaid\nflowchart TD\n  Env["Configure ${(scan.envVars || []).length} Env Vars"] --> Boot["Start ${scan.projectName || 'Service'}"]\n  Boot --> Probe["Verify /api/health & Routes"]\n\`\`\`\n<!-- diagram-hash: ${diagramHash} -->\n`;
-  let troubleshootingContent = buildDeterministicTroubleshootingMdx(scan) +
+  let troubleshootingContent = buildDeterministicTroubleshootingMdx(scan, preset) +
     `\n## Diagnostic Failure Tree & Live Screenshots\n\n\`\`\`mermaid\nflowchart TD\n  Err["HTTP 4xx / 5xx Signal"] --> EnvChk{"Env & Secrets Valid?"}\n  EnvChk -- No --> FixEnv["Restore .env & Restart"]\n  EnvChk -- Yes --> Crawler["Run UI Crawler for Live Screenshot"]\n\`\`\`\n\n> **Live Visual Troubleshooting:** Run **UI Crawler** in 3-Pane Studio to attach annotated screenshots into \`docs/assets/\`.\n<!-- diagram-hash: ${diagramHash} -->\n`;
-  let privacyContent = buildDeterministicPrivacyMdx(scan) +
+  let privacyContent = buildDeterministicPrivacyMdx(scan, preset) +
     `\n## Data-Flow & PII Boundary Diagram\n\n\`\`\`mermaid\nflowchart LR\n  Input["User Payload"] --> Redact["Local PII Redactor (${(scan.piiFields || []).length} fields)"]\n  Redact --> Store[("Encrypted Storage")]\n\`\`\`\n<!-- diagram-hash: ${diagramHash} -->\n`;
   if (options.country) {
     const reg = getRegionalComplianceProfile(options.country);
@@ -994,7 +1049,8 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   const changelogContent = buildDeterministicChangelogMdx(scan);
   const editorialStyleContent = buildDeterministicEditorialStyleMdx(scan);
   const rfcContent = buildDeterministicArchitectureRfcMdx(scan, preset);
-  const hardwareSafetyContent = buildDeterministicHardwareSafetyMdx(scan);
+  const hwMode = isHardwareContext(scan, preset);
+  const hardwareSafetyContent = buildDeterministicHardwareSafetyMdx(scan, preset);
 
   const allDocs = [
     { id: 'overview', relPath: 'docs/01-overview.mdx', content: overviewContent },
@@ -1009,7 +1065,7 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     { id: 'changelog', relPath: 'docs/10-changelog-migration.mdx', content: changelogContent },
     { id: 'editorial-style', relPath: 'docs/11-editorial-style-guide.mdx', content: editorialStyleContent },
     { id: 'architecture-rfc', relPath: 'docs/12-architecture-rfc.mdx', content: rfcContent },
-    ...(preset === 'manufacturing-iot' || preset === 'regulated-sop'
+    ...(hwMode
       ? [{ id: 'hardware-safety', relPath: 'docs/13-hardware-safety-sop.mdx', content: hardwareSafetyContent }]
       : []),
   ];
