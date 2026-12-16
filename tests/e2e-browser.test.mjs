@@ -145,7 +145,20 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       document.getElementById('settingsModal')?.classList.contains('hidden')
     );
 
-    // 8. Versioned Release & Export
+    // 8. Export Readiness Modal + Versioned Release & Export
+    await page.click('#exportBtn');
+    await page.waitForFunction(() =>
+      !document.getElementById('exportReadinessModal')?.classList.contains('hidden')
+    );
+    const exportScoreText = await page.locator('#exportScoreLabel').textContent();
+    assert.match(exportScoreText || '', /Score:\s*\d+\/100/);
+    const exportChecklistCount = await page.locator('#exportMissingSections li').count();
+    assert.ok(exportChecklistCount >= 3, 'Export modal should list required sections');
+    await page.click('#closeExportModalBtn');
+    await page.waitForFunction(() =>
+      document.getElementById('exportReadinessModal')?.classList.contains('hidden')
+    );
+
     await page.click('#releaseBtn');
     await page.waitForFunction(() =>
       document.getElementById('activeFileLabel')?.textContent?.includes('07-release-notes.mdx')

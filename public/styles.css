@@ -1196,3 +1196,21 @@ input:focus, select:focus, textarea:focus {
   background: #ffffff;
   border-color: #cbd5e1;
 }
+
+.dk-export-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dk-export-warning {
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: var(--warn);
+}

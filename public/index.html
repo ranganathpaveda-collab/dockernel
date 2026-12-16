@@ -793,6 +793,67 @@
     </div>
   </div>
 
+  <!-- Export & Bundle Readiness Modal -->
+  <div id="exportReadinessModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exportReadinessTitle">
+    <div class="modal-card" style="max-width:600px;width:94vw;">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <svg class="dk-crystal-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+            <polygon points="12,2 21,8 17,21 7,21 3,8" fill="url(#dkScorePrism)" opacity="0.92" />
+            <polygon points="12,2 21,8 12,13 3,8" fill="#ffffff" opacity="0.28" />
+          </svg>
+          <div>
+            <h3 id="exportReadinessTitle" style="margin:0;">Export Documentation Bundle</h3>
+            <div id="exportReadinessSub" style="font-size:11px;opacity:0.75;">Pre-flight editorial &amp; compliance readiness check</div>
+          </div>
+        </div>
+        <button id="closeExportModalBtn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="dk-export-score-row">
+          <span id="exportScoreBadge" class="dk-score-badge dk-score-pass">
+            <span class="dk-score-dot" aria-hidden="true"></span>
+            <span id="exportScoreLabel">Score: --/100</span>
+          </span>
+          <span id="exportPresetTag" class="pill">Preset: all-purpose</span>
+        </div>
+
+        <div id="exportReadinessGrid" class="dk-score-grid">
+          <div class="dk-metric-card">
+            <div class="dk-metric-head"><span>Style &amp; Voice</span><strong id="exp-m-style">35/35</strong></div>
+            <p id="exp-d-style" class="dk-metric-note">Active voice &amp; concise phrasing</p>
+          </div>
+          <div class="dk-metric-card">
+            <div class="dk-metric-head"><span>Readability</span><strong id="exp-m-readability">30/30</strong></div>
+            <p id="exp-d-readability" class="dk-metric-note">FK Grade --</p>
+          </div>
+          <div class="dk-metric-card">
+            <div class="dk-metric-head"><span>Section Completeness</span><strong id="exp-m-sections">25/25</strong></div>
+            <p id="exp-d-sections" class="dk-metric-note">All required headings present</p>
+          </div>
+          <div class="dk-metric-card">
+            <div class="dk-metric-head"><span>Metadata &amp; Compliance</span><strong id="exp-m-meta">10/10</strong></div>
+            <p id="exp-d-meta" class="dk-metric-note">Frontmatter &amp; tokens clean</p>
+          </div>
+        </div>
+
+        <div id="exportReadinessWarning" class="dk-export-warning hidden" role="status" aria-live="polite"></div>
+
+        <div class="dk-section-checklist-wrap" style="margin-top:0;">
+          <span id="exportMissingTitle" class="dk-checklist-title">Required Sections:</span>
+          <ul id="exportMissingSections" class="dk-section-checklist"></ul>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <span style="font-size:11px;opacity:0.75;">Intentional exports remain enabled even when warnings are present.</span>
+        <div style="display:flex;gap:8px;">
+          <button id="cancelExportBtn" type="button" class="btn btn-sm">Cancel</button>
+          <button id="confirmExportBtn" type="button" class="btn btn-sm btn-primary">Download Bundle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="/mermaid-lite.js"></script>
   <script src="/mercury-loader.js"></script>
