@@ -96,6 +96,7 @@
       <span id="portalVersionBadge" class="dk-badge-live">VERIFIED RELEASE</span>
     </div>
     <div class="dk-nav-right">
+      <button type="button" id="btnToggleClientStudio" class="dk-btn-accent-sm">Open Client Studio</button>
       <button type="button" id="dk-open-enquiry-btn" class="dk-btn-ghost-sm">Contact Us / Enquiry</button>
       <button type="button" id="btnAcceptPortal" class="dk-btn-emerald">Accept Deliverable</button>
       <a href="/dashboard" class="dk-btn-ghost-sm">Back to Dashboard</a>
@@ -176,6 +177,100 @@
         </div>
       </article>
     </section>
+
+    <!-- Full-Width Client-Scoped Studio Workspace -->
+    <section id="dkClientStudioPanel" class="dk-panel hidden" style="margin-bottom:20px;border:1px solid rgba(56,189,248,0.4);background:linear-gradient(145deg,rgba(14,23,48,0.94),rgba(5,8,20,0.98));">
+      <div class="dk-panel-header" style="flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="dk-mini-pill" style="background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;">CLIENT STUDIO MODE</span>
+          <h2 style="margin:6px 0 0;">Client-Scoped Review, Notes &amp; Visual Workspace</h2>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" role="tablist" aria-label="Client Studio Tabs">
+          <button type="button" class="dk-btn-accent-sm dk-cstudio-tab active" data-ctab="clientTabDocs">1. Deliverable &amp; Diff</button>
+          <button type="button" class="dk-btn-ghost-sm dk-cstudio-tab" data-ctab="clientTabStudioNotes">2. Notes &amp; Checklist</button>
+          <button type="button" class="dk-btn-ghost-sm dk-cstudio-tab" data-ctab="clientTabVisuals">3. 4K/5K Visuals</button>
+          <button type="button" class="dk-btn-ghost-sm dk-cstudio-tab" data-ctab="clientTabSandbox">4. Sandbox &amp; Support</button>
+        </div>
+      </div>
+
+      <div id="clientTabDocs" class="dk-cstudio-pane" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+          <input id="portalSearchInput" type="search" class="dk-input" placeholder="Search deliverable content..." aria-label="Search Deliverable Content" style="max-width:340px;" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="dkCsApproveBtn" class="dk-btn-emerald">Approve Release</button>
+            <button type="button" id="dkCsChangeBtn" class="dk-btn-ghost-sm">Request Changes</button>
+            <button type="button" id="dkCsExportJsonBtn" class="dk-btn-ghost-sm">Export DOCS JSON</button>
+            <button type="button" id="dkCsPrintPdfBtn" class="dk-btn-ghost-sm">A4 PDF</button>
+          </div>
+        </div>
+        <div id="dkClientReleaseDiff" style="padding:12px 14px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(99,102,241,0.35);font-size:12.5px;">
+          <strong style="color:#a5f3fc;display:block;margin-bottom:4px;">What Changed in This Release</strong>
+          <span id="dkReleaseDiffSummary" style="color:#cbd5e1;">Active release includes verified API endpoints, 5K 5D Crystal blueprints, and updated compliance disclosures compared to prior baseline.</span>
+        </div>
+      </div>
+
+      <div id="clientTabStudioNotes" class="dk-cstudio-pane hidden" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+        <div>
+          <h3 style="margin:0 0 8px;font-size:14px;">Client Reviewer Annotations</h3>
+          <form id="dkClientNoteForm" style="display:flex;flex-direction:column;gap:8px;">
+            <input id="dkNoteSectionInput" type="text" class="dk-input" placeholder="Section title (e.g. Authentication)" />
+            <textarea id="dkNoteTextInput" class="dk-input" rows="3" placeholder="Add a scoped reviewer note or FAQ suggestion..." required></textarea>
+            <button type="submit" id="dkSubmitNoteBtn" class="dk-btn-primary-full">Save Scoped Note</button>
+          </form>
+          <div id="dkClientNotesList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;"></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:14px;">Integration Readiness Checklist</h3>
+            <span id="dkPortalCheckProgress" style="font-size:12px;color:#6ee7b7;font-weight:700;">0 / 4</span>
+          </div>
+          <div style="height:6px;border-radius:999px;background:#0f172a;overflow:hidden;margin-bottom:10px;">
+            <div id="dkPortalCheckFill" style="height:100%;width:0%;background:linear-gradient(90deg,#10b981,#38bdf8);transition:width 0.2s;"></div>
+          </div>
+          <div id="dkPortalReadinessList" style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="dk-portal-cb" data-ck="auth" /> API authentication &amp; scoped tokens verified</label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="dk-portal-cb" data-ck="webhook" /> Webhook endpoint &amp; retry payload tested</label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="dk-portal-cb" data-ck="staging" /> Staging deliverable sign-off completed</label>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" class="dk-portal-cb" data-ck="security" /> Security &amp; privacy policy review approved</label>
+          </div>
+        </div>
+      </div>
+
+      <div id="clientTabVisuals" class="dk-cstudio-pane hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+          <div class="dk-portal-4k-card" data-src="/assets/5k/crystal-5k-architecture.jpg" data-title="System Architecture (5K Crystal)" style="cursor:zoom-in;border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.35);background:#050814;">
+            <img src="/assets/5k/crystal-5k-architecture.jpg" alt="5K System Architecture" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;" />
+            <div style="padding:8px 10px;font-size:12px;font-weight:700;">5K System Architecture &bull; Click to Zoom</div>
+          </div>
+          <div class="dk-portal-4k-card" data-src="/assets/4k/dockernel-4k-architecture.svg" data-title="5120x2880 Vector Blueprint" style="cursor:zoom-in;border-radius:12px;overflow:hidden;border:1px solid rgba(56,189,248,0.35);background:#050814;">
+            <img src="/assets/4k/dockernel-4k-architecture.svg" alt="5120x2880 Vector Blueprint" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block;" />
+            <div style="padding:8px 10px;font-size:12px;font-weight:700;">5120&times;2880 Vector Blueprint &bull; Click to Zoom</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="dkVisualNoteInput" type="text" class="dk-input" placeholder="Describe visual callout or diagram feedback..." style="flex:1;min-width:220px;" />
+          <button type="button" id="dkVisualNoteBtn" class="dk-btn-accent-sm">Attach Annotated Visual Note</button>
+        </div>
+      </div>
+
+      <div id="clientTabSandbox" class="dk-cstudio-pane hidden" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+        <span style="font-size:13px;color:#cbd5e1;">Use the multi-language API Sandbox, Deliverable Sign-Off, and Invoices below, or submit a direct support enquiry.</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="dkCsJumpSandbox" class="dk-btn-accent-sm">Jump to API Sandbox</button>
+          <button type="button" id="dkCsOpenEnquiry" class="dk-btn-ghost-sm">Open Contact / Support Form</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="dkPortal4kLightbox" class="dk-modal hidden" role="dialog" aria-modal="true" aria-label="Portal 4K Visual Lightbox">
+      <div class="dk-modal-card" style="max-width:960px;width:94vw;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong id="dkPortalLbTitle">4K/5K Visual Preview</strong>
+          <button type="button" id="dkPortalLbClose" class="dk-btn-ghost-sm">Close</button>
+        </div>
+        <img id="dkPortalLbImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="4K Visual Preview" style="width:100%;max-height:76vh;object-fit:contain;border-radius:10px;" />
+      </div>
+    </div>
 
     <section class="dk-main-grid">
       <!-- Left: Studio-Grade Document Reader -->
@@ -367,9 +462,23 @@
         let codeLang = '';
         let codeBuf = [];
         let inTable = false;
+        let inUserNote = false;
 
         for (const raw of lines) {
           const line = raw;
+          if (/<!--\s*USER_CONTENT_START\s*-->/i.test(line)) {
+            if (inTable) { html += '</tbody></table></div>'; inTable = false; }
+            inUserNote = true;
+            html += '<div class="dk-reviewer-note-card" style="margin:12px 0;padding:12px 14px;border-radius:10px;border:1px solid rgba(56,189,248,0.4);background:rgba(14,165,233,0.1);"><div style="font-size:11px;font-weight:800;color:#7dd3fc;margin-bottom:6px;letter-spacing:0.04em;">CLIENT / REVIEWER NOTES</div>';
+            continue;
+          }
+          if (/<!--\s*USER_CONTENT_END\s*-->/i.test(line)) {
+            if (inUserNote) {
+              html += '</div>';
+              inUserNote = false;
+            }
+            continue;
+          }
           if (line.trim().startsWith('```')) {
             if (!inCode) {
               if (inTable) { html += '</tbody></table></div>'; inTable = false; }
@@ -413,6 +522,7 @@
           else if (line.trim()) html += `<p style="margin:6px 0;color:#cbd5e1;">${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</p>`;
         }
         if (inTable) html += '</tbody></table></div>';
+        if (inUserNote) html += '</div>';
         return html || '<p style="color:#94a3b8;">Select a guide tab above.</p>';
       }
 
@@ -871,6 +981,116 @@
           box.textContent = data.error || 'Failed to submit enquiry';
           box.classList.remove('hidden');
         }
+      });
+
+      // Client Studio Mode, Notes API, Readiness Checklist & Visual Inspector
+      const csPanel = $('dkClientStudioPanel');
+      $('btnToggleClientStudio')?.addEventListener('click', () => {
+        const isHidden = csPanel?.classList.contains('hidden');
+        csPanel?.classList.toggle('hidden', !isHidden);
+        $('btnToggleClientStudio').textContent = isHidden ? 'Exit Client Studio' : 'Open Client Studio';
+        if (isHidden) loadClientNotes();
+      });
+
+      document.querySelectorAll('.dk-cstudio-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.dk-cstudio-tab').forEach((b) => {
+            b.classList.remove('active', 'dk-btn-accent-sm');
+            b.classList.add('dk-btn-ghost-sm');
+          });
+          btn.classList.add('active', 'dk-btn-accent-sm');
+          btn.classList.remove('dk-btn-ghost-sm');
+          const target = btn.dataset.ctab;
+          document.querySelectorAll('.dk-cstudio-pane').forEach((p) => p.classList.toggle('hidden', p.id !== target));
+          if (target === 'clientTabStudioNotes') loadClientNotes();
+        });
+      });
+
+      $('portalSearchInput')?.addEventListener('input', (e) => {
+        const term = String(e.target.value || '').trim().toLowerCase();
+        document.querySelectorAll('#portalDocRendered p, #portalDocRendered h2, #portalDocRendered h3, #portalDocRendered div').forEach((el) => {
+          el.style.display = !term || el.textContent.toLowerCase().includes(term) ? '' : 'none';
+        });
+      });
+
+      $('dkCsApproveBtn')?.addEventListener('click', () => $('btnAcceptPortal')?.click());
+      $('dkCsChangeBtn')?.addEventListener('click', () => $('changeText')?.focus());
+      $('dkCsExportJsonBtn')?.addEventListener('click', () => {
+        const sel = $('portalFormatSelect');
+        if (sel) { sel.value = 'json'; sel.dispatchEvent(new Event('change')); }
+      });
+      $('dkCsPrintPdfBtn')?.addEventListener('click', () => window.print());
+      $('dkCsJumpSandbox')?.addEventListener('click', () => $('sandboxUrl')?.scrollIntoView({ behavior: 'smooth' }));
+      $('dkCsOpenEnquiry')?.addEventListener('click', () => $('dk-open-enquiry-btn')?.click());
+
+      async function loadClientNotes() {
+        const listEl = $('dkClientNotesList');
+        if (!listEl) return;
+        try {
+          const data = await fetch(`/api/workspace/client-notes?ws=${encodeURIComponent(currentWsSlug)}`).then((r) => r.json());
+          const notes = data?.notes || [];
+          listEl.innerHTML = notes.length
+            ? notes.map((n) => `<div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.75);border:1px solid #243154;font-size:12px;"><strong>${esc(n.sectionTitle)}</strong> <span style="color:#94a3b8;">(${esc(n.authorRole)})</span><div style="color:#cbd5e1;margin-top:3px;">${esc(n.noteText)}</div></div>`).join('')
+            : '<div style="font-size:12px;color:#94a3b8;">No scoped notes yet.</div>';
+        } catch {}
+      }
+
+      $('dkClientNoteForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const sectionTitle = ($('dkNoteSectionInput')?.value || '').trim() || 'General';
+        const noteText = ($('dkNoteTextInput')?.value || '').trim();
+        if (!noteText) return;
+        const r = await fetch(`/api/workspace/client-notes?ws=${encodeURIComponent(currentWsSlug)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wsSlug: currentWsSlug, guideSlug: activeRel, sectionTitle, noteText, authorRole: 'Client' }),
+        });
+        if (r.ok) {
+          if ($('dkNoteTextInput')) $('dkNoteTextInput').value = '';
+          loadClientNotes();
+          toast('Saved scoped client note');
+        }
+      });
+
+      const portalCkKey = () => `dk_portal_checks:${currentWsSlug}`;
+      function syncPortalChecks() {
+        let checked = [];
+        try { checked = JSON.parse(localStorage.getItem(portalCkKey()) || '[]'); } catch {}
+        const cbs = Array.from(document.querySelectorAll('.dk-portal-cb'));
+        cbs.forEach((cb) => { cb.checked = checked.includes(cb.dataset.ck); });
+        const done = cbs.filter((c) => c.checked).length;
+        if ($('dkPortalCheckProgress')) $('dkPortalCheckProgress').textContent = `${done} / ${cbs.length}`;
+        if ($('dkPortalCheckFill')) $('dkPortalCheckFill').style.width = `${cbs.length ? Math.round((done / cbs.length) * 100) : 0}%`;
+      }
+      document.querySelectorAll('.dk-portal-cb').forEach((cb) => {
+        cb.addEventListener('change', () => {
+          const vals = Array.from(document.querySelectorAll('.dk-portal-cb')).filter((c) => c.checked).map((c) => c.dataset.ck);
+          localStorage.setItem(portalCkKey(), JSON.stringify(vals));
+          syncPortalChecks();
+        });
+      });
+      syncPortalChecks();
+
+      document.querySelectorAll('.dk-portal-4k-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          if ($('dkPortalLbImg')) $('dkPortalLbImg').src = card.dataset.src || '';
+          if ($('dkPortalLbTitle')) $('dkPortalLbTitle').textContent = card.dataset.title || '4K/5K Visual';
+          $('dkPortal4kLightbox')?.classList.remove('hidden');
+        });
+      });
+      $('dkPortalLbClose')?.addEventListener('click', () => $('dkPortal4kLightbox')?.classList.add('hidden'));
+
+      $('dkVisualNoteBtn')?.addEventListener('click', async () => {
+        const text = ($('dkVisualNoteInput')?.value || '').trim();
+        if (!text) return;
+        await fetch(`/api/workspace/client-notes?ws=${encodeURIComponent(currentWsSlug)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ wsSlug: currentWsSlug, guideSlug: activeRel, sectionTitle: '4K/5K Visual Diagram', noteText: text, authorRole: 'Client' }),
+        });
+        if ($('dkVisualNoteInput')) $('dkVisualNoteInput').value = '';
+        loadClientNotes();
+        toast('Attached visual annotation note');
       });
 
       init();

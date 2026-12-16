@@ -502,6 +502,29 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
       return ed && ed.value && ed.value.includes('Cookie, Consent & Accessibility');
     });
 
+    // 17. Client-Scoped Studio Mode on /portal.html
+    await page.goto(`${baseUrl}/portal.html`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#btnToggleClientStudio');
+    await page.click('#btnToggleClientStudio');
+    await page.waitForSelector('#dkClientStudioPanel:not(.hidden)');
+    await page.click('.dk-cstudio-tab[data-ctab="clientTabStudioNotes"]');
+    await page.waitForSelector('#clientTabStudioNotes:not(.hidden)');
+    await page.fill('#dkNoteSectionInput', 'API Auth');
+    await page.fill('#dkNoteTextInput', 'Please clarify token rotation.');
+    await page.click('#dkSubmitNoteBtn');
+    await page.waitForFunction(() => {
+      const el = document.getElementById('dkClientNotesList');
+      return el && el.textContent && el.textContent.includes('Please clarify token rotation.');
+    });
+    await page.click('.dk-portal-cb[data-ck="auth"]');
+    assert.equal((await page.locator('#dkPortalCheckProgress').textContent())?.trim(), '1 / 4');
+    await page.click('.dk-cstudio-tab[data-ctab="clientTabVisuals"]');
+    await page.click('.dk-portal-4k-card');
+    await page.waitForSelector('#dkPortal4kLightbox:not(.hidden)');
+    await page.click('#dkPortalLbClose');
+    const portalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    assert.equal(portalOverflow, true);
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

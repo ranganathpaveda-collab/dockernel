@@ -9,6 +9,8 @@ import {
   saveAdminMailboxSettings,
   getAdminMailboxSettings,
   sendOutreachEmail,
+  listClientNotes,
+  createClientNote,
 } from '../cloudflare/routes/enquiries.mjs';
 import { redactSensitiveData } from '../src/engine/redactor.mjs';
 import worker from '../cloudflare/staging-worker.mjs';
@@ -170,4 +172,37 @@ test('Shared isomorphic modules match byte-for-byte between src/shared and publi
     const pub = norm(fs.readFileSync(`public/shared/${file}`, 'utf8'));
     assert.equal(src, pub, `Expected src/shared/${file} and public/shared/${file} to match byte-for-byte`);
   }
+});
+
+test('Client notes API sanitizes HTML, redacts tokens, and allows Client RBAC', async () => {
+  const store = new Map();
+  const kvGetJson = async (_e, k, fb) => (store.has(k) ? store.get(k) : fb);
+  const kvPutJson = async (_e, k, v) => { store.set(k, v); };
+
+  const created = await createClientNote({
+    wsSlug: 'techright',
+    body: {
+      guideSlug: '01-overview.mdx',
+      sectionTitle: '<b>Auth</b>',
+      noteText: '<script>alert(1)</script>Check token ghp_1234567890abcdef1234567890abcdef',
+      authorRole: 'Client',
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.payload.note.noteText.includes('<script>'), false);
+  assert.equal(created.payload.note.noteText.includes('ghp_1234567890abcdef'), false);
+
+  const listed = await listClientNotes({ wsSlug: 'techright', kvGetJson });
+  assert.equal(listed.status, 200);
+  assert.equal(listed.payload.notes.length, 1);
+
+  const rbacClient = evaluateWorkspaceRbac({
+    method: 'POST',
+    pathname: '/api/workspace/client-notes',
+    request: { headers: new Headers({ 'x-dockernel-email': 'client@corp.com' }) },
+    state: { plan: 'scale', rbac: { roles: { 'client@corp.com': 'Client' } } },
+  });
+  assert.equal(rbacClient.allowed, true);
 });

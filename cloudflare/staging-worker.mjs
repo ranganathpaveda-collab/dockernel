@@ -23,6 +23,8 @@ import {
   listOutreachMessages,
   suppressOutreachRecipient,
   inspectProductUrlForPolicies,
+  listClientNotes,
+  createClientNote,
 } from './routes/enquiries.mjs';
 import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
@@ -1825,6 +1827,24 @@ export default {
       return jsonRes(rec);
     }
 
+    if (pathname === '/api/workspace/client-notes') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const out = await listClientNotes({ wsSlug, kvGetJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const out = await createClientNote({ wsSlug: targetWs, body, kvGetJson, kvPutJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+    }
+
     if (pathname === '/api/workspace/client-profile') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       if (request.method === 'GET') {
@@ -2062,6 +2082,24 @@ export default {
       list.unshift(rec);
       await kvPutJson(env, `ws:${wsSlug}:invites`, list.slice(0, 50));
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/client-notes') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const out = await listClientNotes({ wsSlug, kvGetJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const out = await createClientNote({ wsSlug: targetWs, body, kvGetJson, kvPutJson, env });
+        return jsonRes(out.payload, out.status);
+      }
     }
 
     if (pathname === '/api/workspace/client-profile') {

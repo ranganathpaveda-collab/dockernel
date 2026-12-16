@@ -38,6 +38,8 @@ import {
   sendOutreachEmail,
   listOutreachMessages,
   inspectProductUrlForPolicies,
+  listClientNotes,
+  createClientNote,
 } from '../cloudflare/routes/enquiries.mjs';
 import { buildFullProductGuide } from './engine/product-guide-builder.mjs';
 import { build4kVisualArtifact } from './engine/visual-renderer.mjs';
@@ -678,6 +680,33 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
           workingDocs,
           docsContent,
         });
+      }
+
+      if (pathname === '/api/workspace/client-notes') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const notesPath = path.join(defaultRootDir, '.docos', 'client-notes.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try {
+            const s = JSON.parse(await fs.readFile(notesPath, 'utf8'));
+            return Object.prototype.hasOwnProperty.call(s, k) ? s[k] : fb;
+          } catch { return fb; }
+        };
+        const kvPutJson = async (_e, k, v) => {
+          let s = {};
+          try { s = JSON.parse(await fs.readFile(notesPath, 'utf8')); } catch {}
+          s[k] = v;
+          await fs.mkdir(path.dirname(notesPath), { recursive: true });
+          await fs.writeFile(notesPath, JSON.stringify(s, null, 2), 'utf8');
+        };
+        if (req.method === 'GET') {
+          const out = await listClientNotes({ wsSlug, kvGetJson });
+          return sendJson(res, out.status, out.payload);
+        }
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const out = await createClientNote({ wsSlug: body.wsSlug || wsSlug, body, kvGetJson, kvPutJson });
+          return sendJson(res, out.status, out.payload);
+        }
       }
 
       if (pathname === '/api/workspace/client-profile') {

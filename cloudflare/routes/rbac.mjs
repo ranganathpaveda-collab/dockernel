@@ -123,6 +123,7 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/deliverable/accept' ||
     pathname === '/api/workspace/feedback' ||
     pathname === '/api/workspace/change-request' ||
+    pathname === '/api/workspace/client-notes' ||
     pathname === '/api/integrations/tickets'
   ) {
     return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Client'];

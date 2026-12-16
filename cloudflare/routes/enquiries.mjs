@@ -3,6 +3,8 @@
  * Shared by Cloudflare Worker (DOCKERNEL_KV) and local Studio server.
  */
 import { validateHttpsBaseUrl, verifyPublicDnsResolution } from './tickets.mjs';
+import { normalizeStrictWsSlug } from './rbac.mjs';
+import { redactSensitiveData } from '../../src/engine/redactor.mjs';
 
 function stripCrlf(val) {
   return String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
@@ -579,4 +581,39 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
       },
     },
   };
+}
+
+function sanitizeNoteText(val, maxLen = 1200) {
+  const noHtml = String(val ?? '').replace(/<[^>]*>/g, '').trim().slice(0, maxLen);
+  return redactSensitiveData(noHtml).redacted;
+}
+
+export async function listClientNotes({ wsSlug = 'default', kvGetJson, env = {} }) {
+  const wsCheck = normalizeStrictWsSlug(wsSlug);
+  if (!wsCheck.ok) return { status: 400, payload: { ok: false, code: wsCheck.code, error: wsCheck.error } };
+  const notes = (await kvGetJson(env, `ws_client_notes:${wsCheck.wsSlug}`, [])) || [];
+  return { status: 200, payload: { ok: true, wsSlug: wsCheck.wsSlug, notes: Array.isArray(notes) ? notes : [] } };
+}
+
+export async function createClientNote({ wsSlug = 'default', body = {}, kvGetJson, kvPutJson, env = {} }) {
+  const wsCheck = normalizeStrictWsSlug(wsSlug);
+  if (!wsCheck.ok) return { status: 400, payload: { ok: false, code: wsCheck.code, error: wsCheck.error } };
+  const noteText = sanitizeNoteText(body.noteText || body.note || '', 1200);
+  if (!noteText) {
+    return { status: 400, payload: { ok: false, code: 'MISSING_NOTE', error: 'Note text is required.' } };
+  }
+  const note = {
+    id: 'NOTE-' + Date.now().toString(36).toUpperCase(),
+    wsSlug: wsCheck.wsSlug,
+    guideSlug: sanitizeNoteText(body.guideSlug || '01-overview.mdx', 120),
+    sectionTitle: sanitizeNoteText(body.sectionTitle || 'General', 140),
+    noteText,
+    authorRole: sanitizeNoteText(body.authorRole || 'Client', 60),
+    createdAt: new Date().toISOString(),
+  };
+  const key = `ws_client_notes:${wsCheck.wsSlug}`;
+  const existing = (await kvGetJson(env, key, [])) || [];
+  const next = [note, ...(Array.isArray(existing) ? existing : [])].slice(0, 200);
+  await kvPutJson(env, key, next);
+  return { status: 201, payload: { ok: true, note, notes: next } };
 }
