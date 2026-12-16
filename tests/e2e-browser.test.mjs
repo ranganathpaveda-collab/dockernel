@@ -393,6 +393,17 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     );
     await page.click('#closeAdminEnquiriesBtn');
 
+    // Verify dedicated /admin route renders unread badge, read toggle, and thread
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#dk-admin-unread-badge');
+    await page.waitForFunction(() =>
+      (document.getElementById('adminInboxList')?.textContent || '').includes('Hardware LOTO & API Enquiry')
+    );
+    await page.click('.adm-item-btn');
+    await page.waitForFunction(() =>
+      (document.getElementById('dk-admin-unread-badge')?.textContent || '').includes('0 unread')
+    );
+
     assert.deepEqual(consoleErrors, [], `Console errors found: ${consoleErrors.join('; ')}`);
     assert.deepEqual(pageErrors, [], `Page errors found: ${pageErrors.join('; ')}`);
   } finally {

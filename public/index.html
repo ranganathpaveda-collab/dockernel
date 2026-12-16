@@ -51,7 +51,7 @@
         <button id="policyBtn" type="button" class="mercury-link" title="Organization Policy &amp; Product Rules">Policy &amp; Rules</button>
         <button id="settingsBtn" type="button" class="mercury-link" title="AI &amp; Model Settings">Settings</button>
         <button id="profileBtn" type="button" class="mercury-link" title="Organization Profile, Logo &amp; Tier">Profile</button>
-        <button id="studioEnquiriesBtn" type="button" class="mercury-link" title="Avana Nanban Admin — Enquiries, Replies &amp; Follow-Ups">Enquiries</button>
+        <button id="studioEnquiriesBtn" type="button" class="mercury-link" title="Avana Nanban Admin — Enquiries, Replies &amp; Follow-Ups">Enquiries <span id="dk-admin-unread-badge" class="pill hidden" style="margin-left:4px;font-size:10px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0</span></button>
       </nav>
 
       <div class="top-actions">
@@ -623,12 +623,16 @@
             <span id="adminEnquiriesSummary" style="font-size:11px;color:var(--muted);">0 total &bull; 0 new &bull; 0 follow-up due</span>
           </div>
         </div>
-        <button id="closeAdminEnquiriesBtn" type="button" class="btn btn-sm">Close</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <a href="/admin" target="_blank" rel="noopener" class="btn btn-sm">Open /admin</a>
+          <button id="closeAdminEnquiriesBtn" type="button" class="btn btn-sm">Close</button>
+        </div>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow-y:auto;">
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;">
           <div id="enqFilterPills" style="display:flex;flex-wrap:wrap;gap:6px;">
             <button type="button" class="btn btn-sm btn-primary enq-filter-btn active" data-enq-status="">All</button>
+            <button type="button" class="btn btn-sm enq-filter-btn" data-enq-status="unread">Unread</button>
             <button type="button" class="btn btn-sm enq-filter-btn" data-enq-status="new">New</button>
             <button type="button" class="btn btn-sm enq-filter-btn" data-enq-status="follow_up_due">Follow-Up Due</button>
             <button type="button" class="btn btn-sm enq-filter-btn" data-enq-status="resolved">Resolved</button>

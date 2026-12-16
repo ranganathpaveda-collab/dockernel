@@ -30,6 +30,7 @@ import {
 import {
   createEnquiry,
   listEnquiries,
+  updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
 } from '../cloudflare/routes/enquiries.mjs';
@@ -459,7 +460,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, rec);
       }
 
-      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)) {
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {
         const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
         const kvGetJson = async (_env, key, fallback) => {
           try {
@@ -486,9 +487,16 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
             wsSlug: reqUrl.searchParams.get('ws') || '',
             status: reqUrl.searchParams.get('status') || '',
             productType: reqUrl.searchParams.get('productType') || '',
+            unreadOnly: reqUrl.searchParams.get('unreadOnly') === 'true',
             q: reqUrl.searchParams.get('q') || '',
             kvGetJson,
           });
+          return sendJson(res, result.status, result.payload);
+        }
+        const patchM = pathname.match(/^\/api\/enquiries\/([^/]+)$/);
+        if (patchM && req.method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const result = await updateEnquiryMeta({ id: decodeURIComponent(patchM[1]), body, kvGetJson, kvPutJson });
           return sendJson(res, result.status, result.payload);
         }
         const m = pathname.match(/^\/api\/enquiries\/([^/]+)\/(reply|followup)$/);
@@ -759,7 +767,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
         return sendJson(res, 200, { ok: true, local: true });
       }
 
-      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+\/(?:reply|followup)$/.test(pathname)) {
+      if (pathname === '/api/enquiries' || /^\/api\/enquiries\/[^/]+(?:\/(?:reply|followup))?$/.test(pathname)) {
         const enqPath = path.join(defaultRootDir, '.docos', 'enquiries.json');
         const kvGetJson = async (_env, key, fallback) => {
           try {
@@ -786,9 +794,16 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
             wsSlug: reqUrl.searchParams.get('ws') || '',
             status: reqUrl.searchParams.get('status') || '',
             productType: reqUrl.searchParams.get('productType') || '',
+            unreadOnly: reqUrl.searchParams.get('unreadOnly') === 'true',
             q: reqUrl.searchParams.get('q') || '',
             kvGetJson,
           });
+          return sendJson(res, result.status, result.payload);
+        }
+        const patchM = pathname.match(/^\/api\/enquiries\/([^/]+)$/);
+        if (patchM && req.method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const result = await updateEnquiryMeta({ id: decodeURIComponent(patchM[1]), body, kvGetJson, kvPutJson });
           return sendJson(res, result.status, result.payload);
         }
         const m = pathname.match(/^\/api\/enquiries\/([^/]+)\/(reply|followup)$/);
@@ -874,6 +889,7 @@ export function createStudioServer(defaultRootDir = process.cwd()) {
       else if (pathname === '/guide') safeUiPath = '/guide.html';
       else if (pathname === '/favicon.ico') safeUiPath = '/assets/dockernel-logo.jpg';
       else if (pathname === '/portal' || pathname.startsWith('/portal/')) safeUiPath = '/portal.html';
+      else if (pathname === '/admin' || pathname.startsWith('/admin/')) safeUiPath = '/admin.html';
       else if (pathname === '/privacy') safeUiPath = '/privacy.html';
       else if (pathname === '/terms') safeUiPath = '/terms.html';
       else if (pathname === '/security') safeUiPath = '/security.html';

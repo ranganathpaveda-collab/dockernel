@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avana Nanban Admin &mdash; Enquiries &amp; Follow-Ups</title>
+  <link rel="icon" type="image/jpeg" href="/assets/dockernel-logo.jpg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="dk-portal-body" style="margin:0;padding:0;background:var(--bg,#070b18);color:var(--text,#f1f5f9);font-family:system-ui,-apple-system,sans-serif;">
+  <header class="topbar" style="display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border,#243154);background:rgba(15,23,42,0.9);">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <img src="/assets/crystal-org.jpg" alt="" style="width:30px;height:30px;border-radius:8px;object-fit:cover;" />
+      <div>
+        <strong style="font-size:15px;">Avana Nanban Admin &mdash; Enquiry Inbox</strong>
+        <div id="adminSummaryLine" style="font-size:11px;color:var(--muted,#94a3b8);">Loading enquiries...</div>
+      </div>
+      <span id="dk-admin-unread-badge" class="pill" style="background:rgba(239,68,68,0.18);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0 unread</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="/studio" class="btn btn-sm">Open Studio</a>
+      <a href="/portal" class="btn btn-sm">Client Portal</a>
+    </div>
+  </header>
+
+  <main style="max-width:1200px;margin:0 auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px;">
+    <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+      <div class="dk-int-group"><span style="font-size:11px;color:var(--muted);">Unread</span><strong id="kpiUnread" style="font-size:20px;">0</strong></div>
+      <div class="dk-int-group"><span style="font-size:11px;color:var(--muted);">New</span><strong id="kpiNew" style="font-size:20px;">0</strong></div>
+      <div class="dk-int-group"><span style="font-size:11px;color:var(--muted);">Follow-Up Due</span><strong id="kpiFollowUp" style="font-size:20px;">0</strong></div>
+      <div class="dk-int-group"><span style="font-size:11px;color:var(--muted);">Resolved</span><strong id="kpiResolved" style="font-size:20px;">0</strong></div>
+    </section>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm btn-primary admin-filter-btn active" data-status="">All</button>
+        <button type="button" class="btn btn-sm admin-filter-btn" data-status="unread">Unread</button>
+        <button type="button" class="btn btn-sm admin-filter-btn" data-status="follow_up_due">Follow-Up Due</button>
+        <button type="button" class="btn btn-sm admin-filter-btn" data-status="resolved">Resolved</button>
+      </div>
+      <input id="adminSearchInput" type="search" placeholder="Search sender, subject, ID..." style="min-width:240px;" />
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px;min-height:460px;">
+      <div id="adminInboxList" style="border:1px solid var(--border,#243154);border-radius:12px;padding:10px;background:var(--panel-alt,rgba(15,23,42,0.65));overflow-y:auto;max-height:600px;display:flex;flex-direction:column;gap:8px;"></div>
+      <div id="adminInboxDetail" style="border:1px solid var(--border,#243154);border-radius:12px;padding:14px;background:var(--panel-alt,rgba(15,23,42,0.65));overflow-y:auto;max-height:600px;display:flex;flex-direction:column;gap:10px;">
+        <div style="color:var(--muted);font-size:13px;">Select an enquiry to view thread, send outbound email/portal replies, or schedule follow-ups.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      let statusFilter = '';
+      let list = [];
+      let selectedId = '';
+
+      async function api(url, opts = {}) {
+        const r = await fetch(url, { headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) }, ...opts });
+        return r.json();
+      }
+
+      function renderDetail(enq) {
+        const box = document.getElementById('adminInboxDetail');
+        if (!box) return;
+        if (!enq) {
+          box.innerHTML = '<div style="color:var(--muted);font-size:13px;">Select an enquiry to view thread, send outbound email/portal replies, or schedule follow-ups.</div>';
+          return;
+        }
+        const repliesHtml = (enq.replies || []).length
+          ? enq.replies.map((r) => `
+              <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:12px;">
+                <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:4px;">
+                  <strong>${esc(r.author)} &bull; ${esc(r.channel)}</strong>
+                  <span>delivery: ${esc(r.deliveryStatus || 'queued_local')}</span>
+                </div>
+                <div>${esc(r.body)}</div>
+              </div>
+            `).join('')
+          : '<div style="color:var(--muted);font-size:12px;">No replies yet.</div>';
+
+        const fuHtml = (enq.followUps || []).length
+          ? enq.followUps.map((f) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--panel);">
+                <input type="checkbox" class="adm-fu-cb" data-fu-id="${esc(f.id)}" ${f.completed ? 'checked' : ''} />
+                <span style="${f.completed ? 'text-decoration:line-through;opacity:0.6;' : ''}"><strong>${esc(f.dueAt)}</strong> &mdash; ${esc(f.note)}</span>
+              </label>
+            `).join('')
+          : '<div style="color:var(--muted);font-size:12px;">No follow-ups scheduled.</div>';
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <h2 style="margin:0;font-size:16px;">${esc(enq.subject)}</h2>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(enq.sender?.name)} &lt;${esc(enq.sender?.email)}&gt; ${enq.sender?.organization ? '&bull; ' + esc(enq.sender.organization) : ''}</div>
+            </div>
+            <span class="pill">${esc(enq.productType)} &bull; ${esc(enq.status)}</span>
+          </div>
+          <div style="padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:13px;white-space:pre-wrap;">${esc(enq.message)}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <strong style="font-size:12px;">Thread</strong>
+            ${repliesHtml}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:8px;">
+            <strong style="font-size:12px;">Reply &amp; Dispatch</strong>
+            <textarea id="admReplyBody" rows="2" placeholder="Write reply..." style="width:100%;"></textarea>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <select id="admReplyChannel" style="font-size:12px;">
+                <option value="portal_reply">Portal Reply</option>
+                <option value="email">Outbound Email / Webhook</option>
+                <option value="internal_note">Internal Note</option>
+              </select>
+              <select id="admReplyStatus" style="font-size:12px;">
+                <option value="awaiting_reply">Awaiting Reply</option>
+                <option value="in_progress">In Progress</option>
+                <option value="resolved">Resolved</option>
+              </select>
+              <button type="button" id="admSendReplyBtn" class="btn btn-sm btn-primary">Send Reply</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--border);padding-top:8px;">
+            <strong style="font-size:12px;">Follow-Up Schedule</strong>
+            ${fuHtml}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <input id="admFuDate" type="date" value="${new Date().toISOString().slice(0, 10)}" style="font-size:12px;" />
+              <input id="admFuNote" type="text" placeholder="Follow-up note..." style="flex:1;min-width:140px;font-size:12px;" />
+              <button type="button" id="admAddFuBtn" class="btn btn-sm">Schedule Follow-Up</button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('admSendReplyBtn')?.addEventListener('click', async () => {
+          const body = (document.getElementById('admReplyBody')?.value || '').trim();
+          if (!body) return;
+          const channel = document.getElementById('admReplyChannel')?.value || 'portal_reply';
+          const status = document.getElementById('admReplyStatus')?.value || 'awaiting_reply';
+          await api(`/api/enquiries/${encodeURIComponent(enq.id)}/reply`, {
+            method: 'POST',
+            body: JSON.stringify({ body, channel, status, wsSlug: enq.wsSlug }),
+          });
+          await load();
+        });
+
+        document.getElementById('admAddFuBtn')?.addEventListener('click', async () => {
+          const dueAt = document.getElementById('admFuDate')?.value || new Date().toISOString().slice(0, 10);
+          const note = (document.getElementById('admFuNote')?.value || '').trim() || 'Follow up with client';
+          await api(`/api/enquiries/${encodeURIComponent(enq.id)}/followup`, {
+            method: 'POST',
+            body: JSON.stringify({ dueAt, note, wsSlug: enq.wsSlug }),
+          });
+          await load();
+        });
+
+        box.querySelectorAll('.adm-fu-cb').forEach((cb) => {
+          cb.addEventListener('change', async () => {
+            await api(`/api/enquiries/${encodeURIComponent(enq.id)}/followup`, {
+              method: 'POST',
+              body: JSON.stringify({ followUpId: cb.getAttribute('data-fu-id'), completed: cb.checked, wsSlug: enq.wsSlug }),
+            });
+            await load();
+          });
+        });
+      }
+
+      async function openEnquiry(enq) {
+        selectedId = enq.id;
+        if (enq.unread !== false) {
+          await api(`/api/enquiries/${encodeURIComponent(enq.id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ unread: false, wsSlug: enq.wsSlug }),
+          });
+          enq.unread = false;
+        }
+        renderDetail(enq);
+        await load(false);
+      }
+
+      async function load(autoOpenFirst = true) {
+        const q = encodeURIComponent((document.getElementById('adminSearchInput')?.value || '').trim());
+        const res = await api(`/api/enquiries?status=${encodeURIComponent(statusFilter)}&q=${q}`);
+        list = res.enquiries || [];
+        const s = res.summary || {};
+        document.getElementById('kpiUnread').textContent = s.unreadCount ?? 0;
+        document.getElementById('kpiNew').textContent = s.newCount ?? 0;
+        document.getElementById('kpiFollowUp').textContent = s.followUpDueCount ?? 0;
+        document.getElementById('kpiResolved').textContent = s.resolvedCount ?? 0;
+        document.getElementById('dk-admin-unread-badge').textContent = `${s.unreadCount ?? 0} unread`;
+        document.getElementById('adminSummaryLine').textContent = `${s.total ?? 0} total • ${s.unreadCount ?? 0} unread • ${s.followUpDueCount ?? 0} follow-up due`;
+
+        const listEl = document.getElementById('adminInboxList');
+        if (listEl) {
+          listEl.innerHTML = list.length
+            ? list.map((e) => `
+                <button type="button" class="btn btn-sm adm-item-btn" data-id="${esc(e.id)}" style="text-align:left;flex-direction:column;align-items:flex-start;gap:3px;padding:8px;${e.id === selectedId ? 'border-color:var(--accent,#6366f1);' : ''}">
+                  <div style="display:flex;width:100%;justify-content:space-between;font-size:11px;color:var(--muted);">
+                    <span>${e.unread !== false ? '● ' : ''}${esc(e.id)}</span>
+                    <span>${esc(e.status)}</span>
+                  </div>
+                  <strong style="font-size:12px;">${esc(e.subject)}</strong>
+                  <span style="font-size:11px;color:var(--muted);">${esc(e.sender?.name)} &bull; ${esc(e.productType)}</span>
+                </button>
+              `).join('')
+            : '<div style="color:var(--muted);font-size:12px;padding:8px;">No enquiries found.</div>';
+
+          listEl.querySelectorAll('.adm-item-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const found = list.find((x) => x.id === btn.getAttribute('data-id'));
+              if (found) openEnquiry(found);
+            });
+          });
+        }
+
+        if (autoOpenFirst && list.length) {
+          const active = list.find((x) => x.id === selectedId) || list[0];
+          selectedId = active.id;
+          renderDetail(active);
+        } else if (!list.length) {
+          renderDetail(null);
+        }
+      }
+
+      document.querySelectorAll('.admin-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          statusFilter = btn.getAttribute('data-status') || '';
+          document.querySelectorAll('.admin-filter-btn').forEach((b) => {
+            const act = b === btn;
+            b.classList.toggle('btn-primary', act);
+            b.classList.toggle('active', act);
+          });
+          load();
+        });
+      });
+      document.getElementById('adminSearchInput')?.addEventListener('input', () => load());
+      load();
+    })();
+  </script>
+</body>
+</html>

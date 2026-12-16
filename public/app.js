@@ -2783,7 +2783,7 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
           <div style="padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--panel);font-size:12px;">
             <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:4px;">
               <strong>${escHtml(r.author)} (${escHtml(r.channel)})</strong>
-              <span>${escHtml((r.sentAt || '').slice(0, 16).replace('T', ' '))}</span>
+              <span>${escHtml(r.deliveryStatus || 'queued_local')} &bull; ${escHtml((r.sentAt || '').slice(0, 16).replace('T', ' '))}</span>
             </div>
             <div>${escHtml(r.body)}</div>
           </div>
@@ -2818,7 +2818,7 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <select id="enqReplyChannel" style="font-size:12px;">
             <option value="portal_reply">Portal Reply</option>
-            <option value="email_draft">Email Draft</option>
+            <option value="email">Outbound Email / Webhook</option>
             <option value="internal_note">Internal Note</option>
           </select>
           <select id="enqReplyStatus" style="font-size:12px;">
@@ -2885,8 +2885,14 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
     const status = encodeURIComponent(activeStatusFilter);
     const res = await api(`/api/enquiries?status=${status}&q=${q}`);
     cachedEnquiries = res.enquiries || [];
+    const badge = document.getElementById('dk-admin-unread-badge');
+    if (badge && res.summary) {
+      const uc = res.summary.unreadCount ?? 0;
+      badge.textContent = String(uc);
+      badge.classList.toggle('hidden', uc === 0);
+    }
     if (summaryEl && res.summary) {
-      summaryEl.textContent = `${res.summary.total} total \u2022 ${res.summary.new} new \u2022 ${res.summary.followUpDue} follow-up due \u2022 ${res.summary.resolved} resolved`;
+      summaryEl.textContent = `${res.summary.total} total \u2022 ${res.summary.unreadCount ?? 0} unread \u2022 ${res.summary.new} new \u2022 ${res.summary.followUpDue} follow-up due \u2022 ${res.summary.resolved} resolved`;
     }
     if (listEl) {
       listEl.innerHTML = cachedEnquiries.length
@@ -2903,9 +2909,18 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
         : '<div style="color:var(--muted);font-size:12px;padding:8px;">No enquiries match the current filter.</div>';
 
       listEl.querySelectorAll('.enq-item-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           selectedEnqId = btn.getAttribute('data-enq-id') || '';
           const found = cachedEnquiries.find((x) => x.id === selectedEnqId);
+          if (found && found.unread !== false) {
+            await api(`/api/enquiries/${encodeURIComponent(found.id)}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ unread: false, wsSlug: found.wsSlug }),
+            }).catch(() => {});
+            found.unread = false;
+            await loadAdminEnquiries();
+            return;
+          }
           renderDetail(found || null);
         });
       });
@@ -2938,4 +2953,12 @@ function renderExportModalReadiness(bundleFiles, activePreset = 'all-purpose') {
   document.getElementById('enqSearchInput')?.addEventListener('input', () => {
     loadAdminEnquiries().catch(() => {});
   });
+  api('/api/enquiries').then((res) => {
+    const badge = document.getElementById('dk-admin-unread-badge');
+    const uc = res?.summary?.unreadCount ?? 0;
+    if (badge) {
+      badge.textContent = String(uc);
+      badge.classList.toggle('hidden', uc === 0);
+    }
+  }).catch(() => {});
 })();

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createEnquiry,
   listEnquiries,
+  updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
 } from '../cloudflare/routes/enquiries.mjs';
@@ -139,4 +140,81 @@ test('Enquiry admin routes enforce Scale-tier RBAC while POST /api/enquiries sta
     state: scaleState,
   });
   assert.equal(publicSubmit.allowed, true);
+
+  const clientPatch = evaluateWorkspaceRbac({
+    pathname: '/api/enquiries/ENQ-1',
+    method: 'PATCH',
+    request: new Request('https://techwrittech.com/api/enquiries/ENQ-1', {
+      method: 'PATCH',
+      headers: { 'x-dockernel-email': 'client@acme.com' },
+    }),
+    state: scaleState,
+  });
+  assert.equal(clientPatch.allowed, false);
+  assert.equal(clientPatch.status, 403);
+});
+
+test('PATCH read toggle and outbound Resend/webhook dispatch with SSRF protection', async () => {
+  const { kvGetJson, kvPutJson } = makeMockKv();
+  const created = await createEnquiry({
+    body: {
+      name: 'Neha',
+      email: 'neha@corp.io',
+      subject: 'Security Audit',
+      message: 'Need SOC2 report.',
+      wsSlug: 'corp-ws',
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+  const id = created.payload.enquiryId;
+  assert.equal(created.payload.unread, true);
+
+  const before = await listEnquiries({ kvGetJson });
+  assert.equal(before.payload.summary.unreadCount, 1);
+
+  const patched = await updateEnquiryMeta({
+    id,
+    body: { unread: false, status: 'in_progress' },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(patched.status, 200);
+  assert.equal(patched.payload.enquiry.unread, false);
+  assert.equal(patched.payload.enquiry.status, 'in_progress');
+
+  // Mock fetch for Resend outbound email dispatch
+  const origFetch = globalThis.fetch;
+  let capturedAuth = '';
+  globalThis.fetch = async (url, init) => {
+    if (String(url).includes('api.resend.com')) {
+      capturedAuth = init?.headers?.Authorization || '';
+      return new Response(JSON.stringify({ id: 'email_123' }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const sentRes = await replyToEnquiry({
+      id,
+      body: { body: 'Attached SOC2 summary.', channel: 'email' },
+      kvGetJson,
+      kvPutJson,
+      env: { RESEND_API_KEY: 're_test_secret_key', ENQUIRY_FROM_EMAIL: 'docs@techwrittech.com' },
+    });
+    assert.equal(sentRes.status, 200);
+    assert.equal(sentRes.payload.reply.deliveryStatus, 'sent');
+    assert.equal(capturedAuth, 'Bearer re_test_secret_key');
+
+    // SSRF custom webhook URL (http://localhost) must fail closed
+    const ssrfRes = await replyToEnquiry({
+      id,
+      body: { body: 'Test', channel: 'email' },
+      kvGetJson,
+      kvPutJson,
+      env: { ENQUIRY_WEBHOOK_URL: 'http://localhost:8080/hook' },
+    });
+    assert.equal(ssrfRes.payload.reply.deliveryStatus, 'failed');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

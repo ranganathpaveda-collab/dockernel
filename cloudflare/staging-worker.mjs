@@ -14,6 +14,7 @@ import {
 import {
   createEnquiry,
   listEnquiries,
+  updateEnquiryMeta,
   replyToEnquiry,
   scheduleEnquiryFollowUp,
 } from './routes/enquiries.mjs';
@@ -2594,10 +2595,22 @@ export default {
         wsSlug,
         status: url.searchParams.get('status') || '',
         productType: url.searchParams.get('productType') || '',
+        unreadOnly: url.searchParams.get('unreadOnly') === 'true',
         q: url.searchParams.get('q') || '',
         kvGetJson,
         env,
       });
+      return jsonRes(result.payload, result.status, true);
+    }
+
+    const enquiryPatchMatch = pathname.match(/^\/api\/enquiries\/([^/]+)$/);
+    if (enquiryPatchMatch && request.method === 'PATCH') {
+      const enqId = decodeURIComponent(enquiryPatchMatch[1]);
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const result = await updateEnquiryMeta({ id: enqId, body, kvGetJson, kvPutJson, env });
       return jsonRes(result.payload, result.status, true);
     }
 
@@ -2823,6 +2836,11 @@ export default {
     if (pathname === '/portal' || pathname.startsWith('/portal/')) {
       const portalUrl = new URL('/portal.html', url.origin);
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(portalUrl, request)));
+    }
+
+    if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+      const adminUrl = new URL('/admin.html', url.origin);
+      return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(adminUrl, request)));
     }
 
     if (pathname === '/favicon.ico') {
