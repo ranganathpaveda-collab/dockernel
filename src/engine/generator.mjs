@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { loadDocosIndex, saveDocosIndex } from './scanner.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
 import { getRegionalComplianceProfile } from './regional-compliance.mjs';
+import { CANONICAL_GUIDE_CATALOG } from '../shared/editorial-rubric.mjs';
 
 const INDUSTRY_PRESETS = {
   'all-purpose': {
@@ -926,21 +927,7 @@ generatedBy: "DocKernel"
 `;
 }
 
-export const GUIDE_CATALOG = [
-  { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview', audience: 'Developers, Architects, Leads', presets: ['all'], requiredSections: ['Architecture Overview', 'System Requirements', 'Glossary', 'RACI'] },
-  { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference', audience: 'Backend & Integration Developers', presets: ['all'], requiredSections: ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'] },
-  { id: 'operations', fileName: 'docs/03-operations-guide.mdx', title: 'Operations & Runbook', audience: 'SRE, DevOps, Operations', presets: ['all'], requiredSections: ['Standard Operating', 'Backup', 'Monitoring', 'On-Call'] },
-  { id: 'installation', fileName: 'docs/04-installation-guide.mdx', title: 'Installation Guide', audience: 'Developers, DevOps Engineers', presets: ['all'], requiredSections: ['Prerequisites', 'Install', 'Verification', 'Rollback'] },
-  { id: 'troubleshooting', fileName: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', audience: 'Support, SRE, Developers', presets: ['all'], requiredSections: ['Error Code', 'Diagnostic', 'FAQ'] },
-  { id: 'privacy', fileName: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance Policy', audience: 'Legal, Compliance, DPO', presets: ['all'], requiredSections: ['Data', 'Retention', 'Compliance'] },
-  { id: 'security', fileName: 'docs/07-security-auth-compliance.mdx', title: 'Security, Auth & Compliance', audience: 'Security Auditors, Architects', presets: ['all'], requiredSections: ['Authentication', 'Access Control', 'Compliance'] },
-  { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide', audience: 'End Users, Clients, Product Managers', presets: ['all'], requiredSections: ['Getting Started', 'Capabilities', 'Workflows', 'Limits'] },
-  { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs', audience: 'New Developers', presets: ['all'], requiredSections: ['Token', 'Quickstart', 'Verification'] },
-  { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
-  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
-  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
-  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
-];
+export const GUIDE_CATALOG = CANONICAL_GUIDE_CATALOG;
 
 export function mergePreservingUserBlocks(existingMdx, nextMdx) {
   if (!existingMdx) return nextMdx;

@@ -30,16 +30,18 @@ jobs:
     name: Test & Build Artifacts
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.meta.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           registry-url: 'https://registry.npmjs.org'
@@ -127,7 +129,7 @@ jobs:
           npx --yes @vscode/vsce package --out "dockernel-vscode-${{ steps.meta.outputs.version }}.vsix"
 
       - name: Upload VSIX artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: dockernel-vsix
           path: extensions/vscode-dockernel/dockernel-vscode-${{ steps.meta.outputs.version }}.vsix
@@ -137,9 +139,12 @@ jobs:
     needs: test-and-build
     if: ${{ github.event.inputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
           registry-url: 'https://registry.npmjs.org'
@@ -156,18 +161,20 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then echo "NPM_TOKEN not set, skipping"; exit 0; fi
-          npm publish --access public
+          npm publish --provenance --access public
 
   publish-vscode-and-openvsx:
     name: Publish to VS Code Marketplace & Open VSX
     needs: test-and-build
     if: ${{ github.event.inputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: dockernel-vsix
           path: ./dist
@@ -189,9 +196,11 @@ jobs:
     needs: test-and-build
     if: ${{ github.event.inputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '20'
       - name: Deploy Worker
@@ -207,9 +216,11 @@ jobs:
     needs: [test-and-build, publish-npm, publish-vscode-and-openvsx]
     if: ${{ always() && needs.test-and-build.result == 'success' && github.event.inputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: dockernel-vsix
           path: ./dist
@@ -230,7 +241,7 @@ jobs:
           git add package.json extensions/vscode-dockernel/package.json
           git diff --cached --quiet || (git commit -m "chore(release): v${{ needs.test-and-build.outputs.version }} [skip ci]" && (git pull --rebase origin main || true) && (git push || true))
       - name: Create Release with VSIX
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ needs.test-and-build.outputs.version }}
           name: DocKernel v${{ needs.test-and-build.outputs.version }}

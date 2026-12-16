@@ -1578,6 +1578,28 @@ function findCatalogEntry(guideSlug, activePreset) {
 
 function evaluateEditorialScore(guideSlug, rawMdx, activePreset) {
   const preset = activePreset || els.presetSelect?.value || 'all-purpose';
+  if (typeof window !== 'undefined' && window.DocKernelRubric?.evaluateEditorialRubric) {
+    const r = window.DocKernelRubric.evaluateEditorialRubric(guideSlug, rawMdx, {
+      catalog: dkGuideCatalog,
+      preset,
+    });
+    return {
+      total: r.totalScore,
+      preset,
+      styleScore: r.styleScore,
+      passiveCount: r.valeSummary.warnings,
+      wordyCount: r.valeSummary.suggestions,
+      readabilityScore: r.readabilityScore,
+      fkGrade: r.fkGrade,
+      avgSentenceLen: r.avgSentenceLen,
+      sectionScore: r.sectionScore,
+      sectionResults: r.sectionResults,
+      metaScore: r.complianceScore,
+      hasFrontmatter: r.hasFrontmatter,
+      missingFrontmatter: r.missingFrontmatter,
+      placeholderCount: r.valeSummary.errors,
+    };
+  }
   const content = String(rawMdx || '');
   const catalogEntry = findCatalogEntry(guideSlug, preset);
   const required = (catalogEntry && catalogEntry.requiredSections) || ['Overview', 'Usage'];

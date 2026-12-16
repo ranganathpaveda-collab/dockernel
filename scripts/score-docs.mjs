@@ -2,124 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GUIDE_CATALOG } from '../src/engine/generator.mjs';
-
-const CATALOG_BY_SLUG = Object.fromEntries(
-  GUIDE_CATALOG.map((g) => [path.basename(g.fileName, path.extname(g.fileName)), g])
-);
-
-const REQUIRED_FRONTMATTER_KEYS = ['title', 'guideId', 'version', 'lastUpdated'];
-
-function stripCodeAndFrontmatter(raw) {
-  return raw
-    .replace(/^---[\s\S]*?---\s*/m, '')
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]+`/g, ' ');
-}
-
-function countSyllables(word) {
-  const clean = word.toLowerCase().replace(/[^a-z]/g, '');
-  if (!clean) return 0;
-  if (clean.length <= 3) return 1;
-  const trimmed = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
-  const matches = trimmed.match(/[aeiouy]{1,2}/g);
-  return matches ? Math.max(1, matches.length) : 1;
-}
-
-function computeStyleAndCompliance(content, valeAlerts = null) {
-  let styleScore = 35;
-  let valeSummary = { errors: 0, warnings: 0, suggestions: 0 };
-
-  if (Array.isArray(valeAlerts) && valeAlerts.length > 0) {
-    for (const a of valeAlerts) {
-      const sev = String(a.Severity || '').toLowerCase();
-      if (sev === 'error') {
-        valeSummary.errors++;
-        styleScore -= 10;
-      } else if (sev === 'warning') {
-        valeSummary.warnings++;
-        styleScore -= 3;
-      } else {
-        valeSummary.suggestions++;
-        styleScore -= 1;
-      }
-    }
-  } else {
-    const proseOnly = stripCodeAndFrontmatter(content);
-    const placeholders = proseOnly.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|lorem ipsum|\{\{[^}]+\}\}/gi) || [];
-    const passives = proseOnly.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b|\bcan be found\b/gi) || [];
-    const wordy = proseOnly.match(/\b(?:in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
-    valeSummary = { errors: placeholders.length, warnings: passives.length, suggestions: wordy.length };
-    styleScore -= placeholders.length * 10 + passives.length * 2 + wordy.length * 1;
-  }
-
-  styleScore = Math.max(0, styleScore);
-  const hasFrontmatter = /^---\s*\n[\s\S]*?\ntitle:/m.test(content);
-  const complianceScore = valeSummary.errors === 0 && hasFrontmatter ? 10 : valeSummary.errors === 0 ? 5 : 0;
-
-  return { styleScore, complianceScore, valeSummary };
-}
+import { evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
 
 export function scoreMarkdownDoc(filePath, content, options = {}) {
-  const rawBase = path.basename(filePath, path.extname(filePath));
-  const normalizedSlug = rawBase.replace(/\.(passing|wordy|missing-sections)$/i, '');
-  const catalogEntry = CATALOG_BY_SLUG[rawBase] || CATALOG_BY_SLUG[normalizedSlug] || null;
-  const required = (catalogEntry && catalogEntry.requiredSections) || ['Overview', 'Usage'];
-
-  const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
-  const matchedSections = required.filter((req) =>
-    headings.some((h) => h.toLowerCase().includes(req.toLowerCase()))
-  );
-
-  const fmMatch = content.match(/^---\s*\n([\s\S]*?)\n---/m);
-  const fmBlock = fmMatch ? fmMatch[1] : '';
-  const matchedFm = REQUIRED_FRONTMATTER_KEYS.filter((k) => new RegExp(`^${k}:`, 'm').test(fmBlock));
-  const sectionPts = Math.round((matchedSections.length / required.length) * 20);
-  const fmPts = Math.round((matchedFm.length / REQUIRED_FRONTMATTER_KEYS.length) * 5);
-  const sectionScore = sectionPts + fmPts;
-
-  const prose = stripCodeAndFrontmatter(content)
-    .replace(/^#+\s+.*$/gm, ' ')
-    .replace(/[*_>#-]/g, ' ')
-    .trim();
-
-  const sentences = prose.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
-  const words = prose.split(/\s+/).filter((w) => /[a-zA-Z0-9]/.test(w));
-  const syllables = words.reduce((acc, w) => acc + countSyllables(w), 0);
-
-  const avgSentenceLen = sentences.length ? words.length / sentences.length : 0;
-  const fkGrade =
-    sentences.length && words.length
-      ? 0.39 * (words.length / sentences.length) + 11.8 * (syllables / words.length) - 15.59
-      : 0;
-
-  let readabilityScore = 30;
-  if (avgSentenceLen > 22) readabilityScore -= 8;
-  else if (avgSentenceLen > 18) readabilityScore -= 4;
-  if (fkGrade > 13 || fkGrade < 6) readabilityScore -= 10;
-  else if (fkGrade > 11) readabilityScore -= 4;
-  readabilityScore = Math.max(0, readabilityScore);
-
-  const { styleScore, complianceScore, valeSummary } = computeStyleAndCompliance(content, options.valeAlerts);
-  const totalScore = Math.min(100, styleScore + readabilityScore + sectionScore + complianceScore);
-  const minScore = options.minScore ?? 75;
-  const status = totalScore >= 90 ? 'PASS' : totalScore >= minScore ? 'WARN' : 'FAIL';
-
-  return {
-    file: filePath,
-    guideId: catalogEntry?.id || normalizedSlug,
-    title: catalogEntry?.title || normalizedSlug,
-    sectionScore,
-    missingSections: required.filter((r) => !matchedSections.includes(r)),
-    missingFrontmatter: REQUIRED_FRONTMATTER_KEYS.filter((k) => !matchedFm.includes(k)),
-    readabilityScore,
-    styleScore,
-    complianceScore,
-    totalScore,
-    status,
-    valeSummary,
-    fkGrade: Number(fkGrade.toFixed(1)),
-    avgSentenceLen: Number(avgSentenceLen.toFixed(1)),
-  };
+  return evaluateEditorialRubric(filePath, content, {
+    catalog: options.catalog || GUIDE_CATALOG,
+    minScore: options.minScore,
+    valeAlerts: options.valeAlerts,
+    preset: options.preset,
+  });
 }
 
 export function formatMarkdownTable(results, minScore = 75) {

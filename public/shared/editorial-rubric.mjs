@@ -1,0 +1,155 @@
+export const CANONICAL_GUIDE_CATALOG = [
+  { id: 'overview', fileName: 'docs/01-overview.mdx', title: 'Architecture Overview', audience: 'Developers, Architects, Leads', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Architecture Overview', 'System Requirements', 'Glossary', 'RACI'] },
+  { id: 'api-reference', fileName: 'docs/02-api-reference.mdx', title: 'API Reference', audience: 'Backend & Integration Developers', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Authentication', 'Endpoint', 'Error Code', 'Rate Limit'] },
+  { id: 'operations', fileName: 'docs/03-operations-guide.mdx', title: 'Operations & Runbook', audience: 'SRE, DevOps, Operations', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Standard Operating', 'Backup', 'Monitoring', 'On-Call'] },
+  { id: 'installation', fileName: 'docs/04-installation-guide.mdx', title: 'Installation Guide', audience: 'Developers, DevOps Engineers', presets: ['all'], genre: 'user-guide', maxFkGrade: 10.5, requiredSections: ['Prerequisites', 'Install', 'Verification', 'Rollback'] },
+  { id: 'troubleshooting', fileName: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', audience: 'Support, SRE, Developers', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Error Code', 'Diagnostic', 'FAQ'] },
+  { id: 'privacy', fileName: 'docs/06-privacy-data-policy.mdx', title: 'Privacy & Data Governance Policy', audience: 'Legal, Compliance, DPO', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Data', 'Retention', 'Compliance'] },
+  { id: 'security', fileName: 'docs/07-security-auth-compliance.mdx', title: 'Security, Auth & Compliance', audience: 'Security Auditors, Architects', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Authentication', 'Access Control', 'Compliance'] },
+  { id: 'product-guide', fileName: 'docs/08-product-user-guide.mdx', title: 'Product & End-User Guide', audience: 'End Users, Clients, Product Managers', presets: ['all'], genre: 'user-guide', maxFkGrade: 10.5, requiredSections: ['Getting Started', 'Capabilities', 'Workflows', 'Limits'] },
+  { id: 'quickstart', fileName: 'docs/09-quickstart-sdk-examples.mdx', title: '5-Minute Quickstart & SDKs', audience: 'New Developers', presets: ['all'], genre: 'user-guide', maxFkGrade: 10.5, requiredSections: ['Token', 'Quickstart', 'Verification'] },
+  { id: 'changelog', fileName: 'docs/10-changelog-migration.mdx', title: 'Release Notes & Migration', audience: 'All Consumers', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Release', 'Breaking Changes', 'Checklist'] },
+  { id: 'editorial-style', fileName: 'docs/11-editorial-style-guide.mdx', title: 'Editorial & Terminology Style Guide', audience: 'Technical Writers, Reviewers', presets: ['all'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Voice', 'Terminology', 'Capitalization', 'Accessibility'] },
+  { id: 'architecture-rfc', fileName: 'docs/12-architecture-rfc.mdx', title: 'Architecture RFC & Design Spec', audience: 'Staff Engineers, Architects', presets: ['all'], genre: 'tech-spec', maxFkGrade: 12.5, requiredSections: ['Context', 'Decision', 'Requirements', 'Alternatives', 'Rollback'] },
+  { id: 'hardware-safety', fileName: 'docs/11-hardware-safety-sop.mdx', title: 'Hardware Safety & Field SOP', audience: 'Field Engineers, Safety Officers', presets: ['manufacturing-iot', 'regulated-sop'], genre: 'ops-guide', maxFkGrade: 11.5, requiredSections: ['Safety Hazard', 'PPE', 'Calibration', 'Firmware Recovery'] },
+];
+
+export const REQUIRED_FRONTMATTER_KEYS = ['title', 'guideId', 'version', 'lastUpdated'];
+
+export function stripCodeAndFrontmatter(raw) {
+  return String(raw || '')
+    .replace(/^---[\s\S]*?---\s*/m, '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]+`/g, ' ');
+}
+
+export function countSyllables(word) {
+  const clean = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!clean) return 0;
+  if (clean.length <= 3) return 1;
+  const trimmed = clean.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '');
+  const matches = trimmed.match(/[aeiouy]{1,2}/g);
+  return matches ? Math.max(1, matches.length) : 1;
+}
+
+export function findCatalogEntry(filePathOrSlug, catalog = CANONICAL_GUIDE_CATALOG, activePreset = '') {
+  const baseName = String(filePathOrSlug || '').split(/[\\/]/).pop().replace(/\.(md|mdx)$/i, '');
+  const normalizedSlug = baseName.replace(/\.(passing|wordy|missing-sections)$/i, '');
+  const matches = (catalog || CANONICAL_GUIDE_CATALOG).filter((g) => {
+    const entryBase = String(g.fileName || '').split(/[\\/]/).pop().replace(/\.(md|mdx)$/i, '');
+    return entryBase === baseName || entryBase === normalizedSlug || g.id === normalizedSlug;
+  });
+  if (!matches.length) return null;
+  if (activePreset) {
+    const presetMatch = matches.find((g) => Array.isArray(g.presets) && g.presets.includes(activePreset));
+    if (presetMatch) return presetMatch;
+  }
+  return matches[0];
+}
+
+export function computeStyleAndCompliance(content, valeAlerts = null) {
+  let styleScore = 35;
+  let valeSummary = { errors: 0, warnings: 0, suggestions: 0 };
+
+  if (Array.isArray(valeAlerts) && valeAlerts.length > 0) {
+    for (const a of valeAlerts) {
+      const sev = String(a.Severity || '').toLowerCase();
+      if (sev === 'error') {
+        valeSummary.errors++;
+        styleScore -= 10;
+      } else if (sev === 'warning') {
+        valeSummary.warnings++;
+        styleScore -= 3;
+      } else {
+        valeSummary.suggestions++;
+        styleScore -= 1;
+      }
+    }
+  } else {
+    const proseOnly = stripCodeAndFrontmatter(content);
+    const placeholders = proseOnly.match(/\b(?:TODO|FIXME|TBD)\b|coming soon|lorem ipsum|\{\{[^}]+\}\}/gi) || [];
+    const passives = proseOnly.match(/\b(?:is|are|was|were|be|been)\s+(?:automatically\s+)?(?:generated|preserved|configured|stored|enforced|updated|created|validated|deployed)\b|\bcan be found\b/gi) || [];
+    const wordy = proseOnly.match(/\b(?:in order to|due to the fact that|at this point in time|prior to|in the event that)\b/gi) || [];
+    valeSummary = { errors: placeholders.length, warnings: passives.length, suggestions: wordy.length };
+    styleScore -= placeholders.length * 10 + passives.length * 2 + wordy.length * 1;
+  }
+
+  styleScore = Math.max(0, styleScore);
+  const hasFrontmatter = /^---\s*\r?\n[\s\S]*?\ntitle:/m.test(String(content || ''));
+  const complianceScore = valeSummary.errors === 0 && hasFrontmatter ? 10 : valeSummary.errors === 0 ? 5 : 0;
+
+  return { styleScore, complianceScore, valeSummary, hasFrontmatter };
+}
+
+export function evaluateEditorialRubric(filePathOrSlug, rawContent, options = {}) {
+  const content = String(rawContent || '');
+  const catalog = options.catalog || CANONICAL_GUIDE_CATALOG;
+  const activePreset = options.preset || '';
+  const catalogEntry = findCatalogEntry(filePathOrSlug, catalog, activePreset);
+  const baseName = String(filePathOrSlug || '').split(/[\\/]/).pop().replace(/\.(md|mdx)$/i, '').replace(/\.(passing|wordy|missing-sections)$/i, '');
+  const required = (catalogEntry && catalogEntry.requiredSections) || ['Overview', 'Usage'];
+
+  const headings = [...content.matchAll(/^#{1,4}\s+(.+)$/gm)].map((m) => m[1].trim());
+  const sectionResults = required.map((req) => ({
+    name: req,
+    present: headings.some((h) => h.toLowerCase().includes(req.toLowerCase())),
+  }));
+  const matchedSections = sectionResults.filter((s) => s.present).map((s) => s.name);
+
+  const fmMatch = content.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/m);
+  const fmBlock = fmMatch ? fmMatch[1] : '';
+  const matchedFm = REQUIRED_FRONTMATTER_KEYS.filter((k) => new RegExp(`^${k}:`, 'm').test(fmBlock));
+  const sectionPts = Math.round((matchedSections.length / required.length) * 20);
+  const fmPts = Math.round((matchedFm.length / REQUIRED_FRONTMATTER_KEYS.length) * 5);
+  const sectionScore = sectionPts + fmPts;
+
+  const prose = stripCodeAndFrontmatter(content)
+    .replace(/^#+\s+.*$/gm, ' ')
+    .replace(/[*_>#-]/g, ' ')
+    .trim();
+
+  const sentences = prose.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
+  const words = prose.split(/\s+/).filter((w) => /[a-zA-Z0-9]/.test(w));
+  const syllables = words.reduce((acc, w) => acc + countSyllables(w), 0);
+
+  const avgSentenceLen = sentences.length ? words.length / sentences.length : 0;
+  const fkGrade =
+    sentences.length && words.length
+      ? 0.39 * (words.length / sentences.length) + 11.8 * (syllables / words.length) - 15.59
+      : 0;
+
+  // Genre-calibrated Flesch-Kincaid readability band
+  const maxFkGrade = (catalogEntry && catalogEntry.maxFkGrade) || 11.5;
+  let readabilityScore = 30;
+  if (avgSentenceLen > 22) readabilityScore -= 8;
+  else if (avgSentenceLen > 18) readabilityScore -= 4;
+  if (fkGrade > maxFkGrade + 2 || fkGrade < 6) readabilityScore -= 10;
+  else if (fkGrade > maxFkGrade) readabilityScore -= 4;
+  readabilityScore = Math.max(0, readabilityScore);
+
+  const { styleScore, complianceScore, valeSummary, hasFrontmatter } = computeStyleAndCompliance(content, options.valeAlerts);
+  const totalScore = Math.min(100, styleScore + readabilityScore + sectionScore + complianceScore);
+  const minScore = options.minScore ?? 75;
+  const status = totalScore >= 90 ? 'PASS' : totalScore >= minScore ? 'WARN' : 'FAIL';
+
+  return {
+    file: filePathOrSlug,
+    guideId: catalogEntry?.id || baseName,
+    title: catalogEntry?.title || baseName,
+    genre: catalogEntry?.genre || 'ops-guide',
+    maxFkGrade,
+    sectionScore,
+    sectionResults,
+    missingSections: sectionResults.filter((s) => !s.present).map((s) => s.name),
+    missingFrontmatter: REQUIRED_FRONTMATTER_KEYS.filter((k) => !matchedFm.includes(k)),
+    readabilityScore,
+    styleScore,
+    complianceScore,
+    totalScore,
+    status,
+    valeSummary,
+    hasFrontmatter,
+    fkGrade: Number(fkGrade.toFixed(1)),
+    avgSentenceLen: Number(avgSentenceLen.toFixed(1)),
+  };
+}

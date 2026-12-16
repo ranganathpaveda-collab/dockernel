@@ -885,6 +885,10 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   <script src="/mermaid-lite.js"></script>
   <script src="/mercury-loader.js"></script>
+  <script type="module">
+    import { evaluateEditorialRubric, CANONICAL_GUIDE_CATALOG } from '/shared/editorial-rubric.mjs';
+    window.DocKernelRubric = { evaluateEditorialRubric, CANONICAL_GUIDE_CATALOG };
+  </script>
   <script src="/app.js"></script>
   <script src="/step-workspace.js"></script>
   <script src="/studio-drawings.js"></script>
