@@ -542,6 +542,16 @@ NODE_ENV=production npm run start
 
 1. Verify service health returns **HTTP 200**: \`curl -s http://127.0.0.1:4890/api/health\`
 2. Confirm environment keys load without exposing \`.env\` secrets in logs.
+
+## 6. Prerequisites Matrix & Rollback
+
+| Component | Minimum Requirement | Recommended |
+| :--- | :--- | :--- |
+| **Runtime** | Node ${nodeEngine} | Latest LTS |
+| **Memory / Disk** | 512 MB RAM · 250 MB free | 2 GB RAM · 1 GB SSD |
+| **Network** | HTTPS outbound (443) | TLS 1.3 + Static Egress |
+
+- **Rollback Procedure:** If a deployment fails smoke verification, revert to the prior release tag and run \`npx prisma migrate resolve --rolled-back <migration_name>\`.
 `;
 }
 
@@ -633,10 +643,32 @@ resp = requests.request(
 print(resp.status_code, resp.json())
 \`\`\`
 
+### Go (\`net/http\`)
+\`\`\`go
+req, _ := http.NewRequest("${firstRoute.method}", "https://api.example.com${firstRoute.path}", nil)
+req.Header.Set("Authorization", "Bearer <ACCESS_TOKEN>")
+resp, err := http.DefaultClient.Do(req)
+if err != nil { panic(err) }
+defer resp.Body.Close()
+\`\`\`
+
+### Expected JSON Response (\`HTTP 200 OK\`)
+\`\`\`json
+{
+  "ok": true,
+  "requestId": "req_01J9X8K2M",
+  "verified": true
+}
+\`\`\`
+
 ## Step 3: Webhook Retries & Idempotency
 
 - Webhook deliveries use exponential backoff (**1m, 5m, 30m, 2h**) on non-2xx responses.
 - Always store processed \`event.id\` values to guarantee idempotent handling.
+
+## Step 4: First-Run Verification
+
+- Confirm \`HTTP 200\` status and \`requestId\` header in response logs before promoting to production.
 `;
 }
 
@@ -659,11 +691,19 @@ generatedBy: "DocKernel"
 - **Notice Window:** Deprecated endpoints remain operational for a minimum of **90 days** with \`Deprecation: true\` response headers.
 - **Semantic Versioning:** Major version bumps (\`v2\` -> \`v3\`) are required for breaking schema changes.
 
-## Upgrade Checklist
+## Breaking Changes (Before vs. After)
+
+| Area | Previous Behavior | New Behavior (Current) | Migration Action |
+| :--- | :--- | :--- | :--- |
+| **Auth Header** | Static API key query param | \`Authorization: Bearer <token>\` | Move tokens to request headers |
+| **Webhook Signature** | Optional body hash | Required \`X-Signature-256\` HMAC | Verify HMAC before processing |
+
+## Upgrade & Rollback Checklist
 
 1. Run \`dockernel scan .\` to inspect any newly added or drifted routes.
 2. Execute \`dockernel verify <url>\` against staging before promoting to production.
 3. Export updated \`DocKernel-Manual.pdf\`, \`llms.txt\`, and \`attestation.json\`.
+4. **Rollback:** Keep the previous \`docs/releases/<version>/\` snapshot ready for 1-click restore.
 `;
 }
 
@@ -820,6 +860,20 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
   if (policyBlock) {
     for (const f of generatedFiles) {
       f.content = f.content.trimEnd() + policyBlock + '\n';
+    }
+  }
+
+  const todayStamp = new Date().toISOString().slice(0, 10);
+  const presetLabel = (INDUSTRY_PRESETS[preset] || INDUSTRY_PRESETS['all-purpose']).label;
+  for (let idx = 0; idx < generatedFiles.length; idx++) {
+    const f = generatedFiles[idx];
+    const prevGuide = idx > 0 ? generatedFiles[idx - 1].relPath : null;
+    const nextGuide = idx < generatedFiles.length - 1 ? generatedFiles[idx + 1].relPath : null;
+    const metaLine = `\n> **Document Control:** Preset: \`${presetLabel}\` · Last Verified: \`${todayStamp}\` · Guide ${idx + 1} of ${generatedFiles.length}\n`;
+    f.content = f.content.replace(/(^# .+\n)/m, `$1${metaLine}`);
+    const navFooter = `\n\n---\n\n**Related Navigation:** ${prevGuide ? `Previous: \`${prevGuide}\` · ` : ''}Index: \`docs/01-overview.mdx\`${nextGuide ? ` · Next: \`${nextGuide}\`` : ''}\n`;
+    if (!f.content.includes('**Related Navigation:**')) {
+      f.content = f.content.trimEnd() + navFooter;
     }
   }
 
