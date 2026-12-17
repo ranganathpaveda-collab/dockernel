@@ -424,6 +424,7 @@
           </div>
           <div style="display:inline-flex;align-items:center;gap:6px;">
             <button type="button" id="btnPortalSemanticSearch" class="dk-btn-ghost-sm" style="border-color:rgba(56,189,248,0.45);color:#bae6fd;" title="Semantic &amp; Full-Text Search (Ctrl+K)">&#128269; Search / Ask Docs (&#8984;K)</button>
+            <button type="button" id="btnPortalOpenTryIt" class="dk-btn-ghost-sm" style="border-color:rgba(16,185,129,0.45);color:#6ee7b7;" title="Interactive OpenAPI 3.1 Request Runner">&#9889; API Try It</button>
             <button type="button" id="btnPortalPrevGuide" class="dk-btn-ghost-sm" style="padding:4px 9px;">&larr; Prev</button>
             <button type="button" id="btnPortalNextGuide" class="dk-btn-ghost-sm" style="padding:4px 9px;">Next &rarr;</button>
           </div>
@@ -1580,6 +1581,45 @@
       init();
     })();
   </script>
+  <!-- Interactive OpenAPI 3.1 Try-It Modal -->
+  <div id="dkPortalTryItModal" class="hidden dk-no-print" role="dialog" aria-modal="true" aria-label="Interactive OpenAPI Try It Console" style="position:fixed;inset:0;z-index:125;background:rgba(2,6,23,0.8);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;padding:7vh 16px 24px;">
+    <div style="width:min(780px,96vw);border-radius:16px;background:#0f172a;border:1px solid rgba(16,185,129,0.48);box-shadow:0 24px 60px rgba(2,6,23,0.92);padding:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <div>
+          <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(16,185,129,0.35);">OPENAPI 3.1 LIVE CONSOLE</span>
+          <strong style="display:block;font-size:15px;color:#fff;margin-top:4px;">Interactive API &ldquo;Try It&rdquo; Playground</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="ptTryLatency" style="font-size:12px;color:#34d399;font-weight:700;">Ready</span>
+          <button type="button" id="btnClosePortalTryIt" class="dk-btn-ghost-sm">Esc</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <select id="ptTryEndpoint" class="dk-select-sm" style="flex:1;min-width:240px;" aria-label="Select API Endpoint">
+          <option value="GET|/api/health|">GET /api/health &mdash; Runtime Health Check</option>
+          <option value="GET|/api/billing/status?ws=default|">GET /api/billing/status?ws=default &mdash; Plan, Grace &amp; Invoices</option>
+          <option value="GET|/api/billing/geo|">GET /api/billing/geo &mdash; Geo Currency &amp; Tax Detection</option>
+          <option value="GET|/api/workspace/attestation?ws=default|">GET /api/workspace/attestation?ws=default &mdash; SHA-256 Proof</option>
+          <option value="POST|/api/studio/inspect-url|{&quot;url&quot;:&quot;https://techwrittech.com&quot;,&quot;region&quot;:&quot;dpdp&quot;}">POST /api/studio/inspect-url &mdash; Policy &amp; CMP Inspection</option>
+        </select>
+        <select id="ptTryMethod" class="dk-select-sm" style="width:96px;" aria-label="HTTP Method">
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="DELETE">DELETE</option>
+        </select>
+        <input id="ptTryUrl" type="text" class="dk-input" value="/api/health" style="flex:1;min-width:200px;" aria-label="Request URL" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <input id="ptTryAuth" type="password" class="dk-input" placeholder="Optional Bearer Token / API Key" style="flex:1;min-width:200px;" aria-label="Optional Bearer Token" />
+        <button type="button" id="ptCopyTryCurl" class="dk-btn-ghost-sm">Copy cURL</button>
+        <button type="button" id="ptRunTryIt" class="dk-btn-emerald-sm">Run Live Request</button>
+      </div>
+      <textarea id="ptTryBody" rows="3" class="dk-input hidden" style="width:100%;font-family:ui-monospace,monospace;font-size:12px;margin-bottom:8px;" placeholder='{"key":"value"}' aria-label="JSON Request Body"></textarea>
+      <pre id="ptTryOut" style="margin:0;max-height:280px;overflow:auto;background:#040814;border:1px solid #1e293b;border-radius:10px;padding:12px;font-size:12px;color:#a5f3fc;white-space:pre-wrap;word-break:break-word;">Select an endpoint and click "Run Live Request" to test live responses.</pre>
+    </div>
+  </div>
+
   <!-- Semantic Search & Ask Docs Modal (Cmd+K / Ctrl+K) -->
   <div id="dkPortalSearchModal" class="hidden dk-no-print" role="dialog" aria-modal="true" aria-label="Search & Ask Docs" style="position:fixed;inset:0;z-index:120;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;padding:8vh 16px 24px;">
     <div style="width:min(720px,96vw);border-radius:16px;background:#0f172a;border:1px solid rgba(56,189,248,0.48);box-shadow:0 24px 60px rgba(2,6,23,0.92);overflow:hidden;">
@@ -1726,6 +1766,70 @@
         } catch {}
         const top = buildChunks().find((c) => c.lower.includes(q.toLowerCase().split(/\s+/)[0] || ''));
         aiBox.textContent = top ? `${top.heading} (${top.rel}): ${top.body.slice(0, 280)}` : 'No direct match found in current guide chunks.';
+      });
+
+      // Embedded OpenAPI 3.1 Try-It Console in /portal
+      const tryModal = document.getElementById('dkPortalTryItModal');
+      const tryEp = document.getElementById('ptTryEndpoint');
+      const tryMethod = document.getElementById('ptTryMethod');
+      const tryUrl = document.getElementById('ptTryUrl');
+      const tryBody = document.getElementById('ptTryBody');
+      const tryAuth = document.getElementById('ptTryAuth');
+      const tryOut = document.getElementById('ptTryOut');
+      const tryLatency = document.getElementById('ptTryLatency');
+      document.getElementById('btnPortalOpenTryIt')?.addEventListener('click', () => {
+        tryModal?.classList.remove('hidden');
+      });
+      document.getElementById('btnClosePortalTryIt')?.addEventListener('click', () => tryModal?.classList.add('hidden'));
+      tryModal?.addEventListener('click', (e) => { if (e.target === tryModal) tryModal.classList.add('hidden'); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && tryModal && !tryModal.classList.contains('hidden')) tryModal.classList.add('hidden');
+      });
+      function syncTrySel() {
+        const parts = String(tryEp?.value || 'GET|/api/health|').split('|');
+        const mth = parts[0] || 'GET';
+        if (tryMethod) tryMethod.value = mth;
+        if (tryUrl) tryUrl.value = parts[1] || '/api/health';
+        if (tryBody) {
+          tryBody.value = parts.slice(2).join('|') || '';
+          tryBody.classList.toggle('hidden', mth === 'GET');
+        }
+      }
+      tryEp?.addEventListener('change', syncTrySel);
+      tryMethod?.addEventListener('change', () => tryBody?.classList.toggle('hidden', tryMethod.value === 'GET'));
+      document.getElementById('ptCopyTryCurl')?.addEventListener('click', () => {
+        const mth = tryMethod?.value || 'GET';
+        const u = tryUrl?.value || '/api/health';
+        const absUrl = u.startsWith('http') ? u : `${window.location.origin}${u}`;
+        const authHdr = tryAuth?.value ? ` -H "Authorization: Bearer ${tryAuth.value}"` : '';
+        const bodyArg = mth !== 'GET' && tryBody?.value ? ` -H "Content-Type: application/json" -d '${tryBody.value}'` : '';
+        navigator.clipboard?.writeText(`curl -X ${mth} "${absUrl}"${authHdr}${bodyArg}`).catch(() => {});
+        if (tryLatency) tryLatency.textContent = 'Copied cURL';
+      });
+      document.getElementById('ptRunTryIt')?.addEventListener('click', async () => {
+        const mth = tryMethod?.value || 'GET';
+        const u = tryUrl?.value || '/api/health';
+        const headers = {};
+        if (tryAuth?.value) headers.Authorization = `Bearer ${tryAuth.value}`;
+        const opts = { method: mth, headers };
+        if (mth !== 'GET' && tryBody?.value) {
+          headers['Content-Type'] = 'application/json';
+          opts.body = tryBody.value;
+        }
+        const t0 = performance.now();
+        if (tryLatency) tryLatency.textContent = 'Running...';
+        try {
+          const resp = await fetch(u, opts);
+          const ms = Math.round(performance.now() - t0);
+          const txt = await resp.text();
+          let pretty = txt;
+          try { pretty = JSON.stringify(JSON.parse(txt), null, 2); } catch {}
+          if (tryLatency) tryLatency.textContent = `HTTP ${resp.status} · ${ms}ms`;
+          if (tryOut) tryOut.textContent = pretty.slice(0, 6000);
+        } catch (err) {
+          if (tryLatency) tryLatency.textContent = 'Network Error';
+          if (tryOut) tryOut.textContent = String(err?.message || err);
+        }
       });
     })();
   </script>
