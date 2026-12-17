@@ -1660,6 +1660,25 @@
             modal?.classList.add('hidden');
             const tab = Array.from(document.querySelectorAll('#portalDocTabs .btn-pdoc')).find((b) => b.dataset.rel === item.rel);
             if (tab) tab.click();
+            const targetNorm = item.heading.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            setTimeout(() => {
+              const container = document.getElementById('portalDocRendered');
+              if (!container) return;
+              const headings = Array.from(container.querySelectorAll('h1, h2, h3, h4'));
+              const match = headings.find((h) => h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === targetNorm)
+                || headings.find((h) => h.textContent.toLowerCase().includes(targetNorm.split(' ')[0] || ''));
+              if (match) {
+                match.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const prevBg = match.style.backgroundColor;
+                const prevTransition = match.style.transition;
+                match.style.transition = 'background-color 0.4s ease';
+                match.style.backgroundColor = 'rgba(56, 189, 248, 0.25)';
+                setTimeout(() => {
+                  match.style.backgroundColor = prevBg;
+                  match.style.transition = prevTransition;
+                }, 1400);
+              }
+            }, 60);
           });
           resultsEl.appendChild(btn);
         });
