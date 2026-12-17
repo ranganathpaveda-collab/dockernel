@@ -258,7 +258,7 @@
           <option value="onshape">Onshape CAD</option>
           <option value="altium">Altium 365 / Nexar</option>
         </select>
-        <button type="button" id="dkBtnPullPlatform" class="btn btn-sm btn-primary">Pull Platform</button>
+        <button type="button" id="dkBtnPullPlatform" class="btn btn-sm btn-emerald">Sync &amp; Generate &rarr;</button>
       </div>
       <div id="dkStudioPlanWrap" class="hidden" style="width:100%;margin-top:6px;">
         <textarea id="dkStudioPlanInput" rows="2" placeholder="Paste your Document Plan or section outline (e.g. 1. Overview, 2. Setup, 3. Policies) — no code sync required..." style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#050814;color:#e2e8f0;font-size:12px;"></textarea>
@@ -691,7 +691,7 @@
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;"><input type="checkbox" id="dkOutputTargetEnabled" checked /> Enable Target</label>
               <button type="button" id="dkBtnSaveOutputMatrix" class="btn btn-sm btn-primary">Save Output Matrix</button>
-              <button type="button" id="dkBtnDispatchOutputs" class="btn btn-sm btn-emerald">Dispatch Outputs</button>
+              <button type="button" id="dkBtnDispatchOutputs" class="btn btn-sm btn-emerald">Dispatch &amp; Publish &rarr;</button>
               <span id="dkOutputMatrixStatus" style="font-size:11px;color:#94a3b8;"></span>
             </div>
           </div>
@@ -1624,13 +1624,37 @@
       });
 
       document.getElementById('dkBtnDispatchOutputs')?.addEventListener('click', async () => {
+        const roleHdr = document.getElementById('dkStudioRoleSelect')?.value || 'Technical Writer';
+        if (statusEl) statusEl.textContent = 'Saving & dispatching...';
+        const enabledFormats = box ? Array.from(box.querySelectorAll('.dk-out-fmt-cb:checked')).map((c) => c.value) : undefined;
+        const tid = sel?.value || 'client-portal';
+        await fetch('/api/workspace/output-targets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': roleHdr },
+          body: JSON.stringify({
+            wsSlug,
+            enabledFormats,
+            targets: { [tid]: { enabled: Boolean(enabledCb?.checked), destination: destInput?.value?.trim() || '' } },
+          }),
+        }).catch(() => {});
         const r = await fetch('/api/workspace/output-targets/dispatch', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': document.getElementById('dkStudioRoleSelect')?.value || 'Technical Writer' },
+          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': roleHdr },
           body: JSON.stringify({ wsSlug }),
         });
         const data = await r.json().catch(() => ({}));
-        if (statusEl) statusEl.textContent = r.ok && data?.ok ? `Dispatched to ${data.dispatched} enabled target(s)` : (data?.error || 'Dispatch failed');
+        if (!statusEl) return;
+        if (!r.ok || !data?.ok) {
+          statusEl.textContent = data?.error || 'Dispatch failed';
+          return;
+        }
+        const links = [];
+        for (const resItem of data.results || []) {
+          if (resItem.prUrl) links.push(`<a href="${resItem.prUrl}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;text-decoration:underline;">GitHub PR #${resItem.prNumber || ''} &#8599;</a>`);
+          else if (resItem.targetId === 'client-portal' && resItem.status === 'synced') links.push(`<a href="/w/${encodeURIComponent(wsSlug)}/portal" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;">Client Portal &#8599;</a>`);
+          else if (resItem.targetId === 'custom-domain' && resItem.url) links.push(`<a href="${resItem.url}" target="_blank" rel="noopener noreferrer" style="color:#a5f3fc;text-decoration:underline;">${resItem.url.replace(/^https?:\/\//, '')} &#8599;</a>`);
+        }
+        statusEl.innerHTML = `Dispatched to ${data.dispatched} target(s)` + (links.length ? ` · ${links.join(' · ')}` : '');
       });
 
       loadMatrix();
