@@ -361,49 +361,25 @@
           </table>
         </div>
 
-        <!-- Doc Engagement Heatmap & Zero-Result Searches -->
-        <div class="dk-panel-header dk-mt">
-          <div>
-            <h2>Doc-Level Engagement Heatmap &amp; Search Gaps</h2>
-            <p class="dk-panel-sub">Top viewed guides, average read time, and zero-result client searches.</p>
-          </div>
-        </div>
-        <div id="heatmapBox" class="dk-invites-list"></div>
-        <div id="zeroSearchBox" class="dk-doc-path" style="margin-top:8px;"></div>
+        <!-- Doc Engagement Heatmap & Zero-Result Searches (Collapsed by Default) -->
+        <details class="dk-auto-card dk-mt">
+          <summary style="cursor:pointer;font-size:14px;font-weight:700;color:#e0f2fe;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>Doc-Level Engagement Heatmap &amp; Search Gaps</span>
+            <span style="font-size:11px;color:#38bdf8;">Expand &#9662;</span>
+          </summary>
+          <p class="dk-panel-sub" style="margin-top:6px;">Top viewed guides, average read time, and zero-result client searches.</p>
+          <div id="heatmapBox" class="dk-invites-list"></div>
+          <div id="zeroSearchBox" class="dk-doc-path" style="margin-top:8px;"></div>
+        </details>
 
-        <div id="releasesSection" class="dk-mt">
-          <div class="dk-panel-header">
-            <div>
-              <h2>Versioned Releases &amp; Portal Control</h2>
-              <p class="dk-panel-sub">Publish, revoke client access, or rollback to any prior release snapshot.</p>
-            </div>
-          </div>
-          <div class="dk-table-wrap">
-            <table class="dk-table">
-              <thead>
-                <tr>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th>Docs</th>
-                  <th>Governance</th>
-                </tr>
-              </thead>
-              <tbody id="releasesBody">
-                <tr><td colspan="4" class="dk-empty">Loading releases...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- AI Video-to-MDX Extractor & Screen Recorder -->
-        <div class="dk-auto-card dk-mt">
-          <div class="dk-panel-header" style="margin-bottom:8px;">
-            <div>
-              <h2 style="font-size:15px;">AI Video-to-MDX Extractor &amp; Screen Recorder</h2>
-              <p class="dk-panel-sub">Upload a product recording or capture your screen to extract keyframes &amp; <code>08-product-user-guide.mdx</code>.</p>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <!-- AI Video-to-MDX Extractor & Screen Recorder (Collapsed by Default) -->
+        <details class="dk-auto-card dk-mt">
+          <summary style="cursor:pointer;font-size:14px;font-weight:700;color:#e0f2fe;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>AI Video-to-MDX Extractor &amp; Screen Recorder</span>
+            <span style="font-size:11px;color:#38bdf8;">Expand &#9662;</span>
+          </summary>
+          <p class="dk-panel-sub" style="margin-top:6px;">Upload a product recording or capture your screen to extract keyframes &amp; <code>08-product-user-guide.mdx</code>.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
             <input id="videoUploadInput" type="file" accept="video/*" style="font-size:11px;color:#cbd5e1;" />
             <button type="button" id="btnStartScreenRec" class="dk-btn-ghost-sm">Record Screen</button>
             <button type="button" id="btnExtractVideoMdx" class="dk-btn-emerald-sm">Extract Video to MDX</button>
@@ -412,7 +388,7 @@
           <video id="videoPreviewEl" controls style="display:none;width:100%;max-height:180px;border-radius:10px;margin-top:8px;"></video>
           <div id="videoFramesGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;"></div>
           <pre id="videoMdxOutput" style="display:none;margin-top:8px;padding:10px;border-radius:8px;background:#040711;color:#a5f3fc;font-size:11px;white-space:pre-wrap;max-height:140px;overflow:auto;"></pre>
-        </div>
+        </details>
 
       </div>
 
@@ -489,24 +465,30 @@
           <div class="dk-empty">No open change requests.</div>
         </div>
 
-        <div class="dk-panel-header dk-mt">
-          <h3>Self-Learning &amp; Auto-Upgrade</h3>
-        </div>
-        <div id="learningCard" class="dk-invite-form" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:12px;">Engine <span id="learnVerBadge">v2.5.0</span></strong>
-            <label class="dk-check-label"><input type="checkbox" id="chkAutoUpgrade" checked /><span>Auto-Upgrade</span></label>
+        <details class="dk-auto-card dk-mt">
+          <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:#e0f2fe;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>Self-Learning &amp; Auto-Upgrade</span>
+            <span style="font-size:11px;color:#38bdf8;">Expand &#9662;</span>
+          </summary>
+          <div id="learningCard" class="dk-invite-form" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12px;">Engine <span id="learnVerBadge">v2.5.0</span></strong>
+              <label class="dk-check-label"><input type="checkbox" id="chkAutoUpgrade" checked /><span>Auto-Upgrade</span></label>
+            </div>
+            <div id="learnSummaryText" class="dk-doc-path">Learning preferred preset, reviewer rules &amp; doc patterns...</div>
+            <button type="button" id="btnApplyAutoUpgrade" class="dk-btn-emerald-sm">Apply Learned Upgrades Now</button>
           </div>
-          <div id="learnSummaryText" class="dk-doc-path">Learning preferred preset, reviewer rules &amp; doc patterns...</div>
-          <button type="button" id="btnApplyAutoUpgrade" class="dk-btn-emerald-sm">Apply Learned Upgrades Now</button>
-        </div>
+        </details>
 
-        <div class="dk-panel-header dk-mt">
-          <h3>Recent Audit Trail</h3>
-        </div>
-        <div id="auditList" class="dk-audit-list">
-          <div class="dk-empty">Loading audit events...</div>
-        </div>
+        <details class="dk-auto-card dk-mt">
+          <summary style="cursor:pointer;font-size:13.5px;font-weight:700;color:#e0f2fe;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>Recent Audit Trail</span>
+            <span style="font-size:11px;color:#38bdf8;">Expand &#9662;</span>
+          </summary>
+          <div id="auditList" class="dk-audit-list" style="margin-top:10px;">
+            <div class="dk-empty">Loading audit events...</div>
+          </div>
+        </details>
       </aside>
 
       <!-- Full-Width Bottom Row: Sync, Widget & Platform Connectors (Zero Gap) -->
@@ -630,6 +612,29 @@
     <!-- TAB 2: CLIENT PORTAL, BRANDING, ACCEPTANCE & CLIENT BILLING -->
     <section id="tab-client-portal" class="dk-main-grid dk-tab-panel hidden">
       <div class="dk-panel">
+        <div id="releasesSection" style="margin-bottom:18px;">
+          <div class="dk-panel-header">
+            <div>
+              <h2>Versioned Releases &amp; Portal Control</h2>
+              <p class="dk-panel-sub">Publish, revoke client access, or rollback to any prior release snapshot.</p>
+            </div>
+          </div>
+          <div class="dk-table-wrap">
+            <table class="dk-table">
+              <thead>
+                <tr>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>Docs</th>
+                  <th>Governance</th>
+                </tr>
+              </thead>
+              <tbody id="releasesBody">
+                <tr><td colspan="4" class="dk-empty">Loading releases...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
         <div class="dk-panel-header">
           <div>
             <h2>Branded Client Deliverables &amp; Sign-Off</h2>

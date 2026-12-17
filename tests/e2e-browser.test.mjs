@@ -292,12 +292,14 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const inviteUrlVal = await page.inputValue('#inviteResultUrl');
     assert.match(inviteUrlVal, /\/invite\?token=dk_inv_.*role=Client/);
 
-    // Revoke v1.2.0 release from dashboard
+    // Revoke v1.2.0 release from Releases & Portal tab
+    await page.click('.dk-nav-tab[data-tab="client-portal"]');
     const revokeBtn = page.locator('.btn-revoke-rel[data-version="v1.2.0"]');
     if ((await revokeBtn.count()) > 0) {
       await revokeBtn.first().click();
       await page.waitForFunction(() => document.body.innerText.includes('Revoked'));
     }
+    await page.click('.dk-nav-tab[data-tab="overview"]');
 
     // Open in Studio directly from Working Docs table
     const openStudioLink = page.locator('#workingDocsBody a:has-text("Open in Studio")').first();
