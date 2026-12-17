@@ -1,6 +1,6 @@
 {
   "name": "dockernel",
-  "version": "0.1.73",
+  "version": "0.1.70",
   "description": "DocKernel — The local-first documentation engine that proves your product works. Standalone engine & 3-pane Studio workspace.",
   "type": "module",
   "bin": {

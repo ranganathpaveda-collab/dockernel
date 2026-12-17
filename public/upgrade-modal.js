@@ -165,7 +165,7 @@
     if (cc && countryEl && COUNTRY_RATES[cc] && !window.__dkUserTouchedBilling) {
       countryEl.value = cc;
       if (curEl) curEl.value = cc === 'IN' ? 'INR' : 'USD';
-      if (banner) banner.textContent = `Detected location: ${cc} · Suggested ${cc === 'IN' ? 'INR (Razorpay)' : 'USD (Stripe)'} + ${COUNTRY_RATES[cc].label}`;
+      if (banner) banner.textContent = `Detected location: ${cc} · Suggested ${cc === 'IN' ? 'INR (Razorpay)' : 'USD (Razorpay International)'} + ${COUNTRY_RATES[cc].label}`;
       recalcSummary();
     } else if (banner) {
       banner.textContent = 'Select your billing country to preview exact local tax & Final Net Pay.';

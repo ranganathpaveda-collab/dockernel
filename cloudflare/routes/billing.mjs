@@ -277,7 +277,7 @@ export async function createCheckoutSession({ body = {}, env = {}, kvGetJson, kv
 
   const receipt = `dk_${wsCheck.wsSlug}_${Date.now().toString(36)}`;
   const billingMode = String(body.billingMode || 'auto_debit') === 'monthly_invoice' ? 'monthly_invoice' : 'auto_debit';
-  const useRazorpay = calc.currency === 'INR' || body.gateway === 'razorpay' || (Boolean(env.RAZORPAY_KEY_ID) && !env.STRIPE_SECRET_KEY);
+  const useRazorpay = true; // Platform billing uses Razorpay (INR & International USD via Cards, UPI, Link, Bank Accounts)
 
   if (useRazorpay) {
     if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) {
@@ -1013,7 +1013,7 @@ export function buildInvoiceReceiptHtml({ invoice = {}, wsSlug = 'default', auto
     <div class="meta">
       <div><strong>Billed To / Client</strong>${esc(invoice.clientName || wsSlug)}${invoice.clientEmail ? ` (${esc(invoice.clientEmail)})` : ''}</div>
       <div><strong>Payment Date (UTC)</strong>${esc(paidDate)}</div>
-      <div><strong>Gateway &amp; Reference</strong>${esc(String(invoice.paymentProvider || invoice.gatewayProvider || 'Razorpay/Stripe').toUpperCase())} · <code>${esc(invoice.providerRef || invoice.gatewayOrderId || invNo)}</code></div>
+      <div><strong>Gateway &amp; Reference</strong>${esc(String(invoice.paymentProvider || invoice.gatewayProvider || 'Razorpay').toUpperCase())} · <code>${esc(invoice.providerRef || invoice.gatewayOrderId || invNo)}</code></div>
       <div><strong>Tax ID / GSTIN / VAT</strong>${esc(invoice.gstin || 'N/A')}</div>
     </div>
     <table>
