@@ -182,6 +182,45 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
         return sendJson(res, 200, getRegionalComplianceProfile(country));
       }
 
+      if (pathname === '/api/auth/session' && req.method === 'GET') {
+        const cookieHeader = String(req.headers.cookie || '');
+        const match = cookieHeader.match(/(?:^|;\s*)dk_session=([^;]+)/);
+        if (!match) return sendJson(res, 200, { ok: true, authenticated: false, ttlDays: 30 });
+        try {
+          const decoded = JSON.parse(Buffer.from(decodeURIComponent(match[1]), 'base64url').toString('utf8'));
+          if (decoded?.email && (!decoded.expiresAt || Number(decoded.expiresAt) > Date.now())) {
+            const nextExp = Date.now() + 30 * 24 * 60 * 60 * 1000;
+            const refreshed = { ...decoded, expiresAt: nextExp, keepLoggedIn: true };
+            res.setHeader('Set-Cookie', `dk_session=${encodeURIComponent(Buffer.from(JSON.stringify(refreshed)).toString('base64url'))}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax`);
+            return sendJson(res, 200, { ok: true, authenticated: true, ttlDays: 30, expiresAt: nextExp, session: refreshed });
+          }
+        } catch {}
+        return sendJson(res, 200, { ok: true, authenticated: false, ttlDays: 30 });
+      }
+
+      if (pathname === '/api/auth/profile' && req.method === 'POST') {
+        const body = await readJsonBody(req).catch(() => ({}));
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!email) return sendJson(res, 400, { ok: false, error: 'Email required' });
+        const nextExp = Date.now() + 30 * 24 * 60 * 60 * 1000;
+        const sess = {
+          email,
+          name: body.name || email.split('@')[0],
+          orgName: body.org || 'Organization',
+          wsSlug: body.wsSlug || 'default',
+          role: body.role || 'Technical Lead',
+          expiresAt: nextExp,
+          keepLoggedIn: true,
+        };
+        res.setHeader('Set-Cookie', `dk_session=${encodeURIComponent(Buffer.from(JSON.stringify(sess)).toString('base64url'))}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax`);
+        return sendJson(res, 200, { ok: true, profile: sess, expiresAt: nextExp, ttlDays: 30 });
+      }
+
+      if (pathname === '/api/auth/logout' && req.method === 'POST') {
+        res.setHeader('Set-Cookie', 'dk_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+        return sendJson(res, 200, { ok: true, loggedOut: true });
+      }
+
       if (pathname === '/api/presets' && req.method === 'GET') {
         return sendJson(res, 200, { presets: getIndustryPresets() });
       }

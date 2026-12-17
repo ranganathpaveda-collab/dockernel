@@ -2094,13 +2094,22 @@ els.insertProofBtn.addEventListener('click', () => {
     gateSubmit.addEventListener('click', () => {
       const name = (document.getElementById('studioGateName')?.value || '').trim() || 'Workspace Member';
       const org = (document.getElementById('studioGateOrg')?.value || '').trim() || 'Organization';
+      const email = `${name.toLowerCase().replace(/\s+/g, '.')}@dockernel.local`;
+      const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
       localStorage.setItem('dockernel_user_session', JSON.stringify({
         name,
         accountType: 'Organization',
         orgName: org,
-        email: `${name.toLowerCase().replace(/\s+/g, '.')}@dockernel.local`,
+        email,
         signedInAt: new Date().toISOString(),
+        expiresAt,
+        keepLoggedIn: true,
       }));
+      fetch('/api/auth/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, name, org, wsSlug: wsSlugParam, role: 'Technical Lead', onboarded: true }),
+      }).catch(() => {});
       syncStudioAuth();
       showToast('Signed in to DocKernel Studio');
     });
@@ -2112,6 +2121,7 @@ els.insertProofBtn.addEventListener('click', () => {
   });
   els.studioLogoutBtn.addEventListener('click', () => {
     localStorage.removeItem('dockernel_user_session');
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     syncStudioAuth();
     showToast('Logged out');
   });

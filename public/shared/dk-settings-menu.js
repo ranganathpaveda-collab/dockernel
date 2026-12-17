@@ -24,15 +24,38 @@
 
   function getSession() {
     try {
-      const raw = localStorage.getItem('dk_session') || localStorage.getItem('dockernel_session');
+      const raw =
+        localStorage.getItem('dockernel_user_session') ||
+        localStorage.getItem('dk_session') ||
+        localStorage.getItem('dockernel_session');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && (parsed.email || parsed.token || parsed.user)) return parsed;
+        if (parsed && (!parsed.expiresAt || Number(parsed.expiresAt) > Date.now())) {
+          if (parsed.email || parsed.token || parsed.user || parsed.name) {
+            // Sliding 30-day refresh on active use
+            const refreshed = { ...parsed, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, keepLoggedIn: true };
+            try { localStorage.setItem('dockernel_user_session', JSON.stringify(refreshed)); } catch {}
+            return refreshed;
+          }
+        }
       }
     } catch {}
     const email = localStorage.getItem('dk_user_email') || '';
     const token = localStorage.getItem('dk_auth_token') || '';
     return email || token ? { email, token } : null;
+  }
+
+  async function hydrateLongSession() {
+    if (getSession()) return;
+    try {
+      const r = await fetch('/api/auth/session');
+      const data = await r.json().catch(() => ({}));
+      if (data?.authenticated && data.session) {
+        try { localStorage.setItem('dockernel_user_session', JSON.stringify(data.session)); } catch {}
+        if (data.session.role) setActiveRole(data.session.role);
+        renderMenuState();
+      }
+    } catch {}
   }
 
   function getActiveRole() {
@@ -59,6 +82,7 @@
     if (pill) pill.textContent = `Role: ${role}`;
     window.dispatchEvent(new CustomEvent('dockernel:role-changed', { detail: { role } }));
     renderMenuState();
+    hydrateLongSession();
   }
 
   function getWsSlug() {
@@ -182,7 +206,7 @@
     try {
       await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     } catch {}
-    ['dk_session', 'dockernel_session', 'dk_user_email', 'dk_auth_token'].forEach((k) => {
+    ['dockernel_user_session', 'dk_session', 'dockernel_session', 'dk_user_email', 'dk_auth_token'].forEach((k) => {
       try { localStorage.removeItem(k); } catch {}
     });
     const existingLogoutBtn = document.getElementById('studioLogoutBtn') || document.getElementById('logoutHomeBtn');
@@ -283,6 +307,7 @@
     });
 
     renderMenuState();
+    hydrateLongSession();
   }
 
   if (document.readyState === 'loading') {

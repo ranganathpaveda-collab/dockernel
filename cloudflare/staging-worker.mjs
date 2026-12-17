@@ -4179,6 +4179,83 @@ export default {
     }
 
     // Real Google OAuth 2.0 URL & Callback (uses env.GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET when configured)
+    const SESSION_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
+    async function signSessionCookieValue(email, expiresAtMs) {
+      const secret = String(env?.SESSION_SECRET || env?.GOOGLE_CLIENT_SECRET || 'dockernel-edge-session-v1');
+      const payload = `${email}|${expiresAtMs}`;
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+      const hex = Array.from(new Uint8Array(mac)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      return `${btoa(payload)}.${hex}`;
+    }
+    async function verifySessionCookieValue(cookieVal) {
+      const parts = String(cookieVal || '').split('.');
+      if (parts.length !== 2) return null;
+      let payload = '';
+      try { payload = atob(parts[0]); } catch { return null; }
+      const [email, expStr] = payload.split('|');
+      const exp = Number(expStr || 0);
+      if (!email || !Number.isFinite(exp) || Date.now() > exp) return null;
+      const expected = await signSessionCookieValue(email, exp);
+      if (expected !== cookieVal) return null;
+      return { email, expiresAt: exp };
+    }
+    function formatSessionSetCookie(val, maxAgeSec) {
+      const domainAttr = url.hostname.endsWith('techwrittech.com') ? '; Domain=techwrittech.com' : '';
+      const secureAttr = url.protocol === 'https:' ? '; Secure' : '';
+      return `dk_session=${val}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax${domainAttr}${secureAttr}`;
+    }
+    function readCookie(name) {
+      const raw = request.headers.get('cookie') || '';
+      for (const part of raw.split(';')) {
+        const idx = part.indexOf('=');
+        if (idx > -1 && part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim();
+      }
+      return '';
+    }
+
+    if (pathname === '/api/auth/session' && request.method === 'GET') {
+      const parsed = await verifySessionCookieValue(readCookie('dk_session'));
+      if (!parsed) return jsonRes({ ok: true, authenticated: false, ttlDays: 30 });
+      const prof = await kvGetJson(env, `user_profile:${parsed.email}`, null);
+      const nextExp = Date.now() + SESSION_TTL_SEC * 1000;
+      const refreshed = await signSessionCookieValue(parsed.email, nextExp);
+      return new Response(JSON.stringify({
+        ok: true,
+        authenticated: true,
+        ttlDays: 30,
+        expiresAt: nextExp,
+        session: {
+          email: parsed.email,
+          name: prof?.name || parsed.email.split('@')[0],
+          orgName: prof?.org || 'Organization',
+          wsSlug: prof?.wsSlug || 'default',
+          accountType: prof?.accountType || 'organization',
+          role: prof?.role || 'Technical Lead',
+          expiresAt: nextExp,
+          keepLoggedIn: true,
+        },
+      }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Set-Cookie': formatSessionSetCookie(refreshed, SESSION_TTL_SEC),
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
+
+    if (pathname === '/api/auth/logout' && request.method === 'POST') {
+      return new Response(JSON.stringify({ ok: true, loggedOut: true }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Set-Cookie': formatSessionSetCookie('', 0),
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
+
     if (pathname === '/api/auth/profile') {
       if (request.method === 'GET') {
         const email = (url.searchParams.get('email') || '').trim().toLowerCase();
@@ -4201,7 +4278,16 @@ export default {
           updatedAt: new Date().toISOString(),
         };
         await kvPutJson(env, `user_profile:${email}`, prof);
-        return jsonRes({ ok: true, profile: prof });
+        const nextExp = Date.now() + SESSION_TTL_SEC * 1000;
+        const cookieVal = await signSessionCookieValue(email, nextExp);
+        return new Response(JSON.stringify({ ok: true, profile: prof, expiresAt: nextExp, ttlDays: 30 }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Set-Cookie': formatSessionSetCookie(cookieVal, SESSION_TTL_SEC),
+            ...SECURITY_HEADERS,
+          },
+        });
       }
     }
 
@@ -4251,7 +4337,12 @@ export default {
         ws: existing?.wsSlug || '',
         role: existing?.role || 'Technical Lead',
       });
-      return Response.redirect(`${url.origin}/dashboard?${params.toString()}`, 302);
+      const headers = new Headers({ Location: `${url.origin}/dashboard?${params.toString()}` });
+      if (email) {
+        const cookieVal = await signSessionCookieValue(email, Date.now() + SESSION_TTL_SEC * 1000);
+        headers.set('Set-Cookie', formatSessionSetCookie(cookieVal, SESSION_TTL_SEC));
+      }
+      return new Response(null, { status: 302, headers });
     }
 
     // Razorpay Webhook Seat-Sync (verifies HMAC-SHA256 when RAZORPAY_WEBHOOK_SECRET is configured)
