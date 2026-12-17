@@ -391,8 +391,12 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
           version: body.version,
           webhookUrl: body.webhookUrl,
           schedule: body.schedule,
+          selectedDocs: body.selectedDocs,
+          strictConsistency: Boolean(body.strictConsistency),
+          overrideConsistency: Boolean(body.overrideConsistency),
+          actorRole: req.headers['x-dockernel-role'] || body.role || '',
         });
-        return sendJson(res, 200, resDel);
+        return sendJson(res, resDel.blocked ? 409 : 200, resDel);
       }
 
       if (pathname === '/api/workspace/audit' && req.method === 'GET') {

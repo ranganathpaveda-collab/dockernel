@@ -5,6 +5,7 @@ import { loadOrgPolicy } from './policy-engine.mjs';
 import { exportDocxManual } from './docx-exporter.mjs';
 import { listVideoGuides, generateSignedAttestation } from './video-guides.mjs';
 import { buildOpenApi31Spec, buildJsonSchemaBundle, buildRetrievalChunksJsonl, buildFrameworkConfig } from './spec-exporter.mjs';
+import { auditCrossGuideConsistency } from './cross-guide-consistency.mjs';
 
 function renderMermaidToSvg(code) {
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -685,6 +686,7 @@ export async function exportAllFormats(rootDir) {
     'docs/retrieval-chunks.jsonl',
     `docs/${fwCfg.fileName}`,
   ];
+  const consistencyReport = auditCrossGuideConsistency(docsMap);
   const attestation = await generateSignedAttestation(resolvedRoot);
   exported.push('docs/attestation.json');
 
@@ -742,5 +744,7 @@ export async function exportAllFormats(rootDir) {
   return {
     exported,
     docCount: mdFiles.length,
+    consistencyReport,
+    gatePassed: consistencyReport.gatePassed,
   };
 }

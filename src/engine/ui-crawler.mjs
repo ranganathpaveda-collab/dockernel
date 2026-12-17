@@ -119,7 +119,19 @@ export async function crawlUiWalkthrough(opts) {
         .map((el) => el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('name') || el.tagName.toLowerCase())
         .filter(Boolean)
         .slice(0, 20);
-      return { title, headings, buttons, inputs };
+      const wcagWarnings = [];
+      const vp = document.querySelector('meta[name="viewport"]')?.getAttribute('content') || '';
+      if (/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?(?:\s*,|$)/i.test(vp)) {
+        wcagWarnings.push('Viewport meta disables pinch-to-zoom (WCAG 2.1 AA 1.4.4)');
+      }
+      if (!document.querySelector('h1')) {
+        wcagWarnings.push('Missing <h1> landmark on page');
+      }
+      const missingAlt = document.querySelectorAll('img:not([alt])').length;
+      if (missingAlt > 0) {
+        wcagWarnings.push(`${missingAlt} image(s) missing alt attribute`);
+      }
+      return { title, headings, buttons, inputs, wcagWarnings };
     });
 
     const stepCaptures = [];

@@ -53,6 +53,7 @@ import { buildFullProductGuide } from '../src/engine/product-guide-builder.mjs';
 import { buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
 import { build4kVisualArtifact } from '../src/engine/visual-renderer.mjs';
 import { redactSensitiveData } from '../src/engine/redactor.mjs';
+import { auditCrossGuideConsistency } from '../src/engine/cross-guide-consistency.mjs';
 import {
   checkWorkspaceCreationLimit,
   createCheckoutSession,
@@ -1741,6 +1742,20 @@ export default {
       }
       if (pathname === '/api/workspace/deliverable/republish' && request.method === 'POST') {
         const nextVer = body.version || 'v2.4.1';
+        const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+        const docsSource = st.docs || DEMO_FILES;
+        const selectedKeys = Array.isArray(body.selectedDocs) && body.selectedDocs.length
+          ? body.selectedDocs.filter((k) => k in docsSource)
+          : Object.keys(docsSource);
+        const docsForAudit = Object.fromEntries(selectedKeys.map((k) => [k, docsSource[k]]));
+        const consistencyReport = auditCrossGuideConsistency(docsForAudit, {
+          strictConsistency: Boolean(body.strictConsistency),
+          override: Boolean(body.overrideConsistency),
+          overrideRole: request.headers.get('x-dockernel-role') || body.role || '',
+        });
+        if (body.strictConsistency && !consistencyReport.gatePassed) {
+          return jsonRes({ ok: false, code: 'CONSISTENCY_GATE_FAILED', gatePassed: false, consistencyReport }, 409, true);
+        }
         const list = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
         let resolvedCount = 0;
         const updated = list.map((it) => {
@@ -1752,14 +1767,13 @@ export default {
         });
         await kvPutJson(env, `ws:${wsSlug}:portal_requests`, updated);
         if (Array.isArray(body.selectedDocs)) {
-          const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
           st.selectedDocs = body.selectedDocs;
           await kvPutJson(env, `ws_state:${wsSlug}`, st);
         }
         await saveReleaseSnapshot(env, wsSlug, nextVer, 'published', body.notes || `Republished ${nextVer}`);
-        const rec = { status: 'republished', version: nextVer, selectedDocs: Array.isArray(body.selectedDocs) ? body.selectedDocs : null, republishedAt: new Date().toISOString() };
+        const rec = { status: 'republished', version: nextVer, selectedDocs: Array.isArray(body.selectedDocs) ? body.selectedDocs : null, gatePassed: consistencyReport.gatePassed, republishedAt: new Date().toISOString() };
         await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
-        return jsonRes({ ok: true, valid: true, ...rec, resolvedCount, requests: updated });
+        return jsonRes({ ok: true, valid: true, ...rec, consistencyReport, resolvedCount, requests: updated });
       }
       if (pathname === '/api/workspace/deliverable/rollback' && request.method === 'POST') {
         const targetVer = body.version || 'v2.4.0';

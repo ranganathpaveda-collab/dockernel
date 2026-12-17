@@ -222,7 +222,7 @@
       </div>
     </section>
 
-    <div id="dkStudioContextBar" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(165,243,252,0.18);background:rgba(8,14,32,0.86);font-size:12px;">
+    <div id="dkStudioContextBar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-top:1px solid rgba(165,243,252,0.18);background:rgba(8,14,32,0.86);font-size:12px;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <span id="dkStudioBlockBadge" class="pill" style="background:rgba(99,102,241,0.2);border-color:rgba(129,140,248,0.45);color:#c7d2fe;">Doc Block: Software Docs</span>
         <span id="dkStudioComplianceBadge" class="pill" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#6ee7b7;">Compliance: OWASP / SOC2 / OpenAPI</span>
@@ -239,6 +239,7 @@
         </select>
         <select id="dkStudioPackMode" aria-label="Input Mode" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
           <option value="scratch">Mode: From Scratch</option>
+          <option value="plan">Mode: Document Plan Only</option>
           <option value="upload">Mode: Upload Doc / Spec</option>
           <option value="sync">Mode: Sync Code / URL</option>
         </select>
@@ -257,6 +258,13 @@
           <option value="altium">Altium 365 / Nexar</option>
         </select>
         <button type="button" id="dkBtnPullPlatform" class="btn btn-sm btn-primary">Pull Platform</button>
+      </div>
+      <div id="dkStudioPlanWrap" class="hidden" style="width:100%;margin-top:6px;">
+        <textarea id="dkStudioPlanInput" rows="2" placeholder="Paste your Document Plan or section outline (e.g. 1. Overview, 2. Setup, 3. Policies) — no code sync required..." style="width:100%;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#050814;color:#e2e8f0;font-size:12px;"></textarea>
+      </div>
+      <div id="dkPoliteInputPrompt" class="hidden" style="width:100%;margin-top:6px;padding:8px 12px;border-radius:8px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.12);color:#e0f2fe;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <span id="dkPoliteInputText" style="font-size:12px;"></span>
+        <div id="dkPoliteInputActions" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
       </div>
       <div id="dkStudioUrlScanner" class="hidden" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <input id="dkStudioProductUrl" type="url" placeholder="https://yourproduct.com" aria-label="Product URL for Policies" style="padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;min-width:210px;font-size:11.5px;" />
@@ -1622,6 +1630,8 @@
 
     modeSel?.addEventListener('change', () => {
       if (fileInp) fileInp.classList.toggle('hidden', modeSel.value !== 'upload');
+      const pw = document.getElementById('dkStudioPlanWrap');
+      if (pw) pw.classList.toggle('hidden', modeSel.value !== 'plan');
     });
 
     async function parseUploadedFileForStudio(file) {
@@ -1658,6 +1668,7 @@
 
     document.getElementById('dkBtnGenBlockPack')?.addEventListener('click', async () => {
       const mode = modeSel?.value || 'scratch';
+      const documentPlan = document.getElementById('dkStudioPlanInput')?.value || '';
       const packs = BLOCK_DOC_PACKS[activeBlock] || BLOCK_DOC_PACKS.custom;
       const packId = packSel?.value || packs[0]?.id || 'adr';
       const industry = document.getElementById('presetSelect')?.value || q.get('preset') || 'all-purpose';
@@ -1684,8 +1695,60 @@
         clientName,
         productUrl,
         uploadedContent,
+        documentPlan,
         scanSignals,
       });
+      const politeBox = document.getElementById('dkPoliteInputPrompt');
+      const politeTxt = document.getElementById('dkPoliteInputText');
+      const politeActs = document.getElementById('dkPoliteInputActions');
+      if (politeBox && politeTxt && politeActs) {
+        if (res?.needsInput) {
+          politeTxt.textContent = res.politePrompt;
+          politeActs.innerHTML = '';
+          for (const opt of res.suggestedOptions || []) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-primary';
+            b.textContent = opt.label;
+            b.addEventListener('click', () => {
+              if (opt.mode && modeSel) {
+                modeSel.value = opt.mode;
+                modeSel.dispatchEvent(new Event('change'));
+              } else if (opt.action === 'fillPlan') {
+                const pi = document.getElementById('dkStudioPlanInput');
+                if (pi) pi.value = opt.samplePlan || '';
+                document.getElementById('dkBtnGenBlockPack')?.click();
+              } else if (opt.action === 'openFilePicker') {
+                fileInp?.click();
+              } else if (opt.action === 'runScan') {
+                document.getElementById('scanBtn')?.click();
+              }
+            });
+            politeActs.appendChild(b);
+          }
+          politeBox.classList.remove('hidden');
+        } else if (Array.isArray(res?.batchGuides) && res.batchGuides.length > 1) {
+          politeTxt.textContent = `Generated ${res.batchGuides.length} guides from your Document Plan batch (no code sync needed):`;
+          politeActs.innerHTML = '';
+          for (const g of res.batchGuides) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-sm btn-emerald';
+            b.textContent = g.guideId;
+            b.addEventListener('click', () => {
+              const ed = document.getElementById('editorArea');
+              if (ed) {
+                ed.value = g.mdx;
+                ed.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            });
+            politeActs.appendChild(b);
+          }
+          politeBox.classList.remove('hidden');
+        } else {
+          politeBox.classList.add('hidden');
+        }
+      }
       const editor = document.getElementById('editorArea');
       if (editor && res?.mdx) {
         editor.value = res.mdx;

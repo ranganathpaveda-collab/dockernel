@@ -632,6 +632,9 @@ test('inspectProductUrlForPolicies trims at word boundary, emits DPDP Grievance 
     assert.match(dpdpOut.payload.cookieConsentSnippet, /data-region="dpdp"/);
     assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /Drop-In Cookie Consent Banner \(CMP\)/);
     assert.match(dpdpOut.payload.drafts['docs/07-security-auth-compliance.mdx'], /Credits & Refunds/);
+    assert.match(dpdpOut.payload.drafts['docs/14-terms-dpa-aup.mdx'], /Eligibility & Accounts/);
+    assert.match(dpdpOut.payload.drafts['docs/14-terms-dpa-aup.mdx'], /Accessibility Support Contact/);
+    assert.ok(dpdpOut.payload.accessibilityAudit.warnings.some((w) => /<h1>/i.test(w)));
 
     const subOut = await inspectProductUrlForPolicies({
       productUrl: 'https://example.com',
@@ -640,6 +643,7 @@ test('inspectProductUrlForPolicies trims at word boundary, emits DPDP Grievance 
       billingModel: 'subscription',
     });
     assert.match(subOut.payload.drafts['docs/07-security-auth-compliance.mdx'], /Refunds & Cancellations/);
+    assert.match(subOut.payload.drafts['docs/14-terms-dpa-aup.mdx'], /Subscriptions & Store Channels/);
   } finally {
     globalThis.fetch = origFetch;
   }

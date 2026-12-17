@@ -263,3 +263,43 @@ test('autoFormatAndFixDoc fixes spelling, duplicate words, HTML entities, and ad
   assert.match(fixed, /## Reference Links & Resources/);
   assert.equal(auditDocumentHygiene(fixed).passed, true);
 });
+
+test('Blocks 1-4 support Document Plan Only (no code sync) and polite missing-input guidance', () => {
+  const plan = '1. System Overview: Core modules and roles\n2. Setup & Onboarding: Account and config steps\n3. Governance & Policies: Security and audit rules';
+  for (const docBlock of ['software', 'hardware', 'catalog-policies', 'custom']) {
+    const out = buildBlockPackMdx({
+      docBlock,
+      mode: 'plan',
+      clientName: 'Nova Labs',
+      customTitle: `Nova Labs ${docBlock} Custom Plan`,
+      documentPlan: plan,
+    });
+    assert.equal(out.ok, true);
+    assert.equal(out.needsInput, false);
+    assert.match(out.mdx, /## System Overview/);
+    assert.match(out.mdx, /<!-- USER_CONTENT_START -->/);
+    assert.match(out.mdx, /## Verification Checkpoints/);
+  }
+
+  const missingPlan = buildBlockPackMdx({ docBlock: 'hardware', mode: 'plan', documentPlan: '' });
+  assert.equal(missingPlan.needsInput, true);
+  assert.match(missingPlan.politePrompt, /Please share/i);
+  assert.ok(missingPlan.suggestedOptions.length >= 2);
+
+  const missingSync = buildBlockPackMdx({ docBlock: 'catalog-policies', mode: 'sync', productUrl: '' });
+  assert.equal(missingSync.needsInput, true);
+  assert.match(missingSync.politePrompt, /Product \/ Storefront URL/i);
+
+  const batchOut = buildBlockPackMdx({
+    docBlock: 'software',
+    mode: 'plan',
+    clientName: 'Nova Labs',
+    documentPlan: '01-overview + 02-api + 03-ops + 04-install + 05-troubleshooting + 06-privacy + 07-security + 08-user-guide + 09-quickstart + 10-changelog + 11-style + 12-architecture + 13-hardware + 14-terms',
+  });
+  assert.equal(batchOut.batchGuides.length, 14);
+  for (const g of batchOut.batchGuides) {
+    const sc = evaluateEditorialRubric(g.fileName, g.mdx);
+    assert.equal(sc.totalScore, 100, `Expected 100/100 for batch ${g.guideId}, got ${sc.totalScore} (missing: ${sc.missingSections.join(', ')})`);
+    assert.equal(auditDocumentHygiene(g.mdx).passed, true);
+  }
+});

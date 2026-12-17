@@ -109,6 +109,143 @@ function parseCsvOrJsonCatalog(rawText) {
 /**
  * Deterministic, zero-cost generator for any Block 1-4 pack across all 3 input modes.
  */
+const BATCH_GUIDE_ALIASES = [
+  { re: /\b01[-_\s]?overview\b/i, guideId: '01-overview', title: 'System Overview & Architecture' },
+  { re: /\b02[-_\s]?api(?:[-_\s]?reference)?\b/i, guideId: '02-api-reference', title: 'API Reference & Contracts' },
+  { re: /\b03[-_\s]?(?:ops|operations)\b/i, guideId: '03-operations-guide', title: 'Operations & Runbook Guide' },
+  { re: /\b04[-_\s]?install(?:ation)?\b/i, guideId: '04-installation-guide', title: 'Installation & Setup Guide' },
+  { re: /\b05[-_\s]?troubleshoot(?:ing)?\b/i, guideId: '05-troubleshooting', title: 'Troubleshooting & Diagnostics' },
+  { re: /\b06[-_\s]?privacy\b/i, guideId: '06-privacy-data-policy', title: 'Privacy, Cookie & Data Policy' },
+  { re: /\b07[-_\s]?security\b/i, guideId: '07-security-auth-compliance', title: 'Security, Auth & Compliance' },
+  { re: /\b08[-_\s]?(?:user[-_\s]?guide|product(?:[-_\s]?user[-_\s]?guide)?)\b/i, guideId: '08-product-user-guide', title: 'Product User Guide' },
+  { re: /\b09[-_\s]?quickstart\b/i, guideId: '09-quickstart-sdk-examples', title: 'Quickstart & SDK Examples' },
+  { re: /\b10[-_\s]?changelog\b/i, guideId: '10-changelog-migration', title: 'Changelog & Migration Guide' },
+  { re: /\b11[-_\s]?style\b/i, guideId: '11-editorial-style-guide', title: 'Editorial Style Guide' },
+  { re: /\b12[-_\s]?(?:architecture|rfc)\b/i, guideId: '12-architecture-rfc', title: 'Architecture & RFC' },
+  { re: /\b13[-_\s]?(?:hardware|safety|sop)\b/i, guideId: '13-hardware-safety-sop', title: 'Hardware Safety & SOP' },
+  { re: /\b14[-_\s]?terms\b/i, guideId: '14-terms-dpa-aup', title: 'Terms, DPA, AUP & Accessibility' },
+];
+
+function buildBatchGuideBody(guideId, { cleanClient, industry, productUrl, docBlock }) {
+  const site = productUrl || 'https://techwrittech.com';
+  const bodies = {
+    '01-overview': `## Architecture Overview\n\n${cleanClient} delivers a modular ${industry} platform across ${docBlock} workflows.\n\n<!-- USER_CONTENT_START -->\nCustomize architecture notes for **${cleanClient}** here.\n<!-- USER_CONTENT_END -->\n\n## System Requirements\n\n- Node.js 20+ LTS, modern browser, and TLS 1.2+ connectivity.\n\n## Glossary\n\n- **Workspace:** Isolated tenant boundary for ${cleanClient} docs and approvals.\n\n## RACI\n\n| Phase | Responsible | Accountable |\n| :--- | :--- | :--- |\n| Draft | Technical Writer | Technical Lead |\n| Release | Technical Lead | Admin |\n`,
+    '02-api-reference': `## Authentication\n\n${cleanClient} authenticates requests using scoped bearer tokens and HMAC-SHA256 webhooks.\n\n## Endpoint\n\n- \`GET /api/health\` returns service status and build metadata.\n- \`POST /api/v1/records\` creates a new ${industry} resource.\n\n## Error Code\n\n| Code | Meaning | Action |\n| :--- | :--- | :--- |\n| \`401\` | Missing token | Provide valid Bearer token |\n| \`429\` | Quota exceeded | Retry after backoff |\n\n## Rate Limit\n\nWorkspaces enforce 120 requests per minute per API key.\n`,
+    '03-operations-guide': `## Standard Operating\n\nOperate ${cleanClient} using repeatable runbooks and pre-release smoke checks.\n\n## Backup\n\n1. Export workspace state snapshots before every schema change.\n2. Verify restore integrity in staging.\n\n## Monitoring\n\nTrack HTTP 5xx rates, worker latency, and cron completion daily.\n\n## On-Call\n\nEscalate Sev-1 incidents to the release lead within 15 minutes.\n`,
+    '04-installation-guide': `## Prerequisites\n\nInstall Node.js 20 LTS and Git on your workstation, and confirm outbound HTTPS access to ${site}.\n\n## Install\n\n1. Open your local project folder in your terminal and run \`npx dockernel@0.1.70 studio .\`.\n2. Select the **${docBlock}** workspace profile and save your initial settings.\n\n## Verification\n\nRun \`npm test\` in your terminal and confirm that every generated guide passes at 100/100.\n\n## Rollback\n\nSwitch back to your prior release tag in Git and run the verification suite again.\n`,
+    '05-troubleshooting': `## Error Code\n\n- \`ERR_AUTH_401\`: Session or API token expired.\n- \`ERR_SYNC_TIMEOUT\`: Upstream endpoint timed out.\n\n## Diagnostic\n\n1. Check workspace status and network reachability.\n2. Inspect recent audit ledger logs in Studio.\n\n## FAQ\n\n**How do I recover a failed sync?** Re-run the scan after verifying credentials.\n`,
+    '06-privacy-data-policy': `## Data\n\n${cleanClient} (${site}) collects only essential account, billing, and operational telemetry.\n\n## Retention\n\nUsers can request export, correction, or deletion of personal records at any time.\n\n## Compliance\n\n${cleanClient} aligns with GDPR, India DPDP Act 2023, and CCPA/CPRA cookie consent rules.\n`,
+    '07-security-auth-compliance': `## Authentication\n\n${cleanClient} protects accounts with encrypted sessions, MFA, and scoped API keys.\n\n## Access Control\n\n1. Enforce role-based access across Admin, Lead, Writer, Reviewer, and Client seats.\n2. Block unauthorized mutations with HTTP \`403\`.\n\n## Compliance\n\n- **Availability:** 99.9% target uptime SLA.\n- **Billing & Refunds:** Follow published subscription or credit recharge terms.\n`,
+    '08-product-user-guide': `## Getting Started\n\nOpen ${site}, sign in to your **${cleanClient}** account, and select your active team workspace.\n\n## Capabilities\n\nCreate structured guides, run live API checks, track review approvals, and export PDF, DOCX, and HTML.\n\n## Workflows\n\n1. Draft or import your documentation inside the **${cleanClient}** Studio workspace.\n2. Complete reviewer sign-off and publish the release directly to your branded Client Portal.\n\n## Limits\n\nWorkspace seat quotas and monthly API rate limits scale with your active subscription tier.\n`,
+    '09-quickstart-sdk-examples': `## Token\n\nGenerate a scoped API token inside your **${cleanClient}** workspace settings before running requests.\n\n## Quickstart\n\n1. Send an authenticated \`GET /api/health\` request using your workspace bearer token.\n2. Fetch your current workspace status and run your first automated documentation sync.\n\n## Verification\n\nConfirm that the endpoint returns \`HTTP 200\` and \`ok: true\` in the JSON payload.\n`,
+    '10-changelog-migration': `## Release\n\n${cleanClient} ships backward-compatible updates with full release notes.\n\n## Breaking Changes\n\nDeprecated API fields remain supported for 30 days after notice.\n\n## Checklist\n\n1. Back up workspace settings before upgrading.\n2. Run automated tests after migration.\n`,
+    '11-editorial-style-guide': `## Voice\n\nWrite in clear, direct active voice with short sentences.\n\n## Terminology\n\nUse consistent product names and avoid undefined acronyms.\n\n## Capitalization\n\nUse title case for headings and sentence case for table cells.\n\n## Accessibility\n\nProvide descriptive alt text for every image and preserve pinch-to-zoom.\n`,
+    '12-architecture-rfc': `## Context\n\n${cleanClient} requires a scalable, local-first architecture for ${industry} teams.\n\n## Decision\n\nKeep source scanning local and publish verified artifacts to the edge.\n\n## Requirements\n\n1. Zero secret leakage.\n2. Deterministic 100/100 quality gates.\n\n## Alternatives\n\nCloud-only indexing was rejected to protect source privacy.\n\n## Rollback\n\nRestore the prior edge deployment version if smoke tests fail.\n`,
+    '13-hardware-safety-sop': `## Safety Hazard\n\nDisconnect primary power and lock out actuators before servicing ${cleanClient} hardware.\n\n## PPE\n\nWear insulated gloves, safety glasses, and ESD wrist straps.\n\n## Calibration\n\n1. Zero all sensors and log tolerance within +/- 0.5%.\n2. Attach the Field QR Badge after sign-off.\n\n## Firmware Recovery\n\nFlash the signed golden recovery image via USB or JTAG.\n`,
+    '14-terms-dpa-aup': `## Terms\n\nUse of ${cleanClient} (${site}) follows applicable law, account eligibility, and published billing terms.\n\n## Acceptable Use\n\nUsers must not run abusive scraping, SSRF probing, or unauthorized access attempts.\n\n## Data Processing\n\n${cleanClient} processes customer data on documented instructions under GDPR, India DPDP, and CCPA.\n\n## Accessibility\n\n${cleanClient} targets WCAG 2.1 AA accessibility across public pages, portals, and mobile views.\n`,
+  };
+  return bodies[guideId] || `## Overview\n\nPlanned deliverable for **${cleanClient}** (${industry}).\n`;
+}
+
+export function buildBatchPlanGuides({
+  docBlock = 'custom',
+  documentPlan = '',
+  industry = 'all-purpose',
+  clientName = 'DocKernel Workspace',
+  productUrl = '',
+  styleRules = [],
+} = {}) {
+  const planStr = String(documentPlan || '').trim();
+  if (!planStr) return [];
+  const matched = [];
+  const seen = new Set();
+  for (const entry of BATCH_GUIDE_ALIASES) {
+    if (entry.re.test(planStr) && !seen.has(entry.guideId)) {
+      seen.add(entry.guideId);
+      matched.push(entry);
+    }
+  }
+  if (matched.length < 2) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const cleanClient = String(clientName || 'DocKernel Workspace').trim();
+  return matched.map((g) => {
+    const sectionContent = buildBatchGuideBody(g.guideId, { cleanClient, industry, productUrl, docBlock });
+    const raw = `---\ntitle: "${cleanClient.replace(/"/g, '\\"')} ${g.title}"\nguideId: "${g.guideId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "${cleanClient.replace(/"/g, '\\"')} (${industry})"\npresets: ["${industry}"]\ndocBlock: "${docBlock}"\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Guide | ${escCell(g.title)} |\n| Client / Org | ${escCell(cleanClient)} |\n| Doc Block | ${escCell(docBlock)} |\n| Input Mode | plan-batch |\n\n${sectionContent}\n## Related Navigation\n\n- [Architecture Overview](./01-overview.mdx)\n- [Security & Compliance](./07-security-auth-compliance.mdx)\n`;
+    const styled = applyStyleMemory(raw, styleRules, { blockType: docBlock });
+    const mdx = autoFormatAndFixDoc(styled, { docBlock, clientName: cleanClient, liveUrl: productUrl });
+    return { fileName: `docs/${g.guideId}.mdx`, guideId: g.guideId, title: `${cleanClient} ${g.title}`, mdx };
+  });
+}
+
+export function validateBlockPackInputs({
+  docBlock = 'custom',
+  mode = 'scratch',
+  productUrl = '',
+  uploadedContent = '',
+  documentPlan = '',
+  scanSignals = null,
+} = {}) {
+  const hasUpload = Boolean(String(uploadedContent || '').trim());
+  const hasPlan = Boolean(String(documentPlan || uploadedContent || '').trim());
+  const hasUrl = Boolean(String(productUrl || '').trim());
+  const hasScan = Boolean(
+    scanSignals &&
+      ((Array.isArray(scanSignals.routes) && scanSignals.routes.length > 0) ||
+        (Array.isArray(scanSignals.tables) && scanSignals.tables.length > 0) ||
+        (Array.isArray(scanSignals.cadAssets) && scanSignals.cadAssets.length > 0))
+  );
+
+  if (mode === 'upload' && !hasUpload) {
+    return {
+      needsInput: true,
+      missingFields: ['uploadedContent'],
+      politePrompt: 'Please choose a file (.csv, .json, .md, .yaml, .sql, .pdf, or .docx) to import, or pick another generation mode below.',
+      suggestedOptions: [
+        { id: 'upload-file', label: 'Upload Spec / CSV / Doc', action: 'openFilePicker' },
+        { id: 'switch-plan', label: 'Write a Document Plan Instead', mode: 'plan' },
+        { id: 'switch-scratch', label: 'Use Built-In Block Template', mode: 'scratch' },
+      ],
+    };
+  }
+  if (mode === 'plan' && !hasPlan) {
+    const samplePlan =
+      docBlock === 'hardware'
+        ? '1. Hardware Overview & Specs\n2. Safety & Lockout/Tagout\n3. Commissioning & Calibration'
+        : docBlock === 'catalog-policies'
+          ? '1. Plans & Catalog Overview\n2. Privacy, Cookies & Data Rights\n3. Terms, Refunds & Support'
+          : '1. Overview & Architecture\n2. Setup & Configuration\n3. Workflows, Verification & FAQs';
+    return {
+      needsInput: true,
+      missingFields: ['documentPlan'],
+      politePrompt: 'Please share a brief Document Plan or section outline (no code sync needed) so I can build your complete guide.',
+      suggestedOptions: [
+        { id: 'fill-sample-plan', label: 'Use Recommended Outline', action: 'fillPlan', samplePlan },
+        { id: 'switch-scratch', label: 'Generate From Scratch Template', mode: 'scratch' },
+        { id: 'switch-upload', label: 'Upload Existing Doc / Spec', mode: 'upload' },
+      ],
+    };
+  }
+  if (mode === 'sync' && !hasScan && !hasUrl && !hasUpload) {
+    const promptByBlock =
+      docBlock === 'catalog-policies'
+        ? 'Please enter your live Product / Storefront URL (e.g. https://yourproduct.com) or upload a SKU catalog so I can extract real policies and pricing.'
+        : docBlock === 'hardware'
+          ? 'Please run a local repo scan for KiCad/CAD files, upload a BOM/schematic, or switch to Document Plan mode with your hardware specs.'
+          : 'No local code scan or platform pull was detected yet. You can run Scan Workspace, paste a Document Plan, or generate from our built-in template.';
+    return {
+      needsInput: true,
+      missingFields: docBlock === 'catalog-policies' ? ['productUrl'] : ['scanSignals'],
+      politePrompt: promptByBlock,
+      suggestedOptions: [
+        { id: 'run-scan', label: 'Scan Local Codebase', action: 'runScan' },
+        { id: 'switch-plan', label: 'Use Document Plan (No Code Sync)', mode: 'plan' },
+        { id: 'switch-scratch', label: 'Generate From Scratch Template', mode: 'scratch' },
+      ],
+    };
+  }
+  return { needsInput: false, missingFields: [], politePrompt: '', suggestedOptions: [] };
+}
+
 export function buildBlockPackMdx({
   docBlock = 'custom',
   packId = 'incident-rca',
@@ -117,10 +254,12 @@ export function buildBlockPackMdx({
   clientName = 'DocKernel Workspace',
   productUrl = '',
   uploadedContent = '',
+  documentPlan = '',
   customTitle = '',
   scanSignals = null,
   styleRules = [],
 } = {}) {
+  const inputCheck = validateBlockPackInputs({ docBlock, mode, productUrl, uploadedContent, documentPlan, scanSignals });
   const blockList = BLOCK_DOC_PACKS[docBlock] || BLOCK_DOC_PACKS.custom;
   const pack = blockList.find((p) => p.id === packId) || blockList[0];
   const title = String(customTitle || pack.title).trim();
@@ -129,7 +268,19 @@ export function buildBlockPackMdx({
 
   let bodySection = '';
 
-  if (mode === 'upload' && uploadedContent.trim()) {
+  const planText = String(documentPlan || uploadedContent || '').trim();
+  if (mode === 'plan' && planText) {
+    const items = planText
+      .split(/\r?\n/)
+      .map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)]|#+)\s*/, '').trim())
+      .filter(Boolean)
+      .slice(0, 12);
+    const sectionBlocks = items.map((item, idx) => {
+      const heading = item.split(/[:\-–—]/)[0].trim().slice(0, 72) || `Section ${idx + 1}`;
+      return `## ${heading}\n\n<!-- USER_CONTENT_START -->\n${tightenActiveVoice(item)} — prepared for **${cleanClient}** (${industry}) without requiring source code sync.\n<!-- USER_CONTENT_END -->`;
+    }).join('\n\n');
+    bodySection = `${sectionBlocks}\n\n## Verification Checkpoints\n\n1. Confirm every planned section reflects **${cleanClient}** workflows.\n2. Review and approve in Studio before publishing to the Client Portal.\n`;
+  } else if (mode === 'upload' && uploadedContent.trim()) {
     const skus = parseCsvOrJsonCatalog(uploadedContent);
     if (skus.length > 0) {
       const rows = skus.map((s) => `| \`${escCell(s.sku)}\` | ${escCell(s.name)} | ${escCell(s.price)} | ${escCell(s.summary)} |`).join('\n');
@@ -201,6 +352,10 @@ export function buildBlockPackMdx({
   const styled = applyStyleMemory(rawMdx, styleRules, { blockType: docBlock });
   const mdx = autoFormatAndFixDoc(styled, { docBlock, clientName: cleanClient, liveUrl: productUrl });
 
+  const batchGuides = mode === 'plan'
+    ? buildBatchPlanGuides({ docBlock, documentPlan: planText, industry, clientName, productUrl, styleRules })
+    : [];
+
   return {
     ok: true,
     docBlock,
@@ -209,7 +364,12 @@ export function buildBlockPackMdx({
     guideId: pack.guideId,
     mode,
     industry,
-    mdx,
+    needsInput: inputCheck.needsInput,
+    politePrompt: inputCheck.politePrompt,
+    missingFields: inputCheck.missingFields,
+    suggestedOptions: inputCheck.suggestedOptions,
+    batchGuides,
+    mdx: batchGuides.length > 0 ? batchGuides[0].mdx : mdx,
   };
 }
 

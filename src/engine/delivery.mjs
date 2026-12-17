@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { appendAuditEvent } from './governance.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
+import { auditCrossGuideConsistency } from './cross-guide-consistency.mjs';
 
 /**
  * Deliver a versioned client release bundle (`docs/client-release/<version>/`)
@@ -27,6 +28,28 @@ export async function deliverClientRelease(opts) {
   const bundleFiles = selectedSet
     ? allBundleFiles.filter((f) => selectedSet.has(f))
     : allBundleFiles;
+
+  const bundleDocsMap = {};
+  for (const f of bundleFiles) {
+    if (!/\.(md|mdx)$/i.test(f)) continue;
+    bundleDocsMap[f] = await fs.readFile(path.join(bundleDir, f), 'utf8').catch(() => '');
+  }
+  const consistencyReport = auditCrossGuideConsistency(bundleDocsMap, {
+    strictConsistency: Boolean(opts.strictConsistency),
+    override: Boolean(opts.overrideConsistency),
+    overrideRole: opts.actorRole || opts.actor || '',
+  });
+  if (opts.strictConsistency && !consistencyReport.gatePassed) {
+    return {
+      ok: false,
+      blocked: true,
+      gatePassed: false,
+      code: 'CONSISTENCY_GATE_FAILED',
+      version: opts.version,
+      bundleFiles,
+      consistencyReport,
+    };
+  }
 
   let webhookDelivered = false;
   let webhookStatus = null;
@@ -67,6 +90,8 @@ export async function deliverClientRelease(opts) {
     selectedDocs: selectedSet ? Array.from(selectedSet) : null,
     schedule,
     bundleFiles,
+    consistencyReport,
+    gatePassed: consistencyReport.gatePassed,
     webhookUrl: webhookUrl || null,
     webhookDelivered,
     webhookStatus,

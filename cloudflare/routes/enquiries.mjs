@@ -619,6 +619,8 @@ export async function inspectProductUrlForPolicies({
         hasCookies: /cookie|consent|analytics|gtag/i.test(html),
         hasJsonLdProduct: /schema\.org\/Product|application\/ld\+json/i.test(html),
         hasCreditsModel: billingModel === 'credits' || (billingModel !== 'subscription' && /credits?|wallet|recharge|top-up|pay-per/i.test(html)),
+        viewportZoomBlocked: /<meta[^>]+name=["']viewport["'][^>]+content=["'][^"']*(?:user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\.0)?(?:\s*,|\s*["']))/i.test(html),
+        hasH1: /<h1[\s>]/i.test(html),
       };
     }
   } catch {
@@ -655,7 +657,20 @@ export async function inspectProductUrlForPolicies({
 
   const catalogMdx = `---\ntitle: "${brand} Product Catalog & Guide"\nguideId: "08-product-user-guide"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers & Onboarding Teams"\npresets: ["ecommerce", "all-purpose"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Catalog Title | ${safeTitleCell} |\n| Live URL | ${safeUrl} |\n| Schema.org Product | ${signals.hasJsonLdProduct ? 'Detected' : 'Standard Web Catalog'} |\n\n## Getting Started\n\nOpen ${safeUrl} to browse ${brand} plans and start onboarding.\n\n## Key Capabilities\n\n${metaDesc}\n\n## Workflows\n\n1. Open ${safeUrl} to browse ${brand} offerings.\n2. Review [Privacy & Data Policy](./06-privacy-data-policy.mdx) and [Terms, DPA & AUP](./14-terms-dpa-aup.mdx).\n\n## Limits\n\nUsage quotas and API rate limits apply per active plan tier.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n`;
 
-  const termsDpaMdx = `---\ntitle: "${brand} Terms, DPA, AUP & Accessibility"\nguideId: "14-terms-dpa-aup"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Procurement"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${safeTitleCell} |${entityCell}\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} & WCAG 2.1 AA |\n\n## Terms of Service\n\nUse of ${pageTitle} follows applicable law and published service billing terms.\n\n## Acceptable Use (AUP)\n\nUsers must not run abusive scraping, SSRF probing, or unauthorized access attempts.\n\n## Data Processing Addendum (DPA)\n\n${brand} processes customer data strictly on documented instructions under ${regionClauses}.\n\n## Accessibility\n\n${brand} targets WCAG 2.1 AA accessibility across all public pages and portals.\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n`;
+  const termsBillingLine = signals.hasCreditsModel
+    ? '- **Billing & Digital Credits:** Prepaid credit packs and pay-per-output usage follow published wallet recharge terms; failed-generation debits are reviewed via support.'
+    : '- **Subscriptions & Store Channels:** Web checkouts (Stripe/Razorpay) and mobile store subscriptions (Google Play / App Store) renew and cancel per each store’s billing terms; one-time digital downloads are licensed for personal or internal business use.';
+  const subprocSummary = thirdPartyScripts.length > 0
+    ? ` Authorized subprocessors detected on ${host} include: ${thirdPartyScripts.join(', ')}.`
+    : '';
+  const wcagWarnings = [];
+  if (signals.viewportZoomBlocked) wcagWarnings.push('Viewport meta disables pinch-to-zoom (user-scalable=no or maximum-scale=1); remove to satisfy WCAG 2.1 AA 1.4.4.');
+  if (fetched && !signals.hasH1) wcagWarnings.push('No <h1> landmark detected in initial HTML; ensure one descriptive <h1> per guide/page.');
+  const wcagAuditLine = wcagWarnings.length > 0
+    ? `\n- **Live Audit Findings:** ${wcagWarnings.join(' ')}`
+    : '\n- **Live Audit Findings:** Zero viewport zoom-lock or missing-heading blockers detected.';
+
+  const termsDpaMdx = `---\ntitle: "${brand} Terms, DPA, AUP & Accessibility"\nguideId: "14-terms-dpa-aup"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Procurement"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${safeTitleCell} |${entityCell}\n| Source URL | ${safeUrlCell} |\n| Frameworks | ${regionClauses} & WCAG 2.1 AA |\n\n## Terms of Service\n\nUse of ${pageTitle} (${detectedEntity || brand}) follows applicable law and these core service terms:\n\n- **Eligibility & Accounts:** Account holders must provide accurate contact details and keep credentials, API keys, and workspace invites confidential.\n${termsBillingLine}\n- **Intellectual Property:** ${brand} retains ownership of platform templates and digital catalog assets; customers retain full ownership of their own submitted data and documents.\n- **Limitation of Liability:** Services are provided on an "as available" basis to the maximum extent permitted by applicable law.\n\n## Acceptable Use (AUP)\n\nUsers must not run abusive scraping, SSRF probing, credential stuffing, malware distribution, or unauthorized access attempts against ${host}.\n\n## Data Processing Addendum (DPA)\n\n${brand} processes customer data strictly on documented instructions under ${regionClauses}.${subprocSummary} Data export, correction, and deletion requests can be sent to \`${resolvedGrievance}\`.\n\n## Accessibility\n\n${brand} targets **WCAG 2.1 AA** accessibility across public pages, keyboard navigation, screen-reader landmarks, and mobile layouts.\n\n- **Accessibility Support Contact:** Report any barrier to \`${resolvedGrievance}\` for prompt remediation.${wcagAuditLine}\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n`;
 
   return {
     status: 200,
@@ -672,6 +687,7 @@ export async function inspectProductUrlForPolicies({
       thirdPartyScripts,
       detectedEntity,
       cookieConsentSnippet,
+      accessibilityAudit: { wcagTarget: 'WCAG 2.1 AA', warnings: wcagWarnings },
       screenshotsCaptured: 0,
       screenshotMode: `run npx dockernel crawl ${safeUrl} locally for PNGs`,
       drafts: {
