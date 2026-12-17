@@ -664,7 +664,16 @@
               <strong style="color:#6ee7b7;">Output Formats &amp; Destination Matrix</strong>
               <span class="pill" style="font-size:10px;">Portal · Codebase · DB · Domain</span>
             </div>
-            <div id="dkOutputFormatsCheckboxes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+            <div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="dkStudioFormatsMenuBtn" class="btn btn-sm" style="border-color:rgba(56,189,248,0.5);background:rgba(14,165,233,0.14);color:#e0f2fe;" aria-expanded="false">Select Formats (<span id="dkStudioFormatsCount">14</span>) &#9662;</button>
+                <button type="button" id="dkFmtPresetAll" class="btn btn-sm" style="font-size:10.5px;">All 14</button>
+                <button type="button" id="dkFmtPresetDocsAi" class="btn btn-sm" style="font-size:10.5px;">Docs + AI</button>
+              </div>
+              <div id="dkStudioFormatsPopover" class="hidden" style="position:absolute;top:calc(100% + 6px);left:0;z-index:85;width:min(540px,90vw);padding:12px;border-radius:12px;background:#0f172a;border:1px solid rgba(56,189,248,0.45);box-shadow:0 18px 42px rgba(2,6,23,0.9);">
+                <div id="dkOutputFormatsCheckboxes" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;"></div>
+              </div>
+            </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
               <select id="dkOutputTargetSelect" aria-label="Output Destination" style="padding:4px 7px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;">
                 <option value="client-portal">Client Workspace Portal (/portal)</option>
@@ -1563,16 +1572,22 @@
             box.innerHTML = '';
             (data.formatsCatalog || []).forEach((fmt) => {
               const lbl = document.createElement('label');
-              lbl.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#e2e8f0;background:#0f172a;padding:2px 6px;border-radius:6px;border:1px solid #334155;';
+              lbl.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#e2e8f0;background:rgba(30,41,59,0.55);padding:5px 7px;border-radius:7px;border:1px solid rgba(51,65,85,0.6);cursor:pointer;';
               const cb = document.createElement('input');
               cb.type = 'checkbox';
               cb.className = 'dk-out-fmt-cb';
               cb.value = fmt.id;
               cb.checked = enabledSet.has(fmt.id);
+              cb.addEventListener('change', () => {
+                const cnt = document.getElementById('dkStudioFormatsCount');
+                if (cnt) cnt.textContent = String(box.querySelectorAll('.dk-out-fmt-cb:checked').length);
+              });
               lbl.appendChild(cb);
               lbl.appendChild(document.createTextNode(fmt.id));
               box.appendChild(lbl);
             });
+            const cnt = document.getElementById('dkStudioFormatsCount');
+            if (cnt) cnt.textContent = String(box.querySelectorAll('.dk-out-fmt-cb:checked').length);
           }
           syncTargetFields();
         } catch {}
@@ -1955,5 +1970,36 @@
   </script>
   <script src="/upgrade-modal.js"></script>
   <script src="/widget.js" data-role="developer"></script>
+  <script src="/shared/dk-settings-menu.js" defer></script>
+  <script>
+    (() => {
+      const btn = document.getElementById('dkStudioFormatsMenuBtn');
+      const pop = document.getElementById('dkStudioFormatsPopover');
+      const box = document.getElementById('dkOutputFormatsCheckboxes');
+      const cnt = document.getElementById('dkStudioFormatsCount');
+      btn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = pop?.classList.toggle('hidden') === false;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener('click', (e) => {
+        if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
+          pop.classList.add('hidden');
+          btn?.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.getElementById('dkFmtPresetAll')?.addEventListener('click', () => {
+        if (!box) return;
+        box.querySelectorAll('.dk-out-fmt-cb').forEach((cb) => { cb.checked = true; });
+        if (cnt) cnt.textContent = String(box.querySelectorAll('.dk-out-fmt-cb:checked').length);
+      });
+      document.getElementById('dkFmtPresetDocsAi')?.addEventListener('click', () => {
+        if (!box) return;
+        const keep = new Set(['mdx', 'html', 'pdf', 'docx', 'llms-txt', 'llms-full', 'mcp', 'rag']);
+        box.querySelectorAll('.dk-out-fmt-cb').forEach((cb) => { cb.checked = keep.has(cb.value); });
+        if (cnt) cnt.textContent = String(box.querySelectorAll('.dk-out-fmt-cb:checked').length);
+      });
+    })();
+  </script>
 </body>
 </html>
