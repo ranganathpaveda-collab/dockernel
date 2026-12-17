@@ -2,7 +2,7 @@
   "name": "dockernel-vscode",
   "displayName": "DocKernel — Local-First Documentation Studio",
   "description": "Scan repos, generate 10 industry-compliant MDX guides, attach [VERIFIED LIVE] API proofs, and export A4 PDFs directly from VS Code & Cursor.",
-  "version": "0.1.70",
+  "version": "0.1.75",
   "publisher": "techwrittech",
   "icon": "icon.png",
   "license": "MIT",
