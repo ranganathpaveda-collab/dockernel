@@ -387,7 +387,7 @@
             <h2 id="activeGuideTitle">Architecture Overview</h2>
             <p class="dk-panel-sub" id="activeGuidePath">docs/01-overview.mdx</p>
           </div>
-          <div class="dk-actions-cell" style="flex-wrap:wrap;">
+          <div class="dk-actions-cell" style="position:relative;flex-wrap:wrap;gap:6px;align-items:center;">
             <select id="portalVersionSelect" class="dk-select-sm" aria-label="Select Release Version">
               <option value="v2.4.0">v2.4.0 (Latest)</option>
             </select>
@@ -398,33 +398,59 @@
               <option value="json">JSON / llms.txt Bundle</option>
             </select>
             <button type="button" id="btnFullPortalDoc" class="dk-btn-emerald-sm" title="Full-Screen Reader">&#9974; Full Screen</button>
-            <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="helpful">Helpful</button>
-            <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="improvement">Request Improvement</button>
+            <div style="position:relative;display:inline-block;">
+              <button type="button" id="btnPortalFeedbackMenu" aria-expanded="false" class="dk-btn-ghost-sm">Feedback &#9662;</button>
+              <div id="dkPortalFeedbackPopover" class="hidden" style="position:absolute;top:calc(100% + 6px);right:0;z-index:85;min-width:210px;padding:10px;border-radius:12px;background:#0f172a;border:1px solid rgba(56,189,248,0.42);box-shadow:0 16px 36px rgba(2,6,23,0.9);display:flex;flex-direction:column;gap:6px;">
+                <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="helpful" style="width:100%;justify-content:flex-start;text-align:left;">&#128077; Helpful</button>
+                <button type="button" class="dk-btn-ghost-sm btn-fb" data-type="improvement" style="width:100%;justify-content:flex-start;text-align:left;">&#9998; Request Improvement</button>
+              </div>
+            </div>
           </div>
         </div>
         <div id="portalArchivedBanner" class="hidden" role="status" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);font-size:12px;color:#fde68a;">
           <span id="portalArchivedText">You are viewing an older or archived release snapshot.</span>
           <button type="button" id="btnSwitchLatestVersion" class="dk-btn-ghost-sm">Switch to latest</button>
         </div>
-        <div id="portalDocTabs" class="dk-role-chips" style="margin-bottom:10px;"></div>
+        <div id="dkPortalGuidesBar" class="dk-no-print" style="position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;margin-bottom:10px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);">
+          <div style="position:relative;display:inline-flex;align-items:center;gap:8px;">
+            <strong style="font-size:11.5px;color:#a5f3fc;">Guide:</strong>
+            <button type="button" id="btnPortalGuidesMenu" aria-expanded="false" class="dk-btn-ghost-sm" style="border-color:rgba(56,189,248,0.55);color:#e0f2fe;background:rgba(14,165,233,0.14);">
+              <span id="dkPortalActiveGuideChip">Overview</span> (<span id="dkPortalGuidesCount">10</span>) &#9662;
+            </button>
+            <div id="dkPortalGuidesPopover" class="hidden" style="position:absolute;top:calc(100% + 8px);left:0;z-index:85;width:min(540px,90vw);padding:12px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,0.45);box-shadow:0 18px 44px rgba(2,6,23,0.9);">
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:#38bdf8;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid rgba(51,65,85,0.65);">ALL DOCUMENTATION GUIDES</div>
+              <div id="portalDocTabs" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;"></div>
+            </div>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" id="btnPortalPrevGuide" class="dk-btn-ghost-sm" style="padding:4px 9px;">&larr; Prev</button>
+            <button type="button" id="btnPortalNextGuide" class="dk-btn-ghost-sm" style="padding:4px 9px;">Next &rarr;</button>
+          </div>
+        </div>
 
         <!-- Client-Only Governance & Full-Deed Review Action Bar -->
-        <div id="portalRoleActionBar" class="dk-no-print" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:12px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.3);">
+        <div id="portalRoleActionBar" class="dk-no-print" style="position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin-bottom:10px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.3);">
           <span id="portalRoleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);font-size:11px;font-weight:700;color:#a7f3d0;">
             <img src="/assets/crystal-org.jpg" alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover;" />
             <span id="portalRoleText">Client Portal</span>
           </span>
           <button type="button" id="btnPortalFullDeed" class="dk-btn-ghost-sm" title="Open All Docs as Full Deed in Full Screen">&#128214; Full Deed</button>
           <button type="button" id="btnPortalSuggestHighlight" class="dk-btn-accent-sm" title="Select text or section to suggest a change">&#9998; Highlight &amp; Suggest</button>
-          <span id="portalClientControls" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+          <span id="portalClientControls" style="display:inline-flex;gap:8px;align-items:center;">
             <button type="button" id="btnClientApprove" class="dk-btn-emerald-sm">Approve Release</button>
-            <button type="button" id="btnClientReject" class="dk-btn-ghost-sm" style="border-color:rgba(239,68,68,0.5);color:#fca5a5;">Not Approved</button>
-            <button type="button" id="btnClientCorrection" class="dk-btn-ghost-sm">Request Correction</button>
-            <button type="button" id="btnClientUpgradeReq" class="dk-btn-ghost-sm">Request Upgrade</button>
           </span>
-          <button type="button" id="btnPortalRefCheck" class="dk-btn-ghost-sm">Reference Check</button>
-          <button type="button" id="btnPortalDownloadDocx" class="dk-btn-ghost-sm">Download .DOCX</button>
-          <button type="button" id="btnPortalPrintPdf" class="dk-btn-ghost-sm">A4 Print / PDF</button>
+          <div style="position:relative;display:inline-block;margin-left:auto;">
+            <button type="button" id="btnPortalReviewMenu" aria-expanded="false" class="dk-btn-ghost-sm">Review Actions &#9662;</button>
+            <div id="dkPortalReviewPopover" class="hidden" style="position:absolute;top:calc(100% + 8px);right:0;z-index:85;min-width:240px;padding:12px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,0.45);box-shadow:0 18px 44px rgba(2,6,23,0.9);display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:10px;font-weight:700;letter-spacing:0.06em;color:#38bdf8;margin-bottom:2px;padding-bottom:4px;border-bottom:1px solid rgba(51,65,85,0.65);">CLIENT REVIEW &amp; VERIFICATION</div>
+              <button type="button" id="btnClientCorrection" class="dk-btn-ghost-sm" style="width:100%;justify-content:flex-start;text-align:left;">Request Correction</button>
+              <button type="button" id="btnClientUpgradeReq" class="dk-btn-ghost-sm" style="width:100%;justify-content:flex-start;text-align:left;">Request Upgrade</button>
+              <button type="button" id="btnPortalRefCheck" class="dk-btn-ghost-sm" style="width:100%;justify-content:flex-start;text-align:left;">Reference Check</button>
+              <button type="button" id="btnClientReject" class="dk-btn-ghost-sm" style="width:100%;justify-content:flex-start;text-align:left;border-color:rgba(239,68,68,0.5);color:#fca5a5;">Not Approved</button>
+              <button type="button" id="btnPortalDownloadDocx" class="hidden">Download .DOCX</button>
+              <button type="button" id="btnPortalPrintPdf" class="hidden">A4 Print / PDF</button>
+            </div>
+          </div>
         </div>
         <div id="portalActionOut" class="hidden dk-no-print" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#040711;border:1px solid #334155;font-size:11.5px;color:#6ee7b7;font-family:ui-monospace,monospace;"></div>
         <div id="dkPortalOutputFormatsBar" class="dk-no-print" style="position:relative;margin-bottom:12px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
@@ -1388,26 +1414,72 @@
 
       $('btnPortalQuickPdf')?.addEventListener('click', () => $('btnPortalPrintPdf')?.click());
       $('btnPortalQuickDocx')?.addEventListener('click', () => $('btnPortalDownloadDocx')?.click());
-      $('btnPortalAllFormatsMenu')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const pop = $('dkPortalFormatsPopover');
-        const btn = $('btnPortalAllFormatsMenu');
-        if (!pop || !btn) return;
-        const open = pop.classList.toggle('hidden') === false;
-        btn.setAttribute('aria-expanded', String(open));
+      function wirePopoverToggle(btnId, popId) {
+        const btn = $(btnId);
+        const pop = $(popId);
+        btn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          ['dkPortalFormatsPopover', 'dkPortalGuidesPopover', 'dkPortalReviewPopover', 'dkPortalFeedbackPopover'].forEach((id) => {
+            if (id !== popId) $(id)?.classList.add('hidden');
+          });
+          const open = pop?.classList.toggle('hidden') === false;
+          btn.setAttribute('aria-expanded', String(open));
+        });
+      }
+      wirePopoverToggle('btnPortalAllFormatsMenu', 'dkPortalFormatsPopover');
+      wirePopoverToggle('btnPortalGuidesMenu', 'dkPortalGuidesPopover');
+      wirePopoverToggle('btnPortalReviewMenu', 'dkPortalReviewPopover');
+      wirePopoverToggle('btnPortalFeedbackMenu', 'dkPortalFeedbackPopover');
+
+      $('portalDocTabs')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-pdoc');
+        if (!btn) return;
+        const chip = $('dkPortalActiveGuideChip');
+        if (chip) chip.textContent = btn.textContent.trim();
+        $('dkPortalGuidesPopover')?.classList.add('hidden');
+        $('btnPortalGuidesMenu')?.setAttribute('aria-expanded', 'false');
       });
+      $('btnPortalPrevGuide')?.addEventListener('click', () => {
+        const tabs = Array.from(document.querySelectorAll('#portalDocTabs .btn-pdoc'));
+        const idx = tabs.findIndex((b) => b.classList.contains('active'));
+        if (tabs.length && idx > 0) tabs[idx - 1].click();
+      });
+      $('btnPortalNextGuide')?.addEventListener('click', () => {
+        const tabs = Array.from(document.querySelectorAll('#portalDocTabs .btn-pdoc'));
+        const idx = tabs.findIndex((b) => b.classList.contains('active'));
+        if (tabs.length && idx >= 0 && idx < tabs.length - 1) tabs[idx + 1].click();
+      });
+      const syncGuideMenuBadge = () => {
+        const tabs = Array.from(document.querySelectorAll('#portalDocTabs .btn-pdoc'));
+        const cnt = $('dkPortalGuidesCount');
+        const chip = $('dkPortalActiveGuideChip');
+        if (cnt && tabs.length) cnt.textContent = String(tabs.length);
+        const activeBtn = tabs.find((b) => b.classList.contains('active')) || tabs[0];
+        if (chip && activeBtn) chip.textContent = activeBtn.textContent.trim();
+      };
+      if ($('portalDocTabs')) {
+        new MutationObserver(syncGuideMenuBadge).observe($('portalDocTabs'), { childList: true, subtree: true, attributes: true });
+      }
+
       document.addEventListener('click', (e) => {
-        const pop = $('dkPortalFormatsPopover');
-        const btn = $('btnPortalAllFormatsMenu');
-        if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
-          pop.classList.add('hidden');
-          btn?.setAttribute('aria-expanded', 'false');
-        }
+        [
+          ['btnPortalAllFormatsMenu', 'dkPortalFormatsPopover'],
+          ['btnPortalGuidesMenu', 'dkPortalGuidesPopover'],
+          ['btnPortalReviewMenu', 'dkPortalReviewPopover'],
+          ['btnPortalFeedbackMenu', 'dkPortalFeedbackPopover'],
+        ].forEach(([bId, pId]) => {
+          const pop = $(pId);
+          const btn = $(bId);
+          if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
+            pop.classList.add('hidden');
+            btn?.setAttribute('aria-expanded', 'false');
+          }
+        });
       });
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          $('dkPortalFormatsPopover')?.classList.add('hidden');
-          $('btnPortalAllFormatsMenu')?.setAttribute('aria-expanded', 'false');
+          ['dkPortalFormatsPopover', 'dkPortalGuidesPopover', 'dkPortalReviewPopover', 'dkPortalFeedbackPopover'].forEach((id) => $(id)?.classList.add('hidden'));
+          ['btnPortalAllFormatsMenu', 'btnPortalGuidesMenu', 'btnPortalReviewMenu', 'btnPortalFeedbackMenu'].forEach((id) => $(id)?.setAttribute('aria-expanded', 'false'));
         }
       });
 
