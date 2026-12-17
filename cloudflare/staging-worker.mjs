@@ -661,6 +661,18 @@ export default {
       return jsonRes(p);
     }
 
+    if (pathname === '/api/workspace/catalog' && request.method === 'GET') {
+      const wsSlug = String(url.searchParams.get('ws') || 'default');
+      const state = await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES });
+      const docsMap = state?.docs || DEMO_FILES;
+      const catalog = Object.keys(docsMap).map((relPath) => ({
+        id: relPath.replace(/^docs\//, '').replace(/\.mdx?$/i, ''),
+        relPath,
+        title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/i, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      }));
+      return jsonRes({ ok: true, catalog });
+    }
+
     if (pathname === '/api/workspace/scan' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const preset = String(body.preset || 'all-purpose').toLowerCase();

@@ -252,8 +252,9 @@ function renderMarkdown(md) {
 }
 
 function renderScan(scan) {
+  if (!scan || typeof scan !== 'object') return;
   window.__dkLastScan = scan;
-  const s = scan.summary;
+  const s = scan.summary || { totalSourceFiles: 0, routeCount: 0, verifiedCount: 0, driftedCount: 0 };
   els.metricsGrid.innerHTML = `
     <div class="metric-card"><div class="metric-val">${s.totalSourceFiles}</div><div class="metric-lbl">Source Files</div></div>
     <div class="metric-card"><div class="metric-val">${s.routeCount}</div><div class="metric-lbl">API Routes</div></div>
