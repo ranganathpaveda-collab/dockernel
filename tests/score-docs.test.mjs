@@ -303,3 +303,56 @@ test('Blocks 1-4 support Document Plan Only (no code sync) and polite missing-in
     assert.equal(auditDocumentHygiene(g.mdx).passed, true);
   }
 });
+
+test('12 vertical packs support scratch, upload, sync modes and escape pipe characters in clientName', () => {
+  const verticals = ['legal-compliance', 'fintech-payments', 'industrial-iot'];
+  const sampleSignals = {
+    routes: [{ method: 'POST', path: '/v1/rules/evaluate' }],
+    tables: ['audit_ledger'],
+    piiFields: ['email'],
+    outboundDomains: ['api.stripe.com'],
+    cadAssets: [{ path: 'boards/controller.kicad_pcb' }],
+  };
+  let count = 0;
+  for (const vertical of verticals) {
+    for (const pack of BLOCK_DOC_PACKS[vertical]) {
+      count += 1;
+      const scratchOut = buildBlockPackMdx({
+        docBlock: vertical,
+        packId: pack.id,
+        mode: 'scratch',
+        industry: pack.industry,
+        clientName: 'Acme Legal | Payments',
+      });
+      assert.match(scratchOut.mdx, /Acme Legal \\\| Payments/);
+      assert.equal(evaluateEditorialRubric(`${scratchOut.guideId}.mdx`, scratchOut.mdx).totalScore, 100);
+      assert.equal(auditDocumentHygiene(scratchOut.mdx).passed, true);
+
+      const syncOut = buildBlockPackMdx({
+        docBlock: vertical,
+        packId: pack.id,
+        mode: 'sync',
+        industry: pack.industry,
+        clientName: 'Acme Legal | Payments',
+        productUrl: 'https://acme.example',
+        scanSignals: sampleSignals,
+      });
+      assert.match(syncOut.mdx, /## Synced Code & Telemetry Summary/);
+      assert.equal(auditDocumentHygiene(syncOut.mdx).passed, true);
+
+      const uploadOut = buildBlockPackMdx({
+        docBlock: vertical,
+        packId: pack.id,
+        mode: 'upload',
+        industry: pack.industry,
+        clientName: 'Acme Legal | Payments',
+        uploadedContent: 'Custom uploaded policy clause for Acme Legal.',
+      });
+      assert.match(uploadOut.mdx, /<!-- USER_CONTENT_START -->/);
+      assert.match(uploadOut.mdx, /Custom uploaded policy clause for Acme Legal\./);
+      assert.match(uploadOut.mdx, /<!-- USER_CONTENT_END -->/);
+      assert.equal(auditDocumentHygiene(uploadOut.mdx).passed, true);
+    }
+  }
+  assert.equal(count, 12);
+});

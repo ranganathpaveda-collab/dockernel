@@ -457,6 +457,7 @@ export function wrapWithBookStructure(mdxContent = '', options = {}) {
   // 3. Append Industry-Specific Sign-Off & Traceability Appendix if missing
   if (!/^##\s+Compliance & Sign-Off Appendix\b/im.test(text)) {
     let appendixRows = [];
+    const safeClientCell = (val, fallback) => String(val || fallback).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
     if (blockLower === 'hardware' || blockLower === 'industrial-iot') {
       appendixRows = [
         '| Equipment / Serial | Standard (RoHS / BIS / CE / ISO) | Technician | Sign-Off |',
@@ -467,13 +468,13 @@ export function wrapWithBookStructure(mdxContent = '', options = {}) {
       appendixRows = [
         '| Framework (DPDP / GDPR / CCPA) | Entity / DPO Contact | Last Audited | Sign-Off |',
         '| :--- | :--- | :--- | :--- |',
-        `| Active Policy Scope | ${clientName || 'Workspace Owner'} | \`${today}\` | Verified Active |`,
+        `| Active Policy Scope | ${safeClientCell(clientName, 'Workspace Owner')} | \`${today}\` | Verified Active |`,
       ];
     } else if (blockLower === 'custom') {
       appendixRows = [
         '| Deliverable | Reviewer | Role | Sign-Off |',
         '| :--- | :--- | :--- | :--- |',
-        `| ${clientName || 'Client'} Custom Pack | Assigned Reviewer | Reviewer / PO | Pending Sign-Off |`,
+        `| ${safeClientCell(clientName, 'Client')} Custom Pack | Assigned Reviewer | Reviewer / PO | Pending Sign-Off |`,
       ];
     } else {
       appendixRows = [
