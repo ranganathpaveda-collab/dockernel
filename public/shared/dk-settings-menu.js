@@ -300,7 +300,8 @@
         </div>
         <div class="dk-settings-col">
           <div class="dk-settings-hdr">Billing &amp; Compliance</div>
-          <a href="/dashboard?ws=${encodeURIComponent(wsSlug)}#billing" class="dk-settings-item"><span>Razorpay Plan &amp; Invoices</span><span>&#8599;</span></a>
+          <a href="/pricing?ws=${encodeURIComponent(wsSlug)}" target="_blank" rel="noopener noreferrer" class="dk-settings-item"><span>Pricing Plans &amp; Checkout</span><span>&#8599;</span></a>
+          <a href="/dashboard?ws=${encodeURIComponent(wsSlug)}#billing" class="dk-settings-item"><span>Tax Invoices &amp; Receipts</span><span>&#8599;</span></a>
           <a id="dkMenuGatewayLink" href="/dashboard?ws=${encodeURIComponent(wsSlug)}#gateway" class="dk-settings-item"><span>BYOK Client Billing Keys</span><span>&#8599;</span></a>
           <a href="/trust.html" class="dk-settings-item"><span>Trust Center &amp; SSO</span><span>&#8599;</span></a>
           <a href="/privacy.html" class="dk-settings-item"><span>Privacy, Security &amp; Terms</span><span>&#8599;</span></a>

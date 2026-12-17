@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocKernel — Pricing &amp; Razorpay Checkout</title>
+  <meta name="description" content="Subscribe to DocKernel Starter ($99 / ₹9,999), Pro ($199 / ₹19,999), or Scale ($499 / ₹49,999) via Razorpay with automatic geo-tax and instant PDF tax invoices." />
+  <style>
+    :root { --bg:#050814; --panel:#0b1224; --border:rgba(56,189,248,0.24); --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#10b981; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    .pr-header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; border-bottom:1px solid var(--border); background:#070c1c; position:sticky; top:0; z-index:20; flex-wrap:wrap; gap:10px; }
+    .pr-wrap { max-width:1160px; margin:0 auto; padding:28px 20px 64px; }
+    .pr-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; background:rgba(16,185,129,0.14); color:#6ee7b7; border:1px solid rgba(16,185,129,0.35); }
+    .pr-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:16px; margin-top:20px; }
+    .pr-card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:border-color .15s, transform .15s; }
+    .pr-card.selected { border-color:#10b981; box-shadow:0 0 0 1px rgba(16,185,129,0.45), 0 16px 38px rgba(2,6,23,0.75); }
+    .pr-card h2 { margin:0; font-size:18px; color:#fff; }
+    .pr-price { font-size:30px; font-weight:800; color:#fff; }
+    .pr-price span { font-size:13px; font-weight:500; color:var(--muted); }
+    .pr-list { margin:0; padding-left:18px; font-size:13px; color:#cbd5e1; line-height:1.65; }
+    .pr-panel { margin-top:24px; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:22px; display:grid; grid-template-columns:1.2fr 1fr; gap:22px; }
+    @media (max-width:860px) { .pr-panel { grid-template-columns:1fr; } }
+    .pr-field { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; }
+    .pr-field label { font-size:12px; font-weight:600; color:#94a3b8; }
+    .pr-input, .pr-select { width:100%; padding:9px 11px; border-radius:10px; border:1px solid #334155; background:#020617; color:#f8fafc; font-size:13px; }
+    .pr-btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:rgba(15,23,42,0.8); color:#e2e8f0; text-decoration:none; font-size:13px; font-weight:600; cursor:pointer; }
+    .pr-btn-primary { background:#10b981; border-color:#34d399; color:#022c22; font-weight:800; width:100%; padding:12px 16px; font-size:14px; }
+    .pr-btn-primary:disabled { opacity:0.6; cursor:not-allowed; }
+    .pr-row { display:flex; justify-content:space-between; font-size:13px; padding:6px 0; border-bottom:1px solid rgba(51,65,85,0.45); }
+    .pr-total { display:flex; justify-content:space-between; font-size:18px; font-weight:800; color:#fff; padding-top:10px; }
+  </style>
+</head>
+<body>
+  <header class="pr-header">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <strong style="font-size:16px;color:#fff;">DocKernel Billing &amp; Plans</strong>
+      <span class="pr-pill">RAZORPAY INR &amp; INTERNATIONAL USD</span>
+    </div>
+    <nav style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <a class="pr-btn" href="/studio">Studio</a>
+      <a class="pr-btn" href="/dashboard">Dashboard</a>
+      <a class="pr-btn" href="/portal">Client Portal</a>
+      <a class="pr-btn" href="/trust">Trust Center</a>
+    </nav>
+  </header>
+
+  <main class="pr-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">
+      <div>
+        <span class="pr-pill">15-DAY FREE TRIAL &bull; $0 CLIENT VIEWERS</span>
+        <h1 style="margin:10px 0 6px;font-size:30px;color:#fff;">Choose Your DocKernel Workspace Plan</h1>
+        <p id="prGeoBanner" style="margin:0;color:#7dd3fc;font-size:13.5px;">Detecting billing region &amp; local tax...</p>
+      </div>
+      <div style="display:inline-flex;gap:6px;background:#0b1224;padding:4px;border-radius:10px;border:1px solid var(--border);">
+        <button type="button" id="prCycleMonthly" class="pr-btn" style="background:rgba(56,189,248,0.2);border-color:#38bdf8;">Monthly</button>
+        <button type="button" id="prCycleAnnual" class="pr-btn">Annual (Save 20%)</button>
+      </div>
+    </div>
+
+    <div class="pr-grid" id="prPlanCards">
+      <article class="pr-card" data-plan="starter">
+        <span class="pr-pill" style="align-self:flex-start;">STARTER &bull; 5-DAY GRACE</span>
+        <h2>Starter</h2>
+        <div class="pr-price" data-price="starter">$99 <span>/ mo</span></div>
+        <ul class="pr-list">
+          <li>2 seats included ($49 / &#8377;4,999 extra seat)</li>
+          <li>Up to 3 client workspaces</li>
+          <li>OpenAPI Try-It + Cookie CMP + 100/100 Gate</li>
+          <li>Unlimited $0 client viewers</li>
+        </ul>
+      </article>
+      <article class="pr-card selected" data-plan="pro">
+        <span class="pr-pill" style="align-self:flex-start;">MOST POPULAR &bull; 7-DAY GRACE</span>
+        <h2>Pro</h2>
+        <div class="pr-price" data-price="pro">$199 <span>/ mo</span></div>
+        <ul class="pr-list">
+          <li>5 seats included ($99 / &#8377;9,999 extra seat)</li>
+          <li>Up to 15 client workspaces</li>
+          <li>Hardware/KiCad + 4K Visuals + BYOK Client Invoicing</li>
+          <li>GitHub PR Sync + All 14 Export Formats</li>
+        </ul>
+      </article>
+      <article class="pr-card" data-plan="scale">
+        <span class="pr-pill" style="align-self:flex-start;">ENTERPRISE &bull; 15-DAY GRACE</span>
+        <h2>Scale</h2>
+        <div class="pr-price" data-price="scale">$499 <span>/ mo</span></div>
+        <ul class="pr-list">
+          <li>10 seats included ($199 / &#8377;19,999 extra seat)</li>
+          <li>Unlimited client workspaces</li>
+          <li>7-Role RBAC + SAML 2.0 / OIDC SSO + D1 Ledger</li>
+          <li>SOC 2 / ISO 27001 Evidence Pack + Priority SLA</li>
+        </ul>
+      </article>
+    </div>
+
+    <section class="pr-panel" aria-label="Checkout Configuration and Summary">
+      <div>
+        <h3 style="margin:0 0 14px;color:#fff;">Billing Details</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="pr-field">
+            <label for="prWsSlug">Workspace Slug</label>
+            <input id="prWsSlug" class="pr-input" type="text" value="default" />
+          </div>
+          <div class="pr-field">
+            <label for="prPlanSelect">Selected Plan</label>
+            <select id="prPlanSelect" class="pr-select">
+              <option value="starter">Starter (2 seats)</option>
+              <option value="pro" selected>Pro (5 seats)</option>
+              <option value="scale">Scale (10 seats)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+          <div class="pr-field">
+            <label for="prSeats">Total Seats</label>
+            <input id="prSeats" class="pr-input" type="number" min="1" max="500" value="5" />
+          </div>
+          <div class="pr-field">
+            <label for="prCountry">Billing Country</label>
+            <select id="prCountry" class="pr-select">
+              <option value="IN">India (18% GST)</option>
+              <option value="US">United States (0% Export / Sales)</option>
+              <option value="GB">United Kingdom (20% VAT)</option>
+              <option value="DE">Germany (19% VAT)</option>
+              <option value="FR">France (20% VAT)</option>
+              <option value="SG">Singapore (9% GST)</option>
+              <option value="AU">Australia (10% GST)</option>
+              <option value="AE">UAE (5% VAT)</option>
+              <option value="CA">Canada (13% HST)</option>
+              <option value="ROW">Rest of World (0%)</option>
+            </select>
+          </div>
+          <div class="pr-field">
+            <label for="prCurrency">Currency</label>
+            <select id="prCurrency" class="pr-select">
+              <option value="USD">USD ($)</option>
+              <option value="INR">INR (&#8377;)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="pr-field">
+            <label for="prBillingMode">Payment Mode</label>
+            <select id="prBillingMode" class="pr-select">
+              <option value="auto_debit">Auto-Debit Monthly / Annual</option>
+              <option value="monthly_invoice">Monthly Invoice Payment Link</option>
+            </select>
+          </div>
+          <div class="pr-field">
+            <label for="prGstin">GSTIN / VAT / Tax ID (Optional)</label>
+            <input id="prGstin" class="pr-input" type="text" placeholder="e.g. 29AABCU9603R1ZM" />
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#070c1c;border:1px solid var(--border);border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <h3 style="margin:0 0 12px;color:#fff;">Order Summary</h3>
+          <div class="pr-row"><span>Base + Extra Seats</span><strong id="prBaseAmt">$199.00</strong></div>
+          <div class="pr-row" id="prDiscRow" style="display:none;color:#34d399;"><span>Annual Discount (20%)</span><strong id="prDiscAmt">-$0.00</strong></div>
+          <div class="pr-row"><span id="prTaxLabel">Tax (0%)</span><strong id="prTaxAmt">$0.00</strong></div>
+          <div class="pr-row"><span>Grace Period</span><strong id="prGraceText">7 days</strong></div>
+          <div class="pr-total"><span>Final Net Pay</span><span id="prTotalAmt">$199.00</span></div>
+        </div>
+        <div style="margin-top:16px;">
+          <button type="button" id="prCheckoutBtn" class="pr-btn pr-btn-primary">Pay &amp; Activate via Razorpay &rarr;</button>
+          <div id="prStatusMsg" style="margin-top:10px;font-size:12.5px;color:#a5f3fc;line-height:1.5;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script>
+    (() => {
+      const PLANS = {
+        starter: { usdBase: 99, inrBase: 9999, included: 2, usdSeat: 49, inrSeat: 4999, grace: 5 },
+        pro: { usdBase: 199, inrBase: 19999, included: 5, usdSeat: 99, inrSeat: 9999, grace: 7 },
+        scale: { usdBase: 499, inrBase: 49999, included: 10, usdSeat: 199, inrSeat: 19999, grace: 15 },
+      };
+      const TAX = {
+        IN: { rate: 0.18, label: 'India GST (18% SAC 998314)' },
+        US: { rate: 0, label: 'US Tax (0% Digital)' },
+        GB: { rate: 0.2, label: 'UK VAT (20%)' },
+        DE: { rate: 0.19, label: 'Germany VAT (19%)' },
+        FR: { rate: 0.2, label: 'France VAT (20%)' },
+        SG: { rate: 0.09, label: 'Singapore GST (9%)' },
+        AU: { rate: 0.1, label: 'Australia GST (10%)' },
+        AE: { rate: 0.05, label: 'UAE VAT (5%)' },
+        CA: { rate: 0.13, label: 'Canada HST (13%)' },
+        ROW: { rate: 0, label: 'Export / Zero Tax (0%)' },
+      };
+
+      let cycle = 'monthly';
+      const qs = new URLSearchParams(window.location.search);
+      const wsEl = document.getElementById('prWsSlug');
+      const planEl = document.getElementById('prPlanSelect');
+      const seatsEl = document.getElementById('prSeats');
+      const countryEl = document.getElementById('prCountry');
+      const curEl = document.getElementById('prCurrency');
+      const modeEl = document.getElementById('prBillingMode');
+      const gstinEl = document.getElementById('prGstin');
+      const statusEl = document.getElementById('prStatusMsg');
+
+      if (qs.get('ws') && wsEl) wsEl.value = qs.get('ws');
+      if (qs.get('plan') && PLANS[qs.get('plan')]) {
+        planEl.value = qs.get('plan');
+        seatsEl.value = String(PLANS[qs.get('plan')].included);
+      }
+
+      const fmt = (cur, amt) => (cur === 'INR' ? `₹${Math.round(amt).toLocaleString('en-IN')}` : `$${amt.toFixed(2)}`);
+
+      function refreshCards() {
+        const cur = curEl.value || 'USD';
+        const mult = cycle === 'annual' ? 0.8 : 1;
+        document.querySelectorAll('.pr-card').forEach((card) => {
+          const p = card.dataset.plan;
+          card.classList.toggle('selected', p === planEl.value);
+          const priceNode = card.querySelector(`[data-price="${p}"]`);
+          const base = cur === 'INR' ? PLANS[p].inrBase : PLANS[p].usdBase;
+          if (priceNode) priceNode.innerHTML = `${fmt(cur, base * mult)} <span>/ mo${cycle === 'annual' ? ' (billed yearly)' : ''}</span>`;
+        });
+      }
+
+      function recalc() {
+        const p = PLANS[planEl.value] || PLANS.pro;
+        const cur = curEl.value || 'USD';
+        const cc = countryEl.value || 'US';
+        const seats = Math.max(1, Math.floor(Number(seatsEl.value || p.included)));
+        const extra = Math.max(0, seats - p.included);
+        const monthlyBase = (cur === 'INR' ? p.inrBase : p.usdBase) + extra * (cur === 'INR' ? p.inrSeat : p.usdSeat);
+        const raw = cycle === 'annual' ? monthlyBase * 12 : monthlyBase;
+        const disc = cycle === 'annual' ? raw * 0.2 : 0;
+        const sub = raw - disc;
+        const taxCfg = TAX[cc] || TAX.ROW;
+        const tax = Number((sub * taxCfg.rate).toFixed(2));
+        const total = Number((sub + tax).toFixed(2));
+
+        document.getElementById('prBaseAmt').textContent = fmt(cur, raw);
+        document.getElementById('prDiscRow').style.display = cycle === 'annual' ? 'flex' : 'none';
+        document.getElementById('prDiscAmt').textContent = `-${fmt(cur, disc)}`;
+        document.getElementById('prTaxLabel').textContent = taxCfg.label;
+        document.getElementById('prTaxAmt').textContent = fmt(cur, tax);
+        document.getElementById('prGraceText').textContent = `${p.grace} days`;
+        document.getElementById('prTotalAmt').textContent = fmt(cur, total);
+        refreshCards();
+      }
+
+      document.querySelectorAll('.pr-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const p = card.dataset.plan;
+          if (!PLANS[p]) return;
+          planEl.value = p;
+          seatsEl.value = String(PLANS[p].included);
+          recalc();
+        });
+      });
+      document.getElementById('prCycleMonthly')?.addEventListener('click', () => {
+        cycle = 'monthly';
+        document.getElementById('prCycleMonthly').style.cssText = 'background:rgba(56,189,248,0.2);border-color:#38bdf8;';
+        document.getElementById('prCycleAnnual').style.cssText = '';
+        recalc();
+      });
+      document.getElementById('prCycleAnnual')?.addEventListener('click', () => {
+        cycle = 'annual';
+        document.getElementById('prCycleAnnual').style.cssText = 'background:rgba(56,189,248,0.2);border-color:#38bdf8;';
+        document.getElementById('prCycleMonthly').style.cssText = '';
+        recalc();
+      });
+      [planEl, seatsEl, countryEl, curEl].forEach((el) => el?.addEventListener('change', recalc));
+      seatsEl?.addEventListener('input', recalc);
+
+      fetch('/api/billing/geo').then((r) => (r.ok ? r.json() : null)).then((g) => {
+        const cc = (g?.country || '').toUpperCase();
+        if (cc && TAX[cc]) {
+          countryEl.value = cc;
+          curEl.value = cc === 'IN' ? 'INR' : 'USD';
+          document.getElementById('prGeoBanner').textContent = `Detected region: ${cc} · Suggested ${curEl.value} + ${TAX[cc].label}`;
+        } else {
+          document.getElementById('prGeoBanner').textContent = 'Select your billing country for exact local tax & Final Net Pay.';
+        }
+        recalc();
+      }).catch(() => recalc());
+
+      document.getElementById('prCheckoutBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('prCheckoutBtn');
+        const wsSlug = (wsEl.value || 'default').trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'default';
+        btn.disabled = true;
+        statusEl.textContent = 'Creating Razorpay checkout session...';
+        try {
+          const r = await fetch('/api/billing/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              wsSlug,
+              plan: planEl.value,
+              seats: Math.max(1, Number(seatsEl.value || 1)),
+              billingCycle: cycle,
+              currency: curEl.value,
+              countryCode: countryEl.value,
+              billingMode: modeEl.value,
+              gstin: gstinEl.value.trim(),
+              gateway: 'razorpay',
+            }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (!r.ok || !data.ok) {
+            statusEl.textContent = data.error || 'Checkout failed.';
+            return;
+          }
+          const receiptUrl = `/api/billing/receipt?ws=${encodeURIComponent(wsSlug)}`;
+          if (data.paymentLinkUrl) {
+            window.open(data.paymentLinkUrl, '_blank', 'noopener');
+            statusEl.innerHTML = `Payment link opened! <a href="${receiptUrl}" target="_blank" style="color:#38bdf8;">View HTML Receipt</a> · <a href="/studio?ws=${encodeURIComponent(wsSlug)}" style="color:#34d399;">Return to Studio</a>`;
+            return;
+          }
+          if (data.mode === 'live' && typeof window.Razorpay === 'function') {
+            const rzp = new window.Razorpay({
+              key: data.keyId,
+              ...(data.subscriptionId ? { subscription_id: data.subscriptionId } : { amount: data.amountPaise, currency: data.currency || curEl.value, order_id: data.orderId }),
+              name: 'DocKernel',
+              description: `${planEl.value.toUpperCase()} (${seatsEl.value} seats)`,
+              handler: () => {
+                statusEl.innerHTML = `Payment captured &amp; plan activated! <a href="${receiptUrl}" target="_blank" style="color:#38bdf8;">View HTML Receipt</a> · <a href="${receiptUrl}&print=1" target="_blank" style="color:#34d399;">Download PDF</a> · <a href="/studio?ws=${encodeURIComponent(wsSlug)}" style="color:#fde68a;">Back to Studio</a>`;
+              },
+            });
+            rzp.open();
+          } else {
+            statusEl.innerHTML = `Checkout ready (${data.mode || 'preview'}). <a href="${receiptUrl}" target="_blank" style="color:#38bdf8;">Preview Receipt</a> · <a href="/studio?ws=${encodeURIComponent(wsSlug)}" style="color:#34d399;">Back to Studio</a>`;
+          }
+        } catch (err) {
+          statusEl.textContent = String(err?.message || err);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      recalc();
+    })();
+  </script>
+  <script src="/shared/dk-settings-menu.js" defer></script>
+</body>
+</html>

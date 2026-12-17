@@ -1577,6 +1577,7 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       else if (pathname === '/terms') safeUiPath = '/terms.html';
       else if (pathname === '/security') safeUiPath = '/security.html';
       else if (pathname === '/trust') safeUiPath = '/trust.html';
+      else if (pathname === '/pricing') safeUiPath = '/pricing.html';
       const uiFile = path.resolve(PUBLIC_DIR, '.' + safeUiPath);
       if (!uiFile.startsWith(PUBLIC_DIR)) {
         res.writeHead(403);

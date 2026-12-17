@@ -73,7 +73,7 @@ const EDGE_SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains; preload',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://avanananban.com;",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https:; font-src 'self' data:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com https://avanananban.com;",
 };
 
 function jsonRes(data, status = 200, cors = false) {
@@ -4488,7 +4488,7 @@ export default {
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(gUrl, request)));
     }
 
-    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security' || pathname === '/trust') {
+    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security' || pathname === '/trust' || pathname === '/pricing') {
       const pUrl = new URL(`${pathname}.html`, url.origin);
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(pUrl, request)));
     }
