@@ -181,6 +181,8 @@
           <option value="Client">Role: Client (Scoped)</option>
         </select>
         <button type="button" id="dkRoleCapsBtn" class="btn btn-sm" style="font-size:11px;">Capabilities</button>
+        <button type="button" id="dkToggleReviewInboxBtn" class="btn btn-sm btn-emerald" style="font-size:11px;">Review &amp; Change Inbox</button>
+        <button type="button" id="dkToggleLearningBtn" class="btn btn-sm" style="font-size:11px;border-color:rgba(168,85,247,0.45);color:#e9d5ff;">Self-Learning &amp; Watchers</button>
         <button type="button" id="dkToggleThreadPanelBtn" class="btn btn-sm btn-primary" style="font-size:11px;">Threads &amp; Gap Automation</button>
       </div>
       <div id="dkRolePriorityActions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#94a3b8;"></div>
@@ -226,14 +228,30 @@
         <span id="dkStudioComplianceBadge" class="pill" style="background:rgba(16,185,129,0.16);border-color:rgba(52,211,153,0.4);color:#6ee7b7;">Compliance: OWASP / SOC2 / OpenAPI</span>
       </div>
       <div id="dkStudioPackBar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <select id="dkStudioBlockSelect" aria-label="Document Block or Vertical" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
+          <option value="software">Block 1: Software</option>
+          <option value="hardware">Block 2: Hardware / IoT</option>
+          <option value="catalog-policies">Block 3: Catalog &amp; Policies</option>
+          <option value="custom">Block 4: Custom Docs</option>
+          <option value="legal-compliance">Vertical: Legal &amp; Compliance</option>
+          <option value="fintech-payments">Vertical: FinTech &amp; Payments</option>
+          <option value="industrial-iot">Vertical: Industrial IoT</option>
+        </select>
         <select id="dkStudioPackMode" aria-label="Input Mode" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
           <option value="scratch">Mode: From Scratch</option>
-          <option value="upload">Mode: Upload CSV / MD</option>
+          <option value="upload">Mode: Upload Doc / Spec</option>
           <option value="sync">Mode: Sync Code / URL</option>
         </select>
-        <select id="dkStudioPackSelect" aria-label="Industry Document Pack" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;max-width:240px;"></select>
-        <input id="dkStudioPackFile" type="file" accept=".csv,.json,.md,.mdx,.txt" class="hidden" aria-label="Upload CSV or Markdown" style="font-size:11px;color:#cbd5e1;max-width:170px;" />
+        <select id="dkStudioPackSelect" aria-label="Industry Document Pack" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;max-width:220px;"></select>
+        <input id="dkStudioPackFile" type="file" accept=".csv,.json,.md,.mdx,.txt,.yaml,.yml,.sql,.prisma,.mmd,.excalidraw,.pdf,.docx" class="hidden" aria-label="Upload Document or Spec" style="font-size:11px;color:#cbd5e1;max-width:170px;" />
         <button type="button" id="dkBtnGenBlockPack" class="btn btn-sm btn-emerald">Generate Pack</button>
+        <select id="dkPullPlatformSelect" aria-label="Remote Platform" style="padding:4px 7px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
+          <option value="github">GitHub Repo</option>
+          <option value="figma">Figma File</option>
+          <option value="notion">Notion Page</option>
+          <option value="confluence">Confluence Page</option>
+        </select>
+        <button type="button" id="dkBtnPullPlatform" class="btn btn-sm btn-primary">Pull Platform</button>
       </div>
       <div id="dkStudioUrlScanner" class="hidden" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <input id="dkStudioProductUrl" type="url" placeholder="https://yourproduct.com" aria-label="Product URL for Policies" style="padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;min-width:210px;font-size:11.5px;" />
@@ -267,10 +285,30 @@
         <strong style="color:var(--text);">Version &amp; Release:</strong>
         <input id="pipelineVerInput" type="text" value="v2.4.1" aria-label="Release Version" style="width:74px;padding:3px 7px;font-size:11px;" />
         <button type="button" id="btnPipelineRepublish" class="btn btn-sm btn-emerald">Republish</button>
+        <button type="button" id="dkToggleSelectDocsBtn" class="btn btn-sm" title="Choose guides to generate or publish + With/Without Images">Select Docs &amp; Images</button>
+        <button type="button" id="dkNewCustomDocBtn" class="btn btn-sm btn-primary" title="Create a new custom .mdx document">+ Custom Doc</button>
         <button type="button" id="btnPipelineRollback" class="btn btn-sm">Rollback</button>
         <button type="button" id="btnPipelineRevoke" class="btn btn-sm btn-warn">Revoke</button>
         <button type="button" id="btnToggleClientCycle" class="btn btn-sm" title="Show Client Change / Correction / Review Stages">Client Requests</button>
       </div>
+    </div>
+
+    <div id="dkSelectDocsPanel" class="pipeline-gate-bar hidden" style="margin-top:6px;padding:10px 14px;border-top:1px dashed var(--border);flex-direction:column;gap:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:12px;color:#e0f2fe;">Selective Generate &amp; Client Publish Filter:</strong>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#6ee7b7;cursor:pointer;">
+            <input type="checkbox" id="dkIncludeImagesChk" checked /> Include Images &amp; Diagrams (With Images)
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="dkBtnCaptureScreenshots" class="btn btn-sm btn-primary" title="Capture live 4K screenshots for selected URL">Capture Screenshots</button>
+          <button type="button" id="dkSelectAllDocsBtn" class="btn btn-sm">Select All</button>
+          <button type="button" id="dkClearAllDocsBtn" class="btn btn-sm">Clear</button>
+          <button type="button" id="dkCloseSelectDocsBtn" class="btn btn-sm">Done</button>
+        </div>
+      </div>
+      <div id="dkSelectDocsGrid" style="display:flex;flex-wrap:wrap;gap:8px;font-size:11.5px;"></div>
     </div>
 
     <div id="clientCyclePanel" class="pipeline-gate-bar hidden" style="margin-top:6px;padding-top:8px;border-top:1px dashed var(--border);flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
@@ -290,6 +328,54 @@
       </div>
       <div id="clientCycleAuditTrail" style="width:100%;font-size:11px;color:var(--ok);"></div>
     </div>
+
+    <section id="studioReviewInboxPanel" class="pipeline-gate-bar hidden" aria-label="Reviewer and Writer Change Request Inbox" style="margin-top:6px;padding:10px 14px;border-top:1px solid rgba(56,189,248,0.28);background:rgba(7,12,28,0.96);display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <strong style="font-size:13px;color:#e0f2fe;">Reviewer &amp; Writer Closed-Loop Inbox</strong>
+          <span id="studioReviewRoleHint" style="font-size:11.5px;color:#94a3b8;margin-left:8px;">Client highlights, Reviewer approvals/rejections, and Writer Direct Edit / Sync-with-Code fixes</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" id="btnRefreshReviewInbox" class="btn btn-sm">Refresh Inbox</button>
+          <button type="button" id="btnCloseReviewInbox" class="btn btn-sm">Close</button>
+        </div>
+      </div>
+      <div id="studioReviewInboxList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;max-height:320px;overflow:auto;"></div>
+    </section>
+
+    <section id="studioLearningPanel" class="pipeline-gate-bar hidden" aria-label="Self-Learning, Search Gaps and URL Watchers" style="margin-top:6px;padding:12px 14px;border-top:1px solid rgba(168,85,247,0.35);background:rgba(9,13,30,0.97);display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+      <div>
+        <strong style="font-size:12.5px;color:#e9d5ff;display:block;margin-bottom:6px;">1. Style &amp; Terminology Memory</strong>
+        <div style="display:flex;gap:5px;margin-bottom:6px;">
+          <input id="dkStyleBeforeInput" type="text" placeholder="Replace phrase..." style="flex:1;padding:4px 7px;font-size:11px;" />
+          <input id="dkStyleAfterInput" type="text" placeholder="Preferred term..." style="flex:1;padding:4px 7px;font-size:11px;" />
+          <button type="button" id="dkBtnAddStyleRule" class="btn btn-sm btn-primary">Save</button>
+        </div>
+        <div id="dkStyleMemoryList" style="max-height:110px;overflow:auto;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:12.5px;color:#7dd3fc;">2. Zero-Result Search Gaps</strong>
+          <button type="button" id="dkBtnDraftFaqFromGaps" class="btn btn-sm btn-emerald">Draft FAQ / Troubleshooting</button>
+        </div>
+        <div id="dkZeroSearchList" style="max-height:130px;overflow:auto;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+      <div>
+        <strong style="font-size:12.5px;color:#6ee7b7;display:block;margin-bottom:6px;">3. Scaffold Retention Telemetry</strong>
+        <div id="dkScaffoldTelemetryList" style="max-height:130px;overflow:auto;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:12.5px;color:#fde68a;">4. URL &amp; Spec Watchers</strong>
+          <button type="button" id="dkBtnRunWatchers" class="btn btn-sm">Check Now</button>
+        </div>
+        <div style="display:flex;gap:5px;margin-bottom:6px;">
+          <input id="dkWatcherUrlInput" type="url" placeholder="https://example.com/openapi.json" style="flex:1;padding:4px 7px;font-size:11px;" />
+          <button type="button" id="dkBtnAddWatcher" class="btn btn-sm btn-primary">Watch</button>
+        </div>
+        <div id="dkWatchersList" style="max-height:105px;overflow:auto;font-size:11px;color:#cbd5e1;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </section>
 
     <div id="dkStudioGuideCard" class="pipeline-gate-bar dk-guide-card">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -547,6 +633,18 @@
             <button id="btnBuildDocPlan" type="button" class="btn btn-primary btn-sm">Audit &amp; Build Doc Plan</button>
             <button id="btnPromisedVsDelivered" type="button" class="btn btn-emerald btn-sm">Promised vs Delivered</button>
             <button id="btnApplyDocPlan" type="button" class="btn btn-sm hidden">Insert Plan into MDX</button>
+          </div>
+          <div id="dkRightScreenPlanCard" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);font-size:11.5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <strong style="color:#a5f3fc;">Block-Aware Platforms &amp; Auto Doc Plan</strong>
+              <span id="dkRightBlockTag" class="pill" style="font-size:10px;">software</span>
+            </div>
+            <div id="dkRightScreenBlockPlatforms" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;"></div>
+            <div id="dkRightPlanSummary" style="color:#cbd5e1;margin-bottom:6px;">Select a platform to pull signals and pre-select the recommended Doc Plan.</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="dkBtnGenRecommendedPlan" class="btn btn-sm btn-emerald">Generate Recommended Plan</button>
+              <button type="button" id="dkBtnOpenSelectDocsFromPlan" class="btn btn-sm">Customize Guides &amp; Images</button>
+            </div>
           </div>
           <div id="docPlanResultList" style="margin-top:8px;max-height:260px;overflow:auto;"></div>
         </div>
@@ -1267,29 +1365,181 @@
     })();
   </script>
   <script type="module">
-    import { BLOCK_DOC_PACKS, buildBlockPackMdx } from '/shared/block-doc-packs.mjs';
+    import { BLOCK_DOC_PACKS, buildBlockPackMdx, getBlockPlatforms } from '/shared/block-doc-packs.mjs';
     const q = new URLSearchParams(window.location.search);
-    const activeBlock = (q.get('docBlock') || 'software').toLowerCase();
+    const blockSel = document.getElementById('dkStudioBlockSelect');
     const packSel = document.getElementById('dkStudioPackSelect');
+    const pullSel = document.getElementById('dkPullPlatformSelect');
     const modeSel = document.getElementById('dkStudioPackMode');
     const fileInp = document.getElementById('dkStudioPackFile');
-    const packs = BLOCK_DOC_PACKS[activeBlock] || BLOCK_DOC_PACKS.custom;
-    if (packSel) {
-      packSel.innerHTML = packs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('');
+    let activeBlock = (q.get('docBlock') || 'software').toLowerCase();
+    if (blockSel && BLOCK_DOC_PACKS[activeBlock]) blockSel.value = activeBlock;
+
+    function applyRecommendedPlanToStudio(guideIds = [], sourceLabel = '') {
+      const list = Array.isArray(guideIds) && guideIds.length ? guideIds : ['overview', 'api-reference'];
+      document.querySelectorAll('.dk-sel-doc-cb').forEach((cb) => {
+        cb.checked = list.includes(cb.dataset.guideId);
+      });
+      const planSummary = document.getElementById('dkRightPlanSummary');
+      if (planSummary) {
+        planSummary.innerHTML = `${sourceLabel ? `<strong>${sourceLabel}:</strong> ` : ''}Auto-selected <strong>${list.length}</strong> guide(s): <code>${list.join(', ')}</code>`;
+      }
+      document.querySelector('.runner-tabs .tab-btn[data-tab="plan"]')?.click();
     }
+
+    async function triggerPlatformByEntry(entry) {
+      if (!entry) return;
+      if (entry.action === 'upload') {
+        if (modeSel) modeSel.value = 'upload';
+        if (fileInp) { fileInp.classList.remove('hidden'); fileInp.click(); }
+        applyRecommendedPlanToStudio(entry.recommendedGuides, entry.label);
+        return;
+      }
+      if (entry.action === 'url-scan') {
+        document.getElementById('dkStudioUrlScanner')?.classList.remove('hidden');
+        document.getElementById('dkStudioProductUrl')?.focus();
+        applyRecommendedPlanToStudio(entry.recommendedGuides, entry.label);
+        return;
+      }
+      if (entry.action === 'watcher') {
+        document.getElementById('studioLearningPanel')?.classList.remove('hidden');
+        document.getElementById('dkWatcherUrlInput')?.focus();
+        applyRecommendedPlanToStudio(entry.recommendedGuides, entry.label);
+        return;
+      }
+      if (entry.action === 'faq-cluster') {
+        document.getElementById('studioLearningPanel')?.classList.remove('hidden');
+        document.getElementById('dkBtnDraftFaqFromGaps')?.click();
+        applyRecommendedPlanToStudio(entry.recommendedGuides, entry.label);
+        return;
+      }
+      const provider = entry.id;
+      const wsSlug = q.get('ws') || 'default';
+      const payload = { wsSlug, provider };
+      if (provider === 'github') {
+        const repo = window.prompt('GitHub repository (owner/repo, or leave blank to use workspace Settings):', '');
+        if (repo === null) return;
+        if (repo.trim()) payload.githubRepo = repo.trim();
+      } else if (provider === 'figma') {
+        const key = window.prompt('Figma File Key (or leave blank to use workspace Settings):', '');
+        if (key === null) return;
+        if (key.trim()) payload.figmaFileKey = key.trim();
+      } else if (provider === 'notion' || provider === 'confluence') {
+        const pageId = window.prompt(`${provider.toUpperCase()} Page ID:`, '');
+        if (!pageId || !pageId.trim()) return;
+        payload.pageId = pageId.trim();
+      }
+      try {
+        const r = await fetch('/api/integrations/pull', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': document.getElementById('dkStudioRoleSelect')?.value || 'Technical Writer' },
+          body: JSON.stringify(payload),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data?.ok) {
+          window.alert(data?.error || `Failed to pull from ${provider}`);
+          return;
+        }
+        const editor = document.getElementById('editorArea');
+        if (editor && data.extractedContent) {
+          editor.value = data.extractedContent;
+          editor.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        applyRecommendedPlanToStudio(entry.recommendedGuides, data.summary || entry.label);
+      } catch {
+        window.alert(`Network error pulling from ${provider}`);
+      }
+    }
+
+    function syncPackOptions() {
+      activeBlock = blockSel?.value || activeBlock || 'software';
+      const packs = BLOCK_DOC_PACKS[activeBlock] || BLOCK_DOC_PACKS.custom;
+      if (packSel) {
+        packSel.innerHTML = packs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('');
+      }
+      const platforms = getBlockPlatforms(activeBlock);
+      if (pullSel) {
+        pullSel.innerHTML = platforms.map((pl) => `<option value="${pl.id}">${pl.label}</option>`).join('');
+      }
+      const tag = document.getElementById('dkRightBlockTag');
+      if (tag) tag.textContent = activeBlock;
+      const rightPl = document.getElementById('dkRightScreenBlockPlatforms');
+      if (rightPl) {
+        rightPl.innerHTML = platforms.map((pl) => `<button type="button" class="btn btn-sm dk-right-pl-btn" data-pl-id="${pl.id}" style="font-size:10.5px;">${pl.label}</button>`).join('');
+        rightPl.querySelectorAll('.dk-right-pl-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            const match = platforms.find((pl) => pl.id === b.dataset.plId);
+            triggerPlatformByEntry(match);
+          });
+        });
+      }
+    }
+    syncPackOptions();
+    blockSel?.addEventListener('change', syncPackOptions);
+
+    document.getElementById('dkBtnGenRecommendedPlan')?.addEventListener('click', () => {
+      document.getElementById('generateBtn')?.click();
+    });
+    document.getElementById('dkBtnOpenSelectDocsFromPlan')?.addEventListener('click', () => {
+      document.getElementById('dkSelectDocsPanel')?.classList.remove('hidden');
+    });
+
     modeSel?.addEventListener('change', () => {
       if (fileInp) fileInp.classList.toggle('hidden', modeSel.value !== 'upload');
     });
+
+    async function parseUploadedFileForStudio(file) {
+      const name = String(file?.name || '').toLowerCase();
+      const raw = await file.text();
+      if (/\.(ya?ml)$/i.test(name)) {
+        const paths = Array.from(raw.matchAll(/^\s{2}(\/[a-zA-Z0-9_{}/-]+):/gm)).map((m) => m[1]).slice(0, 25);
+        return paths.length
+          ? `# Imported OpenAPI Spec (${file.name})\n\n${paths.map((p) => `- \`${p}\``).join('\n')}\n\n${raw.slice(0, 2000)}`
+          : raw;
+      }
+      if (/\.(sql|prisma)$/i.test(name)) {
+        const models = Array.from(raw.matchAll(/(?:CREATE TABLE(?:\s+IF NOT EXISTS)?|model)\s+["`]?([a-zA-Z0-9_]+)["`]?/gi)).map((m) => m[1]);
+        return models.length
+          ? `# Imported Schema (${file.name})\n\nDetected Models/Tables: ${models.map((m) => `\`${m}\``).join(', ')}\n\n\`\`\`sql\n${raw.slice(0, 2000)}\n\`\`\``
+          : raw;
+      }
+      if (/\.excalidraw$/i.test(name)) {
+        try {
+          const parsed = JSON.parse(raw);
+          const labels = (parsed.elements || []).filter((e) => e.type === 'text' && e.text).map((e) => e.text.trim());
+          return `# Imported Excalidraw Diagram (${file.name})\n\n${labels.map((l) => `- ${l}`).join('\n')}`;
+        } catch { return raw; }
+      }
+      if (/\.mmd$/i.test(name)) {
+        return `# Imported Mermaid Diagram (${file.name})\n\n\`\`\`mermaid\n${raw.slice(0, 3000)}\n\`\`\``;
+      }
+      if (/\.(pdf|docx)$/i.test(name)) {
+        const printable = raw.replace(/[^\x20-\x7E\r\n]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+        return `# Imported Binary Document (${file.name})\n\n${printable.slice(0, 3500) || `Uploaded ${file.name} (${file.size} bytes)`}`;
+      }
+      return raw;
+    }
+
     document.getElementById('dkBtnGenBlockPack')?.addEventListener('click', async () => {
       const mode = modeSel?.value || 'scratch';
+      const packs = BLOCK_DOC_PACKS[activeBlock] || BLOCK_DOC_PACKS.custom;
       const packId = packSel?.value || packs[0]?.id || 'adr';
       const industry = document.getElementById('presetSelect')?.value || q.get('preset') || 'all-purpose';
       const productUrl = document.getElementById('dkStudioProductUrl')?.value || q.get('productUrl') || '';
       const clientName = q.get('ws') || 'DocKernel Workspace';
       let uploadedContent = '';
       if (mode === 'upload' && fileInp?.files?.[0]) {
-        uploadedContent = await fileInp.files[0].text();
+        uploadedContent = await parseUploadedFileForStudio(fileInp.files[0]);
       }
+      const scanSignals = window.__dkLastScan
+        ? {
+            routes: window.__dkLastScan.routes || [],
+            tables: window.__dkLastScan.tables || [],
+            piiFields: window.__dkLastScan.piiFields || [],
+            outboundDomains: window.__dkLastScan.outboundDomains || [],
+            cadAssets: window.__dkLastScan.cadAssets || [],
+          }
+        : null;
       const res = buildBlockPackMdx({
         docBlock: activeBlock,
         packId,
@@ -1298,12 +1548,20 @@
         clientName,
         productUrl,
         uploadedContent,
+        scanSignals,
       });
       const editor = document.getElementById('editorArea');
       if (editor && res?.mdx) {
         editor.value = res.mdx;
         editor.dispatchEvent(new Event('input', { bubbles: true }));
       }
+    });
+
+    document.getElementById('dkBtnPullPlatform')?.addEventListener('click', async () => {
+      const platforms = getBlockPlatforms(activeBlock);
+      const selectedId = document.getElementById('dkPullPlatformSelect')?.value;
+      const entry = platforms.find((pl) => pl.id === selectedId) || platforms[0];
+      await triggerPlatformByEntry(entry);
     });
 
     // Role-Specific Work Studio Controller
@@ -1384,6 +1642,7 @@
         const capList = caps.length ? caps : ['workspace.read'];
         capsDrawer.innerHTML = `<strong>Active Capabilities (${role}):</strong> ${capList.map((c) => `<code>${c}</code>`).join(' &bull; ')}`;
       }
+      if (typeof window.renderStudioReviewInbox === 'function') window.renderStudioReviewInbox();
     }
 
     document.getElementById('dkRoleCapsBtn')?.addEventListener('click', () => {

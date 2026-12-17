@@ -218,22 +218,74 @@ export async function acceptClientDeliverable({ rootDir, version, clientName, cl
   return { ok: true, acceptance: record, triggeredInvoice };
 }
 
-export async function submitClientFeedback({ rootDir, relPath, section, type, comment, clientEmail }) {
+export async function submitClientFeedback({
+  rootDir,
+  relPath,
+  section,
+  selectedText,
+  suggestedText,
+  type,
+  comment,
+  senderRole,
+  clientEmail,
+}) {
   const resolvedRoot = path.resolve(rootDir);
   const fbPath = path.join(resolvedRoot, '.docos', 'client-feedback.json');
   const data = await readJsonSafe(fbPath, { items: [] });
   const item = {
-    id: `FB-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+    id: `REQ-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
     relPath: relPath || 'docs/01-overview.mdx',
     section: section || 'General',
+    selectedText: String(selectedText || '').slice(0, 500),
+    suggestedText: String(suggestedText || '').slice(0, 1000),
     type: type || 'helpful',
+    senderRole: senderRole || 'Client',
     comment: String(comment || '').trim(),
+    stage: 'open',
+    status: 'Open',
+    reviewerComments: [],
     clientEmail: clientEmail || 'client@portal',
     createdAt: new Date().toISOString(),
   };
   data.items.unshift(item);
   await writeJsonSafe(fbPath, data);
-  return { ok: true, item };
+  return { ok: true, item, requests: data.items.slice(0, 35) };
+}
+
+export async function stageClientFeedback({ rootDir, id, stage, role, comment, fixMethod, version }) {
+  const resolvedRoot = path.resolve(rootDir);
+  const fbPath = path.join(resolvedRoot, '.docos', 'client-feedback.json');
+  const data = await readJsonSafe(fbPath, { items: [] });
+  const s = String(stage || '').toLowerCase();
+  const actorRole = role || 'Technical Lead';
+  const now = new Date().toISOString();
+  const stageMeta = {
+    fix: { stage: 'fixed', status: `Fixed (${fixMethod === 'sync_code' ? 'Synced w/ Code' : 'Direct Edit'})`, field: 'fixedBy', at: 'fixedAt' },
+    verify: { stage: 'verified', status: 'Approved & Verified by Reviewer', field: 'verifiedBy', at: 'verifiedAt' },
+    reject: { stage: 'rejected', status: 'Rejected / Changes Requested', field: 'rejectedBy', at: 'rejectedAt' },
+    comment: { stage: null, status: null, field: null, at: null },
+    approve: { stage: 'approved', status: 'Approved (Ready for Republish)', field: 'approvedBy', at: 'approvedAt' },
+    republish: { stage: 'republished', status: `Resolved (${version || 'v2.4.1'})`, field: 'republishedBy', at: 'republishedAt' },
+  }[s];
+  if (!stageMeta) return { ok: false, error: 'Invalid stage' };
+  let updatedItem = null;
+  data.items = (Array.isArray(data.items) ? data.items : []).map((it) => {
+    if (it.id !== id) return it;
+    const comments = Array.isArray(it.reviewerComments) ? [...it.reviewerComments] : [];
+    if (comment && String(comment).trim()) {
+      comments.push({ role: actorRole, text: String(comment).trim(), createdAt: now });
+    }
+    updatedItem = {
+      ...it,
+      ...(stageMeta.stage ? { stage: stageMeta.stage, status: stageMeta.status } : {}),
+      ...(stageMeta.field ? { [stageMeta.field]: actorRole, [stageMeta.at]: now } : {}),
+      ...(s === 'fix' && fixMethod ? { fixMethod } : {}),
+      reviewerComments: comments,
+    };
+    return updatedItem;
+  });
+  await writeJsonSafe(fbPath, data);
+  return { ok: true, item: updatedItem, requests: data.items.slice(0, 35) };
 }
 
 export async function getClientFeedback(rootDir) {

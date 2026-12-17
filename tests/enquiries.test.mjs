@@ -588,3 +588,56 @@ test('inspectProductUrlForPolicies decodes HTML entities, parses reversed meta/o
     globalThis.fetch = origFetch;
   }
 });
+
+test('inspectProductUrlForPolicies trims at word boundary, emits DPDP Grievance Officer, detects preconnect/SDKs, and supports billingModel', async () => {
+  const origFetch = globalThis.fetch;
+  const longDesc = 'Avana Nanban provides 36-State Conveyancing, GST Compliance, Audit Books, Avana Books OS, Engineering Workflows, Enterprise Contracts, Automated Statutory Filing, Document Verification, and Multi-Jurisdiction Legal Templates for teams across India.';
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('cloudflare-dns.com')) {
+      return new Response(JSON.stringify({ Answer: [{ type: 1, data: '93.184.216.34' }] }), { status: 200 });
+    }
+    return new Response(
+      `<html><head>
+        <title>Avana | 10-Studio OS</title>
+        <meta name="description" content="${longDesc}">
+        <link rel="preconnect" href="https://fonts.gstatic.com">
+        <script src="https://www.googletagmanager.com/gtag/js?id=G-123"></script>
+      </head><body>
+        <script>window.__pay = "razorpay"; window.__ms = "clarity.ms";</script>
+        <script type="application/ld+json">{"@type":"Organization","legalName":"Touch N Feel E-Commerce Private Limited"}</script>
+        <a href="mailto:info@touch-n-feel.com">Info</a>
+      </body></html>`,
+      { status: 200, headers: { 'content-type': 'text/html' } }
+    );
+  };
+  try {
+    const dpdpOut = await inspectProductUrlForPolicies({
+      productUrl: 'https://example.com',
+      region: 'dpdp',
+      clientName: 'Avana Nanban',
+      billingModel: 'credits',
+    });
+    assert.equal(dpdpOut.status, 200);
+    // Word-boundary trim: ends cleanly with '...' after a full word, never mid-word
+    assert.ok(dpdpOut.payload.metaDesc.endsWith('...'));
+    assert.ok(!dpdpOut.payload.metaDesc.endsWith('Engi...'));
+    assert.ok(dpdpOut.payload.thirdPartyScripts.includes('fonts.gstatic.com'));
+    assert.ok(dpdpOut.payload.thirdPartyScripts.includes('api.razorpay.com'));
+    assert.ok(dpdpOut.payload.thirdPartyScripts.includes('clarity.microsoft.com'));
+    assert.ok(dpdpOut.payload.thirdPartyScripts.includes('www.googletagmanager.com'));
+    assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /### DPDP Act 2023 Grievance Officer/);
+    assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /Touch N Feel E-Commerce Private Limited/);
+    assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /info@touch-n-feel\.com/);
+    assert.match(dpdpOut.payload.drafts['docs/07-security-auth-compliance.mdx'], /Credits & Refunds/);
+
+    const subOut = await inspectProductUrlForPolicies({
+      productUrl: 'https://example.com',
+      region: 'gdpr',
+      clientName: 'Avana Nanban',
+      billingModel: 'subscription',
+    });
+    assert.match(subOut.payload.drafts['docs/07-security-auth-compliance.mdx'], /Refunds & Cancellations/);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

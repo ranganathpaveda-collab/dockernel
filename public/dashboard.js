@@ -532,6 +532,7 @@
     const res = await apiJson('/api/workspace/billing/client-invoices', {
       method: 'POST',
       body: JSON.stringify({
+        wsSlug: getActiveWorkspaceSlug(),
         clientName: $('cliName').value.trim(),
         clientEmail: $('cliEmail').value.trim(),
         title: $('cliTitle').value.trim(),
@@ -539,12 +540,57 @@
         currency: $('cliCurrency').value,
       }),
     });
-    showToast(`Client invoice ${res.id} created!`);
+    showToast(res.gatewayError ? `Invoice ${res.id} created (Gateway warning: ${res.gatewayError})` : `Client invoice ${res.id} created!`);
     $('clientInvoiceForm').reset();
     if (latestDashData) {
       latestDashData.clientInvoices = [res, ...(latestDashData.clientInvoices || [])];
       renderClientInvoices(latestDashData.clientInvoices);
     }
+  });
+
+  function syncGatewayFields() {
+    const p = $('gwProvider')?.value || 'razorpay';
+    $('gwRazorpayFields')?.classList.toggle('hidden', p !== 'razorpay');
+    $('gwStripeFields')?.classList.toggle('hidden', p !== 'stripe');
+    $('gwCustomFields')?.classList.toggle('hidden', p !== 'custom_link');
+  }
+  $('gwProvider')?.addEventListener('change', syncGatewayFields);
+
+  async function loadOrgGateway() {
+    try {
+      const data = await apiJson(`/api/workspace/billing/gateway?ws=${encodeURIComponent(getActiveWorkspaceSlug())}`);
+      const gw = data?.gateway;
+      if (!gw) return;
+      if ($('gwProvider') && gw.provider && gw.provider !== 'none') $('gwProvider').value = gw.provider;
+      if ($('gwRazorpayKeyId') && gw.razorpayKeyId) $('gwRazorpayKeyId').value = gw.razorpayKeyId;
+      if ($('gwCustomUrl') && gw.customPaymentUrl) $('gwCustomUrl').value = gw.customPaymentUrl;
+      if ($('gwStatusPill')) {
+        $('gwStatusPill').textContent = gw.configured ? `Connected (${gw.provider.toUpperCase()})` : 'Not Connected';
+      }
+      syncGatewayFields();
+    } catch {}
+  }
+  loadOrgGateway();
+
+  $('orgGatewayForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await apiJson('/api/workspace/billing/gateway', {
+      method: 'POST',
+      body: JSON.stringify({
+        wsSlug: getActiveWorkspaceSlug(),
+        provider: $('gwProvider')?.value || 'razorpay',
+        razorpayKeyId: $('gwRazorpayKeyId')?.value.trim() || undefined,
+        razorpayKeySecret: $('gwRazorpaySecret')?.value.trim() || undefined,
+        stripeSecretKey: $('gwStripeSecret')?.value.trim() || undefined,
+        customPaymentUrl: $('gwCustomUrl')?.value.trim() || undefined,
+      }),
+    });
+    if (res?.ok && $('gwStatusPill')) {
+      $('gwStatusPill').textContent = res.gateway?.configured ? `Connected (${res.gateway.provider.toUpperCase()})` : 'Saved';
+    }
+    if ($('gwRazorpaySecret')) $('gwRazorpaySecret').value = '';
+    if ($('gwStripeSecret')) $('gwStripeSecret').value = '';
+    showToast('Organization payment gateway saved!');
   });
 
   function renderLearningProfile(lp) {

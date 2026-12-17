@@ -2,6 +2,7 @@
  * Isomorphic Block 1-4 Industry Document Packs & Zero-Cost 3-Mode Generator
  * Modes: "sync" (code/URL), "upload" (CSV/JSON/MD/notes), "scratch" (custom spec)
  */
+import { applyStyleMemory } from './learning-loop.mjs';
 
 export const BLOCK_DOC_PACKS = {
   software: [
@@ -117,6 +118,7 @@ export function buildBlockPackMdx({
   uploadedContent = '',
   customTitle = '',
   scanSignals = null,
+  styleRules = [],
 } = {}) {
   const blockList = BLOCK_DOC_PACKS[docBlock] || BLOCK_DOC_PACKS.custom;
   const pack = blockList.find((p) => p.id === packId) || blockList[0];
@@ -194,7 +196,8 @@ export function buildBlockPackMdx({
     }
   }
 
-  const mdx = `---\ntitle: "${title.replace(/"/g, '\\"')}"\nguideId: "${pack.guideId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "${cleanClient.replace(/"/g, '\\"')} (${industry})"\npresets: ["${industry}"]\ndocBlock: "${docBlock}"\npackId: "${pack.id}"\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document | ${escCell(title)} |\n| Client / Org | ${escCell(cleanClient)} |\n| Doc Block | ${escCell(docBlock)} |\n| Industry | ${escCell(industry)} |\n| Input Mode | ${escCell(mode)} |\n\n${bodySection}\n## Related Navigation\n\n- [Architecture Overview](./01-overview.mdx)\n- [Security & Compliance](./07-security-auth-compliance.mdx)\n`;
+  const rawMdx = `---\ntitle: "${title.replace(/"/g, '\\"')}"\nguideId: "${pack.guideId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "${cleanClient.replace(/"/g, '\\"')} (${industry})"\npresets: ["${industry}"]\ndocBlock: "${docBlock}"\npackId: "${pack.id}"\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document | ${escCell(title)} |\n| Client / Org | ${escCell(cleanClient)} |\n| Doc Block | ${escCell(docBlock)} |\n| Industry | ${escCell(industry)} |\n| Input Mode | ${escCell(mode)} |\n\n${bodySection}\n## Related Navigation\n\n- [Architecture Overview](./01-overview.mdx)\n- [Security & Compliance](./07-security-auth-compliance.mdx)\n`;
+  const mdx = applyStyleMemory(rawMdx, styleRules, { blockType: docBlock });
 
   return {
     ok: true,
@@ -206,4 +209,50 @@ export function buildBlockPackMdx({
     industry,
     mdx,
   };
+}
+
+export const BLOCK_PLATFORM_MATRIX = {
+  software: [
+    { id: 'github', label: 'GitHub Repo (Code & Routes)', action: 'pull', recommendedGuides: ['overview', 'api-reference', 'installation', 'changelog'] },
+    { id: 'upload-spec', label: 'OpenAPI / SQL / Mermaid Upload', action: 'upload', recommendedGuides: ['api-reference', 'architecture-rfc', 'privacy'] },
+    { id: 'figma', label: 'Figma Design & Frames', action: 'pull', recommendedGuides: ['product-guide', 'architecture-rfc'] },
+    { id: 'notion', label: 'Notion Workspace Page', action: 'pull', recommendedGuides: ['overview', 'troubleshooting'] },
+    { id: 'confluence', label: 'Confluence Space Page', action: 'pull', recommendedGuides: ['architecture-rfc', 'operations'] },
+  ],
+  hardware: [
+    { id: 'upload-cad', label: 'KiCad / BOM / OpenSCAD Upload', action: 'upload', recommendedGuides: ['hardware-safety', 'installation', 'operations'] },
+    { id: 'github', label: 'GitHub Firmware Repo', action: 'pull', recommendedGuides: ['operations', 'troubleshooting', 'hardware-safety'] },
+    { id: 'figma', label: 'Figma HMI / Device Screens', action: 'pull', recommendedGuides: ['product-guide', 'hardware-safety'] },
+  ],
+  'catalog-policies': [
+    { id: 'url-scan', label: 'Live Website URL Scan', action: 'url-scan', recommendedGuides: ['privacy', 'security', 'product-guide'] },
+    { id: 'upload-sku', label: 'SKU CSV / JSON Upload', action: 'upload', recommendedGuides: ['product-guide', 'privacy'] },
+    { id: 'url-watcher', label: 'URL & Policy Watcher', action: 'watcher', recommendedGuides: ['privacy', 'security'] },
+  ],
+  custom: [
+    { id: 'notion', label: 'Notion Page Sync', action: 'pull', recommendedGuides: ['overview', 'product-guide'] },
+    { id: 'confluence', label: 'Confluence Page Sync', action: 'pull', recommendedGuides: ['overview', 'operations'] },
+    { id: 'upload-doc', label: 'PDF / DOCX / Diagram Upload', action: 'upload', recommendedGuides: ['overview', 'architecture-rfc'] },
+    { id: 'faq-cluster', label: 'Support & Zero-Search FAQ Draft', action: 'faq-cluster', recommendedGuides: ['troubleshooting', 'product-guide'] },
+  ],
+  'legal-compliance': [
+    { id: 'url-scan', label: 'Live Website URL Scan (GDPR/DPDP)', action: 'url-scan', recommendedGuides: ['privacy', 'security', 'product-guide'] },
+    { id: 'notion', label: 'Notion Legal / Policy Spec', action: 'pull', recommendedGuides: ['privacy', 'security'] },
+    { id: 'upload-doc', label: 'Upload Contract / Policy (.docx/.md)', action: 'upload', recommendedGuides: ['privacy', 'security'] },
+  ],
+  'fintech-payments': [
+    { id: 'github', label: 'GitHub Payment API Repo', action: 'pull', recommendedGuides: ['api-reference', 'security', 'operations'] },
+    { id: 'url-scan', label: 'Live Checkout / Policy URL Scan', action: 'url-scan', recommendedGuides: ['privacy', 'security'] },
+    { id: 'upload-spec', label: 'OpenAPI / Ledger Schema Upload', action: 'upload', recommendedGuides: ['api-reference', 'changelog'] },
+  ],
+  'industrial-iot': [
+    { id: 'upload-cad', label: 'KiCad / BOM / Sensor Spec Upload', action: 'upload', recommendedGuides: ['hardware-safety', 'operations', 'installation'] },
+    { id: 'github', label: 'GitHub Edge / Telemetry Repo', action: 'pull', recommendedGuides: ['operations', 'troubleshooting', 'hardware-safety'] },
+    { id: 'figma', label: 'Figma Field HMI Screens', action: 'pull', recommendedGuides: ['product-guide', 'hardware-safety'] },
+  ],
+};
+
+export function getBlockPlatforms(docBlock = 'software') {
+  const key = String(docBlock || 'software').toLowerCase();
+  return BLOCK_PLATFORM_MATRIX[key] || BLOCK_PLATFORM_MATRIX.software;
 }

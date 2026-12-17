@@ -252,6 +252,7 @@ function renderMarkdown(md) {
 }
 
 function renderScan(scan) {
+  window.__dkLastScan = scan;
   const s = scan.summary;
   els.metricsGrid.innerHTML = `
     <div class="metric-card"><div class="metric-val">${s.totalSourceFiles}</div><div class="metric-lbl">Source Files</div></div>
@@ -377,14 +378,26 @@ function getAiPayload() {
 
 async function runGenerate() {
   setStatus('Generating...');
+  const selectedGuides = Array.from(document.querySelectorAll('.dk-sel-doc-cb:checked')).map((c) => c.dataset.guideId).filter(Boolean);
+  const includeImages = document.getElementById('dkIncludeImagesChk')?.checked !== false;
+  const imageGuides = {};
+  document.querySelectorAll('.dk-sel-doc-img-cb').forEach((cb) => {
+    if (cb.dataset.guideId) imageGuides[cb.dataset.guideId] = cb.checked;
+  });
   const data = await api('/api/workspace/generate', {
     method: 'POST',
-    body: JSON.stringify({ ...getAiPayload(), country: window.__dkGeo?.country || 'US' }),
+    body: JSON.stringify({
+      ...getAiPayload(),
+      ...(selectedGuides.length ? { selectedGuides } : {}),
+      includeImages,
+      ...(Object.keys(imageGuides).length ? { imageGuides } : {}),
+      country: window.__dkGeo?.country || 'US',
+    }),
   });
   renderScan(data.scan);
   if (data.generatedFiles?.length) await openFile(data.generatedFiles[0]);
   setStatus(`Generated (${data.generatedFiles.length})`);
-  showToast(`Generated ${data.generatedFiles.length} doc files locally`);
+  showToast(`Generated ${data.generatedFiles.length} doc files locally (${includeImages ? 'with images' : 'without images'})`);
 }
 
 async function runPatchDrift() {
@@ -438,9 +451,10 @@ async function runRelease() {
   const version = window.prompt('Release version tag (leave blank to auto-detect from package.json / git):', '') ?? '';
   setStatus('Releasing...');
   try {
+    const selectedDocs = Array.from(document.querySelectorAll('.dk-sel-doc-cb:checked')).map((c) => c.value).filter(Boolean);
     const res = await api('/api/workspace/release', {
       method: 'POST',
-      body: JSON.stringify({ ...getAiPayload(), version: version.trim() || undefined }),
+      body: JSON.stringify({ ...getAiPayload(), ...(selectedDocs.length ? { selectedDocs } : {}), version: version.trim() || undefined }),
     });
     renderScan(res.scan);
     await openFile('docs/07-release-notes.mdx');
@@ -683,6 +697,7 @@ async function loadClientCycleRequests() {
       .join('');
   }
   renderClientCycleStages();
+  renderStudioReviewInbox();
 }
 
 function activatePipelineStep(stepNum) {
@@ -795,6 +810,329 @@ document.querySelectorAll('#clientCycleStages button[data-cstage]').forEach((btn
   });
 });
 
+// Reviewer & Writer Closed-Loop Inbox
+function renderStudioReviewInbox() {
+  const listEl = document.getElementById('studioReviewInboxList');
+  if (!listEl) return;
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const activeRole = document.getElementById('dkStudioRoleSelect')?.value || document.getElementById('studioRoleLabel')?.textContent?.replace(/^Role:\s*/i, '') || 'Technical Lead';
+  const isReviewer = /review|lead|admin/i.test(activeRole);
+  const isWriter = /writer|lead|admin/i.test(activeRole);
+  const hint = document.getElementById('studioReviewRoleHint');
+  if (hint) hint.textContent = `Active Role: ${activeRole} — ${isReviewer ? 'Reviewer controls enabled' : ''}${isReviewer && isWriter ? ' • ' : ''}${isWriter ? 'Writer Direct Edit & Sync-with-Code enabled' : ''}`;
+
+  if (!clientCycleRequests.length) {
+    listEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">No client change requests or review items yet.</div>';
+    return;
+  }
+  listEl.innerHTML = clientCycleRequests.map((r) => {
+    const quote = r.selectedText ? `<div style="margin:4px 0;padding:5px 8px;border-left:2px solid #f59e0b;background:rgba(245,158,11,0.1);font-size:11px;color:#fde68a;">"${esc(r.selectedText)}"</div>` : '';
+    const sug = r.suggestedText ? `<div style="margin:4px 0;padding:5px 8px;border-left:2px solid #10b981;background:rgba(16,185,129,0.1);font-size:11px;color:#a7f3d0;"><strong>Suggested:</strong> ${esc(r.suggestedText)}</div>` : '';
+    const revComments = Array.isArray(r.reviewerComments) && r.reviewerComments.length
+      ? `<div style="margin-top:4px;font-size:11px;color:#a5f3fc;">${r.reviewerComments.map((c) => `<div><strong>${esc(c.role)}:</strong> ${esc(c.text)}</div>`).join('')}</div>`
+      : '';
+    return `<div class="dk-review-card" data-req-id="${esc(r.id)}" style="padding:10px;border-radius:10px;border:1px solid rgba(56,189,248,0.28);background:rgba(15,23,42,0.85);display:flex;flex-direction:column;gap:6px;font-size:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="color:#e0f2fe;">[${esc(r.id)}] ${esc(r.relPath || 'docs/01-overview.mdx')} &bull; ${esc(r.section || 'General')}</strong>
+        <span class="pill" style="font-size:10px;">${esc(r.status || 'Open')}</span>
+      </div>
+      ${quote}
+      <div style="color:#cbd5e1;">${esc(r.comment || '')}</div>
+      ${sug}
+      ${revComments}
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">
+        ${isReviewer ? `<button type="button" class="btn btn-sm btn-ri-action" data-ri-act="comment" data-req="${esc(r.id)}">&#128172; Comment</button>
+          <button type="button" class="btn btn-sm btn-emerald btn-ri-action" data-ri-act="verify" data-req="${esc(r.id)}">&#10003; Approve</button>
+          <button type="button" class="btn btn-sm btn-warn btn-ri-action" data-ri-act="reject" data-req="${esc(r.id)}">&#10005; Reject</button>` : ''}
+        ${isWriter ? `<button type="button" class="btn btn-sm btn-primary btn-ri-action" data-ri-act="direct-edit" data-req="${esc(r.id)}">&#9998; Direct Edit</button>
+          <button type="button" class="btn btn-sm btn-ri-action" data-ri-act="sync-code" data-req="${esc(r.id)}">&#8635; Sync w/ Code</button>
+          <button type="button" class="btn btn-sm btn-emerald btn-ri-action" data-ri-act="mark-fixed" data-req="${esc(r.id)}">&#10003; Mark Fixed</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+window.renderStudioReviewInbox = renderStudioReviewInbox;
+
+// Self-Learning, Zero-Result Search Gaps, Scaffold Telemetry & URL/Spec Watchers
+async function loadStudioLearningPanel() {
+  const wsSlug = getStudioWsSlug();
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const [stRes, gapRes, telRes, wchRes] = await Promise.all([
+    api(`/api/workspace/learning/style-memory?ws=${encodeURIComponent(wsSlug)}`).catch(() => ({ rules: [] })),
+    api(`/api/workspace/learning/zero-search?ws=${encodeURIComponent(wsSlug)}`).catch(() => ({ gaps: [] })),
+    api(`/api/workspace/learning/scaffold-telemetry?ws=${encodeURIComponent(wsSlug)}`).catch(() => ({ telemetry: [] })),
+    api(`/api/workspace/watchers?ws=${encodeURIComponent(wsSlug)}`).catch(() => ({ watchers: [] })),
+  ]);
+  const stEl = document.getElementById('dkStyleMemoryList');
+  if (stEl) {
+    const rules = stRes?.rules || [];
+    stEl.innerHTML = rules.length
+      ? rules.map((r) => `<div><code>${esc(r.before)}</code> &rarr; <strong style="color:#a7f3d0;">${esc(r.after)}</strong> <span style="color:#94a3b8;">(${r.count || 1}x)</span></div>`).join('')
+      : '<div style="color:#94a3b8;">No terminology rules learned yet.</div>';
+  }
+  const gapEl = document.getElementById('dkZeroSearchList');
+  if (gapEl) {
+    const gaps = gapRes?.gaps || [];
+    gapEl.innerHTML = gaps.length
+      ? gaps.map((g) => `<div>&bull; <strong>"${esc(g.query)}"</strong> (${g.count || 1}x)${g.drafted ? ' <span style="color:#6ee7b7;">&#10003; Drafted</span>' : ''}</div>`).join('')
+      : '<div style="color:#94a3b8;">No unanswered portal searches logged yet.</div>';
+  }
+  const telEl = document.getElementById('dkScaffoldTelemetryList');
+  if (telEl) {
+    const items = telRes?.telemetry || [];
+    telEl.innerHTML = items.length
+      ? items.map((t) => `<div><strong>${esc(t.guideSlug)}</strong> &bull; ${esc(t.sectionTitle)}: <span style="color:#6ee7b7;">${t.retentionPct}% kept</span> (${t.totalUses} runs)</div>`).join('')
+      : '<div style="color:#94a3b8;">No scaffold retention telemetry yet.</div>';
+  }
+  const wchEl = document.getElementById('dkWatchersList');
+  if (wchEl) {
+    const watchers = wchRes?.watchers || [];
+    wchEl.innerHTML = watchers.length
+      ? watchers.map((w) => `<div><strong>${esc(w.label || w.url)}</strong> &bull; <span style="color:${w.driftDetected ? '#fca5a5' : '#6ee7b7'};">${w.driftDetected ? 'DRIFT DETECTED' : w.lastCheckedAt ? 'Up to Date' : 'Pending Check'}</span></div>`).join('')
+      : '<div style="color:#94a3b8;">No URL or OpenAPI watchers registered yet.</div>';
+  }
+}
+
+document.getElementById('dkToggleLearningBtn')?.addEventListener('click', () => {
+  const panel = document.getElementById('studioLearningPanel');
+  if (!panel) return;
+  const opening = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !opening);
+  if (opening) loadStudioLearningPanel();
+});
+
+document.getElementById('dkBtnAddStyleRule')?.addEventListener('click', async () => {
+  const before = document.getElementById('dkStyleBeforeInput')?.value.trim();
+  const after = document.getElementById('dkStyleAfterInput')?.value.trim();
+  if (!before || !after) return;
+  const wsSlug = getStudioWsSlug();
+  await api('/api/workspace/learning/style-memory', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, before, after, source: 'studio_glossary', guideSlug: activeRelPath || '' }),
+  }).catch(() => {});
+  if (document.getElementById('dkStyleBeforeInput')) document.getElementById('dkStyleBeforeInput').value = '';
+  if (document.getElementById('dkStyleAfterInput')) document.getElementById('dkStyleAfterInput').value = '';
+  await loadStudioLearningPanel();
+  showToast(`Saved terminology rule: "${before}" -> "${after}"`);
+});
+
+document.getElementById('dkBtnDraftFaqFromGaps')?.addEventListener('click', async () => {
+  const wsSlug = getStudioWsSlug();
+  const res = await api('/api/workspace/learning/draft-faq', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, clientName: wsSlug }),
+  }).catch(() => null);
+  const ed = document.getElementById('editorArea');
+  if (ed && res?.faqMdx) {
+    ed.value = `${ed.value.trimEnd()}\n\n${res.faqMdx}\n`;
+    ed.dispatchEvent(new Event('input', { bubbles: true }));
+    showToast('Inserted FAQ / Troubleshooting draft from unanswered searches');
+  }
+  await loadStudioLearningPanel();
+});
+
+document.getElementById('dkBtnAddWatcher')?.addEventListener('click', async () => {
+  const urlVal = document.getElementById('dkWatcherUrlInput')?.value.trim();
+  if (!urlVal) return;
+  const wsSlug = getStudioWsSlug();
+  await api('/api/workspace/watchers', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, url: urlVal }),
+  }).catch(() => {});
+  if (document.getElementById('dkWatcherUrlInput')) document.getElementById('dkWatcherUrlInput').value = '';
+  await loadStudioLearningPanel();
+  showToast(`Watching ${urlVal}`);
+});
+
+document.getElementById('dkBtnRunWatchers')?.addEventListener('click', async () => {
+  const wsSlug = getStudioWsSlug();
+  await api('/api/workspace/watchers/run', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug }),
+  }).catch(() => {});
+  await loadStudioLearningPanel();
+  showToast('Completed URL & Spec Watcher check');
+});
+
+document.getElementById('dk-undo-scaffold-btn')?.addEventListener('click', () => {
+  const wsSlug = getStudioWsSlug();
+  api('/api/workspace/learning/scaffold-telemetry', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, guideSlug: activeRelPath || '01-overview.mdx', sectionTitle: 'Scaffold', keptAsIs: false, editRatio: 1 }),
+  }).catch(() => {});
+});
+
+// Selective Generate / Publish Docs Picker & Custom Doc Creator
+const SELECTABLE_GUIDES = [
+  { id: 'overview', rel: 'docs/01-overview.mdx', label: '01 Overview' },
+  { id: 'api-reference', rel: 'docs/02-api-reference.mdx', label: '02 API Reference' },
+  { id: 'operations', rel: 'docs/03-operations-guide.mdx', label: '03 Operations' },
+  { id: 'installation', rel: 'docs/04-installation-guide.mdx', label: '04 Installation' },
+  { id: 'troubleshooting', rel: 'docs/05-troubleshooting.mdx', label: '05 Troubleshooting' },
+  { id: 'privacy', rel: 'docs/06-privacy-data-policy.mdx', label: '06 Privacy' },
+  { id: 'security', rel: 'docs/07-security-auth-compliance.mdx', label: '07 Security' },
+  { id: 'product-guide', rel: 'docs/08-product-user-guide.mdx', label: '08 User Guide' },
+  { id: 'quickstart', rel: 'docs/09-quickstart-sdk-examples.mdx', label: '09 Quickstart' },
+  { id: 'changelog', rel: 'docs/10-changelog-migration.mdx', label: '10 Changelog' },
+  { id: 'editorial-style', rel: 'docs/11-editorial-style-guide.mdx', label: '11 Style Guide' },
+  { id: 'architecture-rfc', rel: 'docs/12-architecture-rfc.mdx', label: '12 Architecture RFC' },
+  { id: 'hardware-safety', rel: 'docs/13-hardware-safety-sop.mdx', label: '13 Hardware Safety' },
+];
+
+function renderSelectDocsGrid() {
+  const grid = document.getElementById('dkSelectDocsGrid');
+  if (!grid || grid.children.length > 0) return;
+  grid.innerHTML = SELECTABLE_GUIDES.map((g) => `
+    <span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:6px;background:#0f172a;border:1px solid #334155;">
+      <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+        <input type="checkbox" class="dk-sel-doc-cb" value="${g.rel}" data-guide-id="${g.id}" checked /> ${g.label}
+      </label>
+      <label style="display:inline-flex;align-items:center;gap:3px;font-size:10px;color:#6ee7b7;cursor:pointer;border-left:1px solid #334155;padding-left:6px;" title="Include Images for ${g.label}">
+        <input type="checkbox" class="dk-sel-doc-img-cb" data-guide-id="${g.id}" checked /> Img
+      </label>
+    </span>
+  `).join('');
+}
+renderSelectDocsGrid();
+
+document.getElementById('dkIncludeImagesChk')?.addEventListener('change', (e) => {
+  const on = Boolean(e.target.checked);
+  document.querySelectorAll('.dk-sel-doc-img-cb').forEach((c) => { c.checked = on; });
+});
+
+document.getElementById('dkBtnCaptureScreenshots')?.addEventListener('click', async () => {
+  const targetUrl = window.prompt('Public HTTPS URL to capture 4K live screenshots:', 'https://techwrittech.com');
+  if (!targetUrl || !targetUrl.trim()) return;
+  const wsSlug = getStudioWsSlug();
+  try {
+    const res = await api('/api/workspace/capture-screenshots', {
+      method: 'POST',
+      body: JSON.stringify({ wsSlug, url: targetUrl.trim(), rootDir: els.rootDirInput?.value.trim() }),
+    });
+    if (res.cliCommand) {
+      showToast(`CLI Hook: ${res.cliCommand}`);
+    } else {
+      showToast(`Captured live 4K screenshots for ${res.url || targetUrl}`);
+    }
+  } catch (err) {
+    showToast(err.message || 'Screenshot capture failed');
+  }
+});
+
+document.getElementById('dkToggleSelectDocsBtn')?.addEventListener('click', () => {
+  renderSelectDocsGrid();
+  document.getElementById('dkSelectDocsPanel')?.classList.toggle('hidden');
+});
+document.getElementById('dkCloseSelectDocsBtn')?.addEventListener('click', () => {
+  document.getElementById('dkSelectDocsPanel')?.classList.add('hidden');
+});
+document.getElementById('dkSelectAllDocsBtn')?.addEventListener('click', () => {
+  document.querySelectorAll('.dk-sel-doc-cb').forEach((c) => { c.checked = true; });
+});
+document.getElementById('dkClearAllDocsBtn')?.addEventListener('click', () => {
+  document.querySelectorAll('.dk-sel-doc-cb').forEach((c) => { c.checked = false; });
+});
+
+document.getElementById('dkNewCustomDocBtn')?.addEventListener('click', async () => {
+  const rawSlug = window.prompt('New custom document filename (e.g. custom-runbook.mdx):', 'custom-runbook.mdx');
+  if (!rawSlug || !rawSlug.trim()) return;
+  const cleanName = rawSlug.trim().replace(/[^a-zA-Z0-9._-]/g, '-').replace(/\.mdx?$/i, '') + '.mdx';
+  const relPath = cleanName.startsWith('docs/') ? cleanName : `docs/${cleanName}`;
+  const title = cleanName.replace(/\.mdx$/, '').replace(/[-_]/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase());
+  const starter = `---\ntitle: "${title}"\nguideId: "custom"\nversion: "v2.5.0"\nlastUpdated: "${new Date().toISOString().slice(0, 10)}"\n---\n\n# ${title}\n\n## Overview\n\nWrite your custom ${title} overview here.\n\n## Usage\n\n<!-- USER_CONTENT_START -->\n1. Add step-by-step instructions for your team or client.\n<!-- USER_CONTENT_END -->\n\n## Related Navigation\n\n- [Overview](./01-overview.mdx)\n`;
+  const wsSlug = getStudioWsSlug();
+  await api('/api/workspace/file', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, rootDir: els.rootDirInput?.value.trim(), relPath, content: starter }),
+  }).catch(() => {});
+  if (typeof openFile === 'function') await openFile(relPath);
+  showToast(`Created custom doc ${relPath}`);
+});
+
+document.getElementById('dkToggleReviewInboxBtn')?.addEventListener('click', () => {
+  const panel = document.getElementById('studioReviewInboxPanel');
+  if (!panel) return;
+  const opening = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !opening);
+  if (opening) loadClientCycleRequests();
+});
+document.getElementById('btnCloseReviewInbox')?.addEventListener('click', () => {
+  document.getElementById('studioReviewInboxPanel')?.classList.add('hidden');
+});
+document.getElementById('btnRefreshReviewInbox')?.addEventListener('click', loadClientCycleRequests);
+
+document.getElementById('studioReviewInboxList')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.btn-ri-action');
+  if (!btn) return;
+  const act = btn.getAttribute('data-ri-act');
+  const reqId = btn.getAttribute('data-req');
+  const item = clientCycleRequests.find((r) => r.id === reqId);
+  if (!item) return;
+  const wsSlug = getStudioWsSlug();
+  const activeRole = document.getElementById('dkStudioRoleSelect')?.value || 'Technical Lead';
+
+  if (act === 'direct-edit') {
+    const targetRel = item.relPath || 'docs/01-overview.mdx';
+    if (typeof openFile === 'function') await openFile(targetRel);
+    const ed = document.getElementById('editorArea');
+    if (ed) {
+      const needle = item.selectedText || item.section || '';
+      const idx = needle ? ed.value.indexOf(needle) : -1;
+      if (idx >= 0) {
+        ed.focus();
+        ed.setSelectionRange(idx, idx + needle.length);
+      } else {
+        ed.focus();
+      }
+      if (item.suggestedText && idx >= 0 && window.confirm(`Apply client suggested text in ${targetRel}?`)) {
+        ed.value = ed.value.slice(0, idx) + item.suggestedText + ed.value.slice(idx + needle.length);
+        ed.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    showToast(`Opened ${targetRel} in Direct Editor for [${reqId}]`);
+    return;
+  }
+
+  if (act === 'sync-code') {
+    const targetRel = item.relPath || 'docs/01-overview.mdx';
+    if (typeof openFile === 'function') await openFile(targetRel);
+    document.getElementById('fsCopilotSync')?.click();
+    await api('/api/workspace/feedback/stage', {
+      method: 'POST',
+      body: JSON.stringify({ wsSlug, id: reqId, stage: 'fix', fixMethod: 'sync_code', role: activeRole, comment: `Synced ${targetRel} with live codebase.` }),
+    }).catch(() => {});
+    await loadClientCycleRequests();
+    showToast(`Synced ${targetRel} with code & marked [${reqId}] fixed`);
+    return;
+  }
+
+  if (act === 'mark-fixed') {
+    await api('/api/workspace/feedback/stage', {
+      method: 'POST',
+      body: JSON.stringify({ wsSlug, id: reqId, stage: 'fix', fixMethod: 'direct_edit', role: activeRole, comment: 'Updated via Direct Studio Edit.' }),
+    }).catch(() => {});
+    await loadClientCycleRequests();
+    showToast(`Marked [${reqId}] Fixed (Direct Edit)`);
+    return;
+  }
+
+  if (act === 'verify' || act === 'reject' || act === 'comment') {
+    const promptMsg = act === 'reject'
+      ? 'Enter rejection / required changes reason for Writer:'
+      : act === 'comment'
+        ? 'Enter Reviewer comment:'
+        : 'Optional Reviewer approval note:';
+    const comment = window.prompt(promptMsg, act === 'verify' ? 'Verified against live code and 100/100 rubric.' : '');
+    if (comment === null && act !== 'verify') return;
+    await api('/api/workspace/feedback/stage', {
+      method: 'POST',
+      body: JSON.stringify({ wsSlug, id: reqId, stage: act, role: activeRole, comment: comment || '' }),
+    }).catch(() => {});
+    await loadClientCycleRequests();
+    showToast(`Reviewer action [${act.toUpperCase()}] recorded on [${reqId}]`);
+  }
+});
+
 // Live Review, Platform Sync & Version/Release Controls
 function getStudioWsSlug() {
   const sess = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
@@ -846,10 +1184,14 @@ document.getElementById('btnPipelineRepublish')?.addEventListener('click', async
   if (!requireStudioTier('pro', 'Republish Release')) return;
   const wsSlug = getStudioWsSlug();
   const ver = document.getElementById('pipelineVerInput')?.value.trim() || 'v2.4.1';
-  const r = await api('/api/workspace/deliverable/republish', { method: 'POST', body: JSON.stringify({ wsSlug, version: ver }) });
+  const selectedDocs = Array.from(document.querySelectorAll('.dk-sel-doc-cb:checked')).map((c) => c.value).filter(Boolean);
+  const r = await api('/api/workspace/deliverable/republish', {
+    method: 'POST',
+    body: JSON.stringify({ wsSlug, version: ver, ...(selectedDocs.length ? { selectedDocs } : {}) }),
+  });
   const statusEl = document.getElementById('pipelineSyncStatus');
   if (statusEl) statusEl.textContent = `Republished ${r.version || ver} ✓`;
-  showToast(`Republished ${r.version || ver} (${r.resolvedCount || 0} request(s) resolved)`);
+  showToast(`Republished ${r.version || ver} (${selectedDocs.length ? `${selectedDocs.length} selected doc(s)` : 'all docs'}, ${r.resolvedCount || 0} request(s) resolved)`);
 });
 
 document.getElementById('btnPipelineRollback')?.addEventListener('click', async () => {

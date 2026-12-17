@@ -10,6 +10,13 @@ import {
   verifyStripeWebhook,
   getBillingStatus,
 } from '../cloudflare/routes/billing.mjs';
+import {
+  saveOrgPaymentGateway,
+  createOrgClientInvoice,
+  createOrgClientCheckout,
+  verifyAndMarkInvoicePaid,
+} from '../cloudflare/routes/client-billing-byok.mjs';
+import { evaluateWorkspaceRbac } from '../cloudflare/routes/rbac.mjs';
 import { listClientNotes, createClientNote } from '../cloudflare/routes/enquiries.mjs';
 
 function makeMockKv() {
@@ -194,4 +201,108 @@ test('Razorpay and Stripe HMAC-SHA256 webhooks verify signatures, prevent duplic
   assert.equal(billingStatus.payload.plan, 'scale');
   assert.equal(billingStatus.payload.unlimitedWorkspaces, true);
   assert.equal(billingStatus.payload.invoices.length, 1);
+});
+
+test('Organization BYOK Razorpay/Stripe gateway creates direct client payment links, orders, and verifies HMAC payment signatures', async () => {
+  const { kvGetJson, kvPutJson } = makeMockKv();
+
+  // Save org's own Razorpay key without echoing secret
+  const saved = await saveOrgPaymentGateway({
+    wsSlug: 'agency-one',
+    body: { provider: 'razorpay', razorpayKeyId: 'rzp_live_org123', razorpayKeySecret: 'org_secret_xyz' },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.payload.gateway.configured, true);
+  assert.equal('razorpayKeySecret' in saved.payload.gateway, false);
+
+  const origFetch = globalThis.fetch;
+  let capturedAuth = '';
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('api.razorpay.com/v1/payment_links')) {
+      capturedAuth = init?.headers?.Authorization || '';
+      return new Response(JSON.stringify({ id: 'plink_123', short_url: 'https://rzp.io/i/org123' }), { status: 200 });
+    }
+    if (u.includes('api.razorpay.com/v1/orders')) {
+      return new Response(JSON.stringify({ id: 'order_org_999', amount: 1180000, currency: 'INR' }), { status: 200 });
+    }
+    if (u.includes('api.stripe.com/v1/checkout/sessions')) {
+      return new Response(JSON.stringify({ id: 'cs_org_1', url: 'https://checkout.stripe.com/c/pay/cs_org_1' }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    const inv = await createOrgClientInvoice({
+      wsSlug: 'agency-one',
+      body: { clientName: 'Acme Corp', clientEmail: 'pay@acme.io', title: 'API Docs', amount: 10000, currency: 'INR' },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(inv.status, 200);
+    assert.equal(inv.payload.paymentUrl, 'https://rzp.io/i/org123');
+    assert.equal(inv.payload.total, 11800);
+    assert.ok(capturedAuth.startsWith('Basic '));
+
+    const co = await createOrgClientCheckout({ wsSlug: 'agency-one', invoiceId: inv.payload.id, kvGetJson });
+    assert.equal(co.status, 200);
+    assert.equal(co.payload.provider, 'razorpay');
+    assert.equal(co.payload.keyId, 'rzp_live_org123');
+    assert.equal(co.payload.orderId, 'order_org_999');
+
+    const badPay = await verifyAndMarkInvoicePaid({
+      wsSlug: 'agency-one',
+      body: { invoiceId: inv.payload.id, razorpay_order_id: 'order_org_999', razorpay_payment_id: 'pay_1', razorpay_signature: 'bad_sig' },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(badPay.status, 401);
+
+    const validSig = await computeHmacSha256Hex('org_secret_xyz', 'order_org_999|pay_1');
+    const okPay = await verifyAndMarkInvoicePaid({
+      wsSlug: 'agency-one',
+      body: { invoiceId: inv.payload.id, razorpay_order_id: 'order_org_999', razorpay_payment_id: 'pay_1', razorpay_signature: validSig },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(okPay.status, 200);
+    assert.equal(okPay.payload.invoice.status, 'Paid');
+
+    // Switch to BYOK Stripe
+    await saveOrgPaymentGateway({
+      wsSlug: 'agency-one',
+      body: { provider: 'stripe', stripeSecretKey: 'sk_live_org_stripe' },
+      kvGetJson,
+      kvPutJson,
+    });
+    const stripeInv = await createOrgClientInvoice({
+      wsSlug: 'agency-one',
+      body: { clientName: 'Global Client', title: 'SDK Docs', amount: 500, gstRate: 0, currency: 'USD' },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(stripeInv.payload.paymentUrl, 'https://checkout.stripe.com/c/pay/cs_org_1');
+
+    // RBAC: Client blocked from setting gateway or raising invoices, allowed on checkout/pay
+    const scaleState = { plan: 'scale', rbac: { roles: { 'client@acme.io': 'Client' } } };
+    const r1 = evaluateWorkspaceRbac({
+      pathname: '/api/workspace/billing/gateway',
+      method: 'POST',
+      request: new Request('https://techwrittech.com/api/workspace/billing/gateway', { method: 'POST', headers: { 'x-dockernel-email': 'client@acme.io' } }),
+      state: scaleState,
+    });
+    assert.equal(r1.allowed, false);
+    assert.equal(r1.status, 403);
+    const r2 = evaluateWorkspaceRbac({
+      pathname: '/api/workspace/billing/client-invoices/checkout',
+      method: 'POST',
+      request: new Request('https://techwrittech.com/api/workspace/billing/client-invoices/checkout', { method: 'POST', headers: { 'x-dockernel-email': 'client@acme.io' } }),
+      state: scaleState,
+    });
+    assert.equal(r2.allowed, true);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

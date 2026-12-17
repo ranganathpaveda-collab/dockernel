@@ -674,8 +674,39 @@
       <aside class="dk-panel" id="clientBillingAside">
         <div class="dk-panel-header">
           <div>
+            <h2>Payment Gateway (BYOK)</h2>
+            <p class="dk-panel-sub">Connect your own Razorpay or Stripe key so client payments settle directly into your account.</p>
+          </div>
+          <span id="gwStatusPill" class="dk-pill-muted">Not Connected</span>
+        </div>
+        <form id="orgGatewayForm" class="dk-invite-form" style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+          <label class="dk-label" for="gwProvider">Payment Gateway</label>
+          <select id="gwProvider" class="dk-input">
+            <option value="razorpay">Razorpay (INR &amp; International)</option>
+            <option value="stripe">Stripe (Global USD / EUR)</option>
+            <option value="custom_link">Custom Payment Link (HTTPS)</option>
+          </select>
+          <div id="gwRazorpayFields">
+            <label class="dk-label" for="gwRazorpayKeyId">Razorpay Key ID</label>
+            <input id="gwRazorpayKeyId" type="text" class="dk-input" placeholder="rzp_live_..." />
+            <label class="dk-label" for="gwRazorpaySecret">Razorpay Key Secret (Stored Encrypted, Never Echoed)</label>
+            <input id="gwRazorpaySecret" type="password" class="dk-input" placeholder="Enter secret to update..." />
+          </div>
+          <div id="gwStripeFields" class="hidden">
+            <label class="dk-label" for="gwStripeSecret">Stripe Secret Key</label>
+            <input id="gwStripeSecret" type="password" class="dk-input" placeholder="sk_live_..." />
+          </div>
+          <div id="gwCustomFields" class="hidden">
+            <label class="dk-label" for="gwCustomUrl">Custom Checkout URL (HTTPS)</label>
+            <input id="gwCustomUrl" type="url" class="dk-input" placeholder="https://pay.yourcompany.com/invoice" />
+          </div>
+          <button type="submit" id="btnSaveOrgGateway" class="dk-btn-primary-full">Save Payment Gateway</button>
+        </form>
+
+        <div class="dk-panel-header">
+          <div>
             <h2>Bill a Client / Create Retainer</h2>
-            <p class="dk-panel-sub">Create a GST-compliant invoice (SAC 998314) &amp; payment link.</p>
+            <p class="dk-panel-sub">Create a GST-compliant invoice (SAC 998314) &amp; direct payment link.</p>
           </div>
         </div>
         <form id="clientInvoiceForm" class="dk-invite-form">

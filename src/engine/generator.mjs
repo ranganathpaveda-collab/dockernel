@@ -5,6 +5,7 @@ import { loadDocosIndex, saveDocosIndex } from './scanner.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
 import { getRegionalComplianceProfile } from './regional-compliance.mjs';
 import { CANONICAL_GUIDE_CATALOG } from '../shared/editorial-rubric.mjs';
+import { applyStyleMemory } from '../shared/learning-loop.mjs';
 import { classifyAssetIntent, renderAssetMarkerBlock } from './asset-router.mjs';
 
 const INDUSTRY_PRESETS = {
@@ -1244,10 +1245,32 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     }
   }
 
+  let diskStyleRules = [];
+  try {
+    const rawMem = await fs.readFile(path.join(scan.rootDir, '.docos', 'style-memory.json'), 'utf8');
+    const parsedMem = JSON.parse(rawMem);
+    if (Array.isArray(parsedMem?.rules)) diskStyleRules = parsedMem.rules;
+  } catch {}
+  const activeStyleRules = [...(Array.isArray(options.styleRules) ? options.styleRules : []), ...diskStyleRules];
+
+  const includeImages = options.includeImages !== false;
+  const imageGuides = options.imageGuides && typeof options.imageGuides === 'object' ? options.imageGuides : null;
   for (const file of generatedFiles) {
     const target = path.join(scan.rootDir, file.relPath);
     const existing = await fs.readFile(target, 'utf8').catch(() => '');
-    const merged = mergePreservingUserBlocks(existing, file.content);
+    let nextBody = file.content;
+    const guideWantsImages = imageGuides && Object.prototype.hasOwnProperty.call(imageGuides, file.id)
+      ? imageGuides[file.id] !== false
+      : includeImages;
+    if (!guideWantsImages) {
+      nextBody = nextBody
+        .replace(/!\[[^\]]*\]\([^)]+\)\r?\n?/g, '')
+        .replace(/<!--\s*DOCKERNEL_ASSET:[\s\S]*?-->\r?\n?/g, '')
+        .replace(/```mermaid[\s\S]*?```\r?\n?/g, '')
+        .replace(/\n{3,}/g, '\n\n');
+    }
+    const styled = activeStyleRules.length ? applyStyleMemory(nextBody, activeStyleRules, { blockType: options.docBlock || 'all' }) : nextBody;
+    const merged = mergePreservingUserBlocks(existing, styled);
     await fs.writeFile(target, merged, 'utf8');
   }
 

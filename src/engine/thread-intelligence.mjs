@@ -168,3 +168,23 @@ export function buildAutomationProposals(analysis = {}, workspaceContext = {}) {
 
   return proposals;
 }
+
+export function clusterTicketsToFaqDrafts(items = []) {
+  const clusters = new Map();
+  for (const it of Array.isArray(items) ? items : []) {
+    const text = String(it?.subject || it?.comment || it?.message || '').trim();
+    if (!text) continue;
+    const key = (text.toLowerCase().match(/\b(auth|token|webhook|rate|limit|billing|invoice|gst|timeout|pdf|export|sync|setup|login)\b/)?.[1]) || 'general';
+    if (!clusters.has(key)) clusters.set(key, []);
+    clusters.get(key).push(text);
+  }
+  const sections = [];
+  for (const [topic, entries] of clusters.entries()) {
+    sections.push({
+      topic,
+      count: entries.length,
+      faqMdx: `### ${topic.toUpperCase()} — Frequently Asked Questions (${entries.length} ticket(s))\n\n- **Question:** ${entries[0]}\n- **Resolution:** Verify configuration and run \`dockernel verify\` before publishing.\n`,
+    });
+  }
+  return { ok: true, clusterCount: sections.length, clusters: sections };
+}

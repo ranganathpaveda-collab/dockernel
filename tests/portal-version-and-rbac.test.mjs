@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { exportAllFormats } from '../src/engine/exporter.mjs';
+import { submitClientFeedback, stageClientFeedback } from '../src/engine/enterprise-suite.mjs';
 import {
   CANONICAL_ROLES,
   normalizeRole,
@@ -165,4 +166,60 @@ test('Scale-tier RBAC normalizes all 7 canonical roles and enforces endpoint per
     state: scaleState,
   });
   assert.equal(adminInvite.allowed, true);
+});
+
+test('Client highlight feedback and Reviewer/Writer closed-loop stage transitions', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'dockernel-feedback-loop-'));
+  try {
+    const created = await submitClientFeedback({
+      rootDir: tmpDir,
+      relPath: 'docs/02-api-reference.mdx',
+      section: 'Rate Limits',
+      selectedText: '100 requests per minute',
+      suggestedText: '120 requests per minute for Pro tier',
+      type: 'change_request',
+      senderRole: 'Client',
+      comment: 'Please update rate limit to match Pro tier.',
+    });
+    assert.equal(created.ok, true);
+    assert.equal(created.item.selectedText, '100 requests per minute');
+    assert.equal(created.item.stage, 'open');
+
+    const rejected = await stageClientFeedback({
+      rootDir: tmpDir,
+      id: created.item.id,
+      stage: 'reject',
+      role: 'Reviewer',
+      comment: 'Needs code verification before approving.',
+    });
+    assert.equal(rejected.ok, true);
+    assert.equal(rejected.item.stage, 'rejected');
+    assert.equal(rejected.item.rejectedBy, 'Reviewer');
+    assert.equal(rejected.item.reviewerComments.length, 1);
+
+    const fixed = await stageClientFeedback({
+      rootDir: tmpDir,
+      id: created.item.id,
+      stage: 'fix',
+      fixMethod: 'sync_code',
+      role: 'Technical Writer',
+      comment: 'Synced with live rate limiter config.',
+    });
+    assert.equal(fixed.ok, true);
+    assert.equal(fixed.item.stage, 'fixed');
+    assert.equal(fixed.item.fixMethod, 'sync_code');
+
+    const verified = await stageClientFeedback({
+      rootDir: tmpDir,
+      id: created.item.id,
+      stage: 'verify',
+      role: 'Reviewer',
+      comment: 'Verified against live code.',
+    });
+    assert.equal(verified.ok, true);
+    assert.equal(verified.item.stage, 'verified');
+    assert.equal(verified.item.verifiedBy, 'Reviewer');
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
 });

@@ -525,6 +525,23 @@ test('DocKernel Complete Browser E2E: Home Page, Studio Workflows, Release, Expo
     const portalOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     assert.equal(portalOverflow, true);
 
+    // 17b. Client-only controls on /portal.html + Full Deed + Highlight & Suggest Change
+    const roleText = (await page.locator('#portalRoleText').textContent())?.trim();
+    assert.equal(roleText, 'Client Portal');
+    assert.equal(await page.locator('#portalOrgControls').count(), 0);
+    await page.click('#btnPortalFullDeed');
+    await page.waitForSelector('body.portal-fullscreen-reader');
+    await page.click('#btnPortalSuggestHighlight');
+    await page.waitForSelector('#portalHighlightModal:not(.hidden)');
+    await page.fill('#hlSuggestedText', 'Clarified token rotation window (24h).');
+    await page.fill('#hlCommentInput', 'Highlight suggestion: please clarify rotation window.');
+    await page.click('#portalHighlightForm button[type="submit"]');
+    await page.waitForFunction(() => {
+      const log = document.getElementById('portalRequestLog');
+      return log && log.textContent && log.textContent.includes('Highlight suggestion: please clarify rotation window.');
+    });
+    await page.click('#btnFullPortalDoc');
+
     // 18. Role-Specific Work Studio (/studio) across Technical Writer, Reviewer, and Client
     await page.goto(`${baseUrl}/studio`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dkRoleStudioBar');

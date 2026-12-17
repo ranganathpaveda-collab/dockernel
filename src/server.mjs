@@ -23,6 +23,18 @@ import { autoHealEndpoint } from './engine/auto-heal.mjs';
 import { runPrDiffToDocAgent } from './engine/pr-agent.mjs';
 import { probeInspector } from './sdk/docos-inspector.mjs';
 import { redactSensitiveData } from './engine/redactor.mjs';
+import { validateHttpsBaseUrl } from '../cloudflare/routes/tickets.mjs';
+import { pullPlatformContent } from '../cloudflare/routes/pull.mjs';
+import { sanitizeGatewayForResponse, saveOrgPaymentGateway, createOrgClientCheckout } from '../cloudflare/routes/client-billing-byok.mjs';
+import { verifyDocClaims, detectCrossGuideContradictions, buildSurgicalDiffPreview } from './engine/claim-verifier.mjs';
+import { buildOpenApi31Spec, buildJsonSchemaBundle, buildRetrievalChunksJsonl, buildFrameworkConfig } from './engine/spec-exporter.mjs';
+import {
+  mergeStyleRule,
+  recordZeroSearchQuery,
+  buildFaqDraftFromGaps,
+  updateScaffoldTelemetry,
+  summarizeWatcherSignals,
+} from './shared/learning-loop.mjs';
 import {
   getDefaultClientProfile,
   sanitizeClientProfileForResponse,
@@ -82,6 +94,7 @@ import {
   savePortalConfig,
   acceptClientDeliverable,
   submitClientFeedback,
+  stageClientFeedback,
   getClientFeedback,
   recordDocEngagement,
   generateGstTaxInvoiceHtml,
@@ -205,6 +218,8 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
           model: body.model,
           apiKey: body.apiKey,
           selectedGuides: body.selectedGuides,
+          includeImages: body.includeImages !== false,
+          imageGuides: body.imageGuides && typeof body.imageGuides === 'object' ? body.imageGuides : undefined,
           country: body.country || req.headers['cf-ipcountry'] || 'US',
         });
         const updatedScan = await scanWorkspace(targetDir);
@@ -429,6 +444,40 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       if (pathname === '/api/workspace/billing/gst' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(res, 200, await saveGstProfile(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/workspace/billing/gateway') {
+        const rootDir = reqUrl.searchParams.get('root') || defaultRootDir;
+        const gwPath = path.join(rootDir, '.docos', 'payment-gateway.json');
+        await fs.mkdir(path.dirname(gwPath), { recursive: true });
+        const kvGetJson = async (_e, _k, fb = {}) => {
+          try { return JSON.parse(await fs.readFile(gwPath, 'utf8')); } catch { return fb; }
+        };
+        const kvPutJson = async (_e, _k, v) => {
+          await fs.writeFile(gwPath, JSON.stringify(v, null, 2), 'utf8');
+        };
+        if (req.method === 'GET') {
+          const ints = await kvGetJson(null, '', {});
+          return sendJson(res, 200, { ok: true, gateway: sanitizeGatewayForResponse(ints.paymentGateway || {}) });
+        }
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const out = await saveOrgPaymentGateway({ wsSlug: body.wsSlug || 'default', body, kvGetJson, kvPutJson });
+          return sendJson(res, out.status, out.payload);
+        }
+      }
+
+      if (pathname === '/api/workspace/billing/client-invoices/checkout' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const rootDir = body.rootDir || defaultRootDir;
+        const gwPath = path.join(rootDir, '.docos', 'payment-gateway.json');
+        const invs = await listClientInvoices(rootDir, null);
+        const kvGetJson = async (_e, k, fb = null) => {
+          if (String(k).includes('client_invoices')) return invs;
+          try { return JSON.parse(await fs.readFile(gwPath, 'utf8')); } catch { return fb; }
+        };
+        const out = await createOrgClientCheckout({ wsSlug: body.wsSlug || 'default', invoiceId: body.invoiceId, kvGetJson });
+        return sendJson(res, out.status, out.payload);
       }
 
       if (pathname === '/api/workspace/billing/client-invoices' && req.method === 'GET') {
@@ -905,17 +954,193 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       }
 
       if (pathname === '/api/workspace/feedback' && req.method === 'GET') {
-        return sendJson(res, 200, { items: await getClientFeedback(reqUrl.searchParams.get('root') || defaultRootDir) });
+        const items = await getClientFeedback(reqUrl.searchParams.get('root') || defaultRootDir);
+        return sendJson(res, 200, { ok: true, items, requests: items });
       }
 
-      if (pathname === '/api/workspace/feedback' && req.method === 'POST') {
+      if ((pathname === '/api/workspace/feedback' || pathname === '/api/workspace/change-request') && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(res, 200, await submitClientFeedback({ rootDir: body.rootDir || defaultRootDir, ...body }));
+      }
+
+      if (pathname === '/api/workspace/feedback/stage' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const out = await stageClientFeedback({ rootDir: body.rootDir || defaultRootDir, ...body });
+        return sendJson(res, out.ok ? 200 : 400, out);
       }
 
       if (pathname === '/api/workspace/insights/track' && req.method === 'POST') {
         const body = await readJsonBody(req);
         return sendJson(res, 200, await recordDocEngagement(body.rootDir || defaultRootDir, body));
+      }
+
+      if (pathname === '/api/integrations/pull' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const out = await pullPlatformContent({ provider: body.provider, body });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/workspace/verify-claims' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const scan = await scanWorkspace(body.rootDir || defaultRootDir);
+        const docsDir = path.join(body.rootDir || defaultRootDir, 'docs');
+        const docsMap = {};
+        try {
+          for (const f of await fs.readdir(docsDir)) {
+            if (/\.mdx?$/i.test(f)) docsMap[`docs/${f}`] = await fs.readFile(path.join(docsDir, f), 'utf8');
+          }
+        } catch {}
+        const claims = verifyDocClaims(body.docs || docsMap, scan);
+        const contradictions = detectCrossGuideContradictions(body.docs || docsMap);
+        return sendJson(res, 200, { ok: claims.ok && contradictions.ok, claims, contradictions });
+      }
+
+      if (pathname === '/api/workspace/diff-preview' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, ...buildSurgicalDiffPreview(body.beforeMdx || '', body.afterMdx || '') });
+      }
+
+      if (pathname === '/api/workspace/capture-screenshots' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const check = validateHttpsBaseUrl(body.url || '');
+        if (!check.ok) return sendJson(res, 400, { ok: false, error: check.error || 'Valid HTTPS URL required.' });
+        const out = await crawlUiWalkthrough({ url: check.baseUrl, rootDir: body.rootDir || defaultRootDir, hd4k: true });
+        return sendJson(res, 200, { ok: true, mode: 'local-playwright-4k', url: check.baseUrl, ...out });
+      }
+
+      if (pathname === '/api/workspace/export-spec' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const scan = await scanWorkspace(body.rootDir || defaultRootDir);
+        const docsDir = path.join(body.rootDir || defaultRootDir, 'docs');
+        const docsMap = {};
+        try {
+          for (const f of await fs.readdir(docsDir)) {
+            if (/\.mdx?$/i.test(f)) docsMap[`docs/${f}`] = await fs.readFile(path.join(docsDir, f), 'utf8');
+          }
+        } catch {}
+        return sendJson(res, 200, {
+          ok: true,
+          openapi: buildOpenApi31Spec(scan),
+          jsonSchema: buildJsonSchemaBundle(scan),
+          retrievalChunksJsonl: buildRetrievalChunksJsonl(docsMap),
+          framework: buildFrameworkConfig(docsMap, { target: body.target || 'docusaurus', projectName: scan.projectName }),
+        });
+      }
+
+      if (pathname === '/api/workspace/learning/style-memory') {
+        const p = path.join(defaultRootDir, '.docos', 'style-memory.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = { rules: [] };
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        if (req.method === 'GET') return sendJson(res, 200, { ok: true, rules: cur.rules || [] });
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const rules = mergeStyleRule(cur.rules || [], body);
+          await fs.writeFile(p, JSON.stringify({ rules }, null, 2), 'utf8');
+          return sendJson(res, 200, { ok: true, rules });
+        }
+      }
+
+      if (pathname === '/api/workspace/learning/zero-search') {
+        const p = path.join(defaultRootDir, '.docos', 'zero-searches.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = { gaps: [] };
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        if (req.method === 'GET') return sendJson(res, 200, { ok: true, gaps: cur.gaps || [] });
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const gaps = recordZeroSearchQuery(cur.gaps || [], body);
+          await fs.writeFile(p, JSON.stringify({ gaps }, null, 2), 'utf8');
+          return sendJson(res, 200, { ok: true, gaps });
+        }
+      }
+
+      if (pathname === '/api/workspace/learning/draft-faq' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const p = path.join(defaultRootDir, '.docos', 'zero-searches.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = { gaps: [] };
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        const faqMdx = buildFaqDraftFromGaps(cur.gaps || [], { clientName: body.clientName || 'Workspace', docBlock: body.docBlock || 'software' });
+        const gaps = (cur.gaps || []).map((g, i) => (i < 6 ? { ...g, drafted: true } : g));
+        await fs.writeFile(p, JSON.stringify({ gaps }, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, faqMdx, gaps });
+      }
+
+      if (pathname === '/api/workspace/learning/scaffold-telemetry') {
+        const p = path.join(defaultRootDir, '.docos', 'scaffold-telemetry.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = {};
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        if (req.method === 'GET') return sendJson(res, 200, { ok: true, telemetry: Object.values(cur) });
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const next = updateScaffoldTelemetry(cur, body);
+          await fs.writeFile(p, JSON.stringify(next, null, 2), 'utf8');
+          return sendJson(res, 200, { ok: true, telemetry: Object.values(next) });
+        }
+      }
+
+      if (pathname === '/api/workspace/watchers') {
+        const p = path.join(defaultRootDir, '.docos', 'watchers.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = { watchers: [] };
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        if (req.method === 'GET') return sendJson(res, 200, { ok: true, watchers: cur.watchers || [] });
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          let cleanUrl = '';
+          try {
+            cleanUrl = validateHttpsBaseUrl(body.url);
+          } catch (err) {
+            return sendJson(res, 400, { ok: false, error: err.message || 'Valid https:// URL required' });
+          }
+          const entry = {
+            id: body.id || `WCH-${Math.random().toString(16).slice(2, 8).toUpperCase()}`,
+            url: cleanUrl,
+            kind: body.kind || (/openapi|swagger|\.json|\.ya?ml/i.test(cleanUrl) ? 'spec' : 'policy-url'),
+            label: String(body.label || cleanUrl).slice(0, 120),
+            lastFingerprint: null,
+            driftDetected: false,
+            lastCheckedAt: null,
+            lastSummary: null,
+          };
+          const watchers = [entry, ...(cur.watchers || []).filter((w) => w.url !== cleanUrl)].slice(0, 20);
+          await fs.writeFile(p, JSON.stringify({ watchers }, null, 2), 'utf8');
+          return sendJson(res, 200, { ok: true, watcher: entry, watchers });
+        }
+      }
+
+      if (pathname === '/api/workspace/watchers/run' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const p = path.join(defaultRootDir, '.docos', 'watchers.json');
+        await fs.mkdir(path.dirname(p), { recursive: true });
+        let cur = { watchers: [] };
+        try { cur = JSON.parse(await fs.readFile(p, 'utf8')); } catch {}
+        const now = new Date().toISOString();
+        const updated = [];
+        for (const w of cur.watchers || []) {
+          if (body.id && w.id !== body.id) { updated.push(w); continue; }
+          try {
+            const clean = validateHttpsBaseUrl(w.url);
+            const r = await fetch(clean, { method: 'GET', redirect: 'manual' });
+            const txt = await r.text();
+            const summary = summarizeWatcherSignals(txt.slice(0, 250000), clean);
+            updated.push({
+              ...w,
+              lastCheckedAt: now,
+              lastStatus: r.status,
+              lastFingerprint: summary.fingerprint,
+              driftDetected: Boolean(w.lastFingerprint && w.lastFingerprint !== summary.fingerprint),
+              lastSummary: summary,
+              error: null,
+            });
+          } catch (err) {
+            updated.push({ ...w, lastCheckedAt: now, error: err.message || 'Fetch failed' });
+          }
+        }
+        await fs.writeFile(p, JSON.stringify({ watchers: updated }, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, watchers: updated });
       }
 
       if (pathname === '/api/workspace/billing/tax-invoice' && req.method === 'GET') {

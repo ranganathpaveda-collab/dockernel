@@ -130,15 +130,36 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/feedback' ||
     pathname === '/api/workspace/change-request' ||
     pathname === '/api/workspace/client-notes' ||
+    pathname === '/api/workspace/insights/track' ||
+    pathname === '/api/workspace/learning/zero-search' ||
     pathname === '/api/workspace/threads' ||
     pathname === '/api/workspace/threads/messages' ||
     pathname === '/api/workspace/audit-ledger' ||
-    pathname === '/api/integrations/tickets'
+    pathname === '/api/integrations/tickets' ||
+    pathname === '/api/workspace/billing/client-invoices/checkout' ||
+    pathname === '/api/workspace/billing/client-invoices/pay'
   ) {
     return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Product Owner', 'Manager', 'Client'];
   }
 
-  if (pathname === '/api/workspace/threads/apply-automation') {
+  if (pathname === '/api/workspace/billing/gateway' || pathname === '/api/workspace/billing/client-invoices') {
+    return ['Admin', 'Technical Lead', 'Manager'];
+  }
+
+  if (
+    pathname === '/api/workspace/threads/apply-automation' ||
+    pathname === '/api/workspace/learning/style-memory' ||
+    pathname === '/api/workspace/learning/draft-faq' ||
+    pathname === '/api/workspace/learning/scaffold-telemetry' ||
+    pathname === '/api/workspace/watchers' ||
+    pathname === '/api/workspace/watchers/run' ||
+    pathname === '/api/integrations/pull' ||
+    pathname === '/api/integrations/github-pr' ||
+    pathname === '/api/workspace/verify-claims' ||
+    pathname === '/api/workspace/diff-preview' ||
+    pathname === '/api/workspace/webhooks' ||
+    pathname === '/api/workspace/export-spec'
+  ) {
     return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Product Owner', 'Manager'];
   }
 

@@ -4,6 +4,7 @@ import { loadPlaywright } from './ui-crawler.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
 import { exportDocxManual } from './docx-exporter.mjs';
 import { listVideoGuides, generateSignedAttestation } from './video-guides.mjs';
+import { buildOpenApi31Spec, buildJsonSchemaBundle, buildRetrievalChunksJsonl, buildFrameworkConfig } from './spec-exporter.mjs';
 
 function renderMermaidToSvg(code) {
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -645,7 +646,30 @@ export async function exportAllFormats(rootDir) {
   const portalPath = path.join(docsDir, 'export-portal.html');
   await fs.writeFile(portalPath, portalHtml, 'utf8');
 
-  const exported = ['llms.txt', 'llms-full.txt', 'docs/mcp-manifest.json', 'docs/export-portal.html'];
+  const docsMap = {};
+  for (const f of mdFiles) {
+    docsMap[`docs/${f}`] = await fs.readFile(path.join(docsDir, f), 'utf8').catch(() => '');
+  }
+  let scanSnap = {};
+  try {
+    scanSnap = JSON.parse(await fs.readFile(path.join(resolvedRoot, '.docos', 'scan-cache.json'), 'utf8'));
+  } catch {}
+  await fs.writeFile(path.join(docsDir, 'openapi.json'), JSON.stringify(buildOpenApi31Spec({ projectName, ...scanSnap }), null, 2), 'utf8');
+  await fs.writeFile(path.join(docsDir, 'json-schema.json'), JSON.stringify(buildJsonSchemaBundle({ projectName, ...scanSnap }), null, 2), 'utf8');
+  await fs.writeFile(path.join(docsDir, 'retrieval-chunks.jsonl'), buildRetrievalChunksJsonl(docsMap), 'utf8');
+  const fwCfg = buildFrameworkConfig(docsMap, { target: 'docusaurus', projectName });
+  await fs.writeFile(path.join(docsDir, fwCfg.fileName), fwCfg.content, 'utf8');
+
+  const exported = [
+    'llms.txt',
+    'llms-full.txt',
+    'docs/mcp-manifest.json',
+    'docs/export-portal.html',
+    'docs/openapi.json',
+    'docs/json-schema.json',
+    'docs/retrieval-chunks.jsonl',
+    `docs/${fwCfg.fileName}`,
+  ];
   const attestation = await generateSignedAttestation(resolvedRoot);
   exported.push('docs/attestation.json');
 

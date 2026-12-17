@@ -518,13 +518,20 @@ function truncateAtWordBoundary(val, maxLen = 240) {
   const cut = s.slice(0, maxLen - 3);
   const lastSpace = cut.lastIndexOf(' ');
   const trimmed = lastSpace > Math.floor(maxLen * 0.5) ? cut.slice(0, lastSpace) : cut;
-  return `${trimmed.replace(/[,;:\s]+$/, '')}...`;
+  return `${trimmed.replace(/[&,:\-;/\s]+$/, '')}...`;
 }
 
 /**
  * SSRF-safe URL Policy & Product Catalog Inspector for Block 3 (Catalogs & URL Policies).
  */
-export async function inspectProductUrlForPolicies({ productUrl, region = 'all', clientName = '' } = {}) {
+export async function inspectProductUrlForPolicies({
+  productUrl,
+  region = 'all',
+  clientName = '',
+  legalEntity = '',
+  grievanceEmail = '',
+  billingModel = '',
+} = {}) {
   const check = validateHttpsBaseUrl(productUrl);
   if (!check.ok) {
     return { status: 400, payload: { ok: false, code: 'INVALID_PRODUCT_URL', error: check.error || 'Provide a valid public HTTPS product URL.' } };
@@ -543,7 +550,7 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
   let signals = { hasAuth: true, hasEmailForm: true, hasPayments: false, hasCookies: true, hasJsonLdProduct: false, hasCreditsModel: false };
   let contactEmails = [];
   let thirdPartyScripts = [];
-  let detectedEntity = '';
+  let detectedEntity = cleanStr(legalEntity || '', 90);
   let fetched = false;
 
   try {
@@ -586,20 +593,31 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
           if (sh && sh !== host.toLowerCase()) scriptHosts.push(sh);
         } catch {}
       }
+      for (const lm of html.matchAll(/<link[^>]+rel=["'](?:preconnect|dns-prefetch)["'][^>]+href=["'](https?:\/\/[^"'\s>]+)["']/gi)) {
+        try {
+          const lh = new URL(lm[1]).hostname.toLowerCase();
+          if (lh && lh !== host.toLowerCase()) scriptHosts.push(lh);
+        } catch {}
+      }
       if (/razorpay/i.test(html)) scriptHosts.push('api.razorpay.com');
       if (/stripe/i.test(html)) scriptHosts.push('api.stripe.com');
       if (/clarity\.ms/i.test(html)) scriptHosts.push('clarity.microsoft.com');
+      if (/googletagmanager/i.test(html)) scriptHosts.push('www.googletagmanager.com');
       if (/gemini|generativelanguage/i.test(html)) scriptHosts.push('generativelanguage.googleapis.com');
       thirdPartyScripts = Array.from(new Set(scriptHosts)).slice(0, 15);
-      const entMatch = html.match(/([A-Z][A-Za-z0-9\s&.-]{2,60}\s(?:Private Limited|Pvt\.?\s*Ltd\.?|LLP|LLC|Inc\.))/);
-      if (entMatch?.[1]) detectedEntity = cleanStr(entMatch[1].replace(/\s+/g, ' '), 90);
+      if (!detectedEntity) {
+        const jsonLdEnt = html.match(/"legalName"\s*:\s*"([^"]{2,90})"/i);
+        const entMatch = html.match(/([A-Z][A-Za-z0-9\s&.-]{2,60}\s(?:Private Limited|Pvt\.?\s*Ltd\.?|LLP|LLC|Inc\.))/);
+        if (jsonLdEnt?.[1]) detectedEntity = cleanStr(decodeHtmlEntities(jsonLdEnt[1]), 90);
+        else if (entMatch?.[1]) detectedEntity = cleanStr(entMatch[1].replace(/\s+/g, ' '), 90);
+      }
       signals = {
         hasAuth: /login|sign in|password|oauth|sso/i.test(html),
         hasEmailForm: /type=["']email["']|newsletter|contact|enquiry/i.test(html),
         hasPayments: /stripe|razorpay|checkout|pricing|billing|cart/i.test(html),
         hasCookies: /cookie|consent|analytics|gtag/i.test(html),
         hasJsonLdProduct: /schema\.org\/Product|application\/ld\+json/i.test(html),
-        hasCreditsModel: /credits?|wallet|recharge|pay-per/i.test(html),
+        hasCreditsModel: billingModel === 'credits' || (billingModel !== 'subscription' && /credits?|wallet|recharge|top-up|pay-per/i.test(html)),
       };
     }
   } catch {
@@ -612,16 +630,24 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
     reg === 'ccpa' ? 'California Consumer Privacy Act (CCPA/CPRA)' :
     'GDPR, India DPDP Act, and CCPA/CPRA';
 
+  if (billingModel === 'credits') signals.hasCreditsModel = true;
+  else if (billingModel === 'subscription') signals.hasCreditsModel = false;
+
   const today = new Date().toISOString().slice(0, 10);
   const safeTitleCell = escMdCell(pageTitle);
+  const safeUrlCell = escMdCell(safeUrl);
   const entityCell = detectedEntity ? `\n| Legal Entity | ${escMdCell(detectedEntity)} |` : '';
+  const resolvedGrievance = cleanStr(grievanceEmail || contactEmails.find((e) => /^info@/i.test(e)) || contactEmails[0] || `privacy@${host.replace(/^www\./, '')}`, 120);
   const contactLine = contactEmails.length > 0 ? `\n- **Grievance & Privacy Contact:** ${contactEmails.join(', ')}` : '';
   const scriptLine = thirdPartyScripts.length > 0 ? `\n- **Subprocessors & Scripts:** ${thirdPartyScripts.join(', ')}` : '';
+  const dpdpGrievanceSection = reg === 'dpdp'
+    ? `\n\n### DPDP Act 2023 Grievance Officer\n\n- **Data Fiduciary:** ${detectedEntity || brand}\n- **Grievance Email:** \`${resolvedGrievance}\`\n- **Response SLA:** Acknowledge DPDP requests promptly.`
+    : '';
   const refundBullet = signals.hasCreditsModel
-    ? '- **Credits & Refunds:** Unused prepaid credits and failed output debits follow the published wallet refund policy via support.'
+    ? '- **Credits & Refunds:** Unused prepaid credits and failed-generation debits follow the published wallet recharge refund policy via support.'
     : '- **Refunds & Cancellations:** Customers can cancel before renewal and request prorated review via support.';
 
-  const privacyMdx = `---\ntitle: "${brand} Privacy, Cookie & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${safeTitleCell} |${entityCell}\n| Source URL | ${safeUrl} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Cookie Consent\n\n${brand} processes only the minimum operational data needed to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}${contactLine}${scriptLine}\n\n## Retention & User Rights\n\nUsers can request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Compliance\n\n${brand} audits cookie consent and privacy controls under ${regionClauses}.\n\n## Related Navigation\n\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
+  const privacyMdx = `---\ntitle: "${brand} Privacy, Cookie & Data Policy"\nguideId: "06-privacy-data-policy"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Customers, Legal & Compliance"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${safeTitleCell} |${entityCell}\n| Source URL | ${safeUrlCell} |\n| Frameworks | ${regionClauses} |\n\n## Data Collection & Cookie Consent\n\n${brand} processes only the minimum operational data needed to deliver ${pageTitle}.\n\n- **Account & Contact Forms:** ${signals.hasEmailForm ? 'Email and contact inputs detected on public forms.' : 'Minimal operational contact metadata.'}\n- **Authentication:** ${signals.hasAuth ? 'Session tokens stay encrypted in transit and at rest.' : 'Public read-only catalog access.'}\n- **Cookies & Telemetry:** ${signals.hasCookies ? 'Essential session cookies and opt-in analytics only.' : 'Zero third-party tracking cookies.'}${contactLine}${scriptLine}${dpdpGrievanceSection}\n\n## Retention & User Rights\n\nUsers can request export, correction, or deletion of personal records under ${regionClauses}.\n\n## Compliance\n\n${brand} audits cookie consent and privacy controls under ${regionClauses}.\n\n## Related Navigation\n\n- [Security, SLA & Refund Policy](./07-security-auth-compliance.mdx)\n- [Product Catalog & User Guide](./08-product-user-guide.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
   const securityMdx = `---\ntitle: "${brand} Security, SLA & Refund Policy"\nguideId: "07-security-auth-compliance"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "Security, Procurement & Customers"\npresets: ["ecommerce", "saas-api"]\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Product | ${safeTitleCell} |\n| Target URL | ${safeUrl} |\n| Payments Detected | ${signals.hasPayments ? 'Yes (PCI-DSS tokenized)' : 'No direct card storage'} |\n\n## Authentication\n\n${brand} protects user accounts with encrypted sessions and scoped API tokens.\n\n## Access Control\n\nAll traffic to ${safeUrl} enforces TLS 1.2+ transport encryption, role checks, and strict SSRF boundaries.\n\n## Compliance\n\n- **Target Availability:** 99.9% monthly uptime SLA.\n${refundBullet}\n\n## Related Navigation\n\n- [Privacy & Data Policy](./06-privacy-data-policy.mdx)\n- [Terms, DPA & Acceptable Use](./14-terms-dpa-aup.mdx)\n`;
 
@@ -643,6 +669,8 @@ export async function inspectProductUrlForPolicies({ productUrl, region = 'all',
       contactEmails,
       thirdPartyScripts,
       detectedEntity,
+      screenshotsCaptured: 0,
+      screenshotMode: `run npx dockernel crawl ${safeUrl} locally for PNGs`,
       drafts: {
         'docs/06-privacy-data-policy.mdx': privacyMdx,
         'docs/07-security-auth-compliance.mdx': securityMdx,

@@ -29,13 +29,53 @@
     .portal-fullscreen-reader .dk-panel {
       display: block !important;
       width: 100% !important;
-      max-width: 1120px !important;
-      margin: 12px auto !important;
+      max-width: 1320px !important;
+      margin: 8px auto !important;
+    }
+    .portal-fullscreen-reader #portalRoleActionBar {
+      position: sticky;
+      top: 8px;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(2, 6, 23, 0.65);
     }
     .portal-fullscreen-reader #portalDocRendered,
     .portal-fullscreen-reader #portalDocContent {
       max-height: none !important;
       overflow: visible !important;
+      padding: 28px 34px !important;
+    }
+    .dk-portal-section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: background 0.15s ease;
+    }
+    .dk-portal-section-heading:hover {
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .dk-sec-suggest-btn {
+      opacity: 0.72;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: #7dd3fc;
+      cursor: pointer;
+    }
+    .dk-sec-suggest-btn:hover {
+      opacity: 1;
+      background: rgba(56, 189, 248, 0.18);
+    }
+    .dk-client-hl {
+      background: rgba(245, 158, 11, 0.22);
+      border-bottom: 2px solid #f59e0b;
+      padding: 0 2px;
+      border-radius: 3px;
     }
     @media print {
       @page { size: A4; margin: 18mm 16mm; }
@@ -305,25 +345,19 @@
         </div>
         <div id="portalDocTabs" class="dk-role-chips" style="margin-bottom:10px;"></div>
 
-        <!-- Role-Wise Intelligent Action Bar (Studio + Client Governance, works in Full-Screen too) -->
-        <div id="portalRoleActionBar" class="dk-no-print" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);">
-          <span id="portalRoleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(99,102,241,0.2);border:1px solid rgba(99,102,241,0.45);font-size:11px;font-weight:700;color:#e0e7ff;">
+        <!-- Client-Only Governance & Full-Deed Review Action Bar -->
+        <div id="portalRoleActionBar" class="dk-no-print" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:12px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.3);">
+          <span id="portalRoleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.45);font-size:11px;font-weight:700;color:#a7f3d0;">
             <img src="/assets/crystal-org.jpg" alt="" style="width:16px;height:16px;border-radius:50%;object-fit:cover;" />
-            <span id="portalRoleText">Role: Client</span>
+            <span id="portalRoleText">Client Portal</span>
           </span>
-          <!-- Org / Writer / Lead Controls -->
-          <span id="portalOrgControls" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="btnPortalEditInline" class="dk-btn-ghost-sm">Edit Doc</button>
-            <button type="button" id="btnPortalSyncCode" class="dk-btn-ghost-sm">Sync Live Code</button>
-            <button type="button" id="btnPortalRepublish" class="dk-btn-emerald-sm">Approve &amp; Republish</button>
-          </span>
-          <!-- Client & Reviewer Controls -->
+          <button type="button" id="btnPortalFullDeed" class="dk-btn-ghost-sm" title="Open All Docs as Full Deed in Full Screen">&#128214; Full Deed</button>
+          <button type="button" id="btnPortalSuggestHighlight" class="dk-btn-accent-sm" title="Select text or section to suggest a change">&#9998; Highlight &amp; Suggest</button>
           <span id="portalClientControls" style="display:inline-flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" id="btnClientApprove" class="dk-btn-emerald-sm">Approve</button>
+            <button type="button" id="btnClientApprove" class="dk-btn-emerald-sm">Approve Release</button>
             <button type="button" id="btnClientReject" class="dk-btn-ghost-sm" style="border-color:rgba(239,68,68,0.5);color:#fca5a5;">Not Approved</button>
             <button type="button" id="btnClientCorrection" class="dk-btn-ghost-sm">Request Correction</button>
             <button type="button" id="btnClientUpgradeReq" class="dk-btn-ghost-sm">Request Upgrade</button>
-            <button type="button" id="btnClientResend" class="dk-btn-ghost-sm">Resend Review</button>
           </span>
           <button type="button" id="btnPortalRefCheck" class="dk-btn-ghost-sm">Reference Check</button>
           <button type="button" id="btnPortalDownloadDocx" class="dk-btn-ghost-sm">Download .DOCX</button>
@@ -331,16 +365,45 @@
         </div>
         <div id="portalActionOut" class="hidden dk-no-print" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#040711;border:1px solid #334155;font-size:11.5px;color:#6ee7b7;font-family:ui-monospace,monospace;"></div>
 
-        <!-- Inline MDX Quick-Editor for Org/Writer/Lead -->
-        <div id="portalInlineEditorWrap" class="hidden dk-no-print" style="margin-bottom:12px;padding:10px;border-radius:12px;background:#040711;border:1px solid rgba(56,189,248,0.35);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong style="font-size:12px;color:#a5f3fc;">Inline Studio MDX Editor (<span id="portalInlineDocLbl">docs/01-overview.mdx</span>)</strong>
-            <div style="display:flex;gap:6px;">
-              <button type="button" id="btnPortalSaveInline" class="dk-btn-emerald-sm">Save Changes</button>
-              <button type="button" id="btnPortalCloseInline" class="dk-btn-ghost-sm">Close</button>
+        <!-- Floating Selection Popover for Highlight & Suggest Change -->
+        <div id="portalSelectionPopover" class="hidden dk-no-print" style="position:fixed;z-index:60;display:flex;gap:6px;padding:6px 8px;border-radius:10px;background:#0f172a;border:1px solid rgba(56,189,248,0.6);box-shadow:0 10px 28px rgba(2,6,23,0.8);">
+          <button type="button" id="btnPopSuggestChange" class="dk-btn-accent-sm">&#9998; Suggest Change</button>
+          <button type="button" id="btnPopRequestReview" class="dk-btn-ghost-sm">&#128269; Request Review</button>
+        </div>
+
+        <!-- Anchored Highlight & Change Suggestion Modal -->
+        <div id="portalHighlightModal" class="dk-modal hidden" role="dialog" aria-modal="true" aria-label="Suggest Change or Request Review">
+          <div class="dk-modal-card" style="max-width:560px;width:94vw;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="font-size:15px;">Suggest Change / Request Review</strong>
+              <button type="button" id="btnCloseHighlightModal" class="dk-btn-ghost-sm">Close</button>
             </div>
+            <form id="portalHighlightForm" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="font-size:12px;color:#94a3b8;">
+                Document: <strong id="hlDocLabel" style="color:#a5f3fc;">docs/01-overview.mdx</strong> &bull;
+                Section: <strong id="hlSectionLabel" style="color:#6ee7b7;">General</strong>
+              </div>
+              <div id="hlQuoteWrap" class="hidden" style="padding:8px 10px;border-left:3px solid #f59e0b;background:rgba(245,158,11,0.1);border-radius:6px;font-size:12px;color:#fde68a;max-height:90px;overflow:auto;"></div>
+              <label style="font-size:12px;color:#cbd5e1;">
+                Request Type
+                <select id="hlRequestType" class="dk-input" style="margin-top:4px;">
+                  <option value="change_request">Suggest Change / Edit</option>
+                  <option value="review_request">Request Further Review</option>
+                  <option value="correction">Request Correction</option>
+                  <option value="upgrade_request">Request Upgrade</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:#cbd5e1;">
+                Proposed Replacement Text (Optional)
+                <textarea id="hlSuggestedText" class="dk-input" rows="2" placeholder="Paste or write your preferred wording (optional)..." style="margin-top:4px;"></textarea>
+              </label>
+              <label style="font-size:12px;color:#cbd5e1;">
+                Comment / Reason *
+                <textarea id="hlCommentInput" class="dk-input" rows="3" required placeholder="Explain what should be updated or reviewed..." style="margin-top:4px;"></textarea>
+              </label>
+              <button type="submit" class="dk-btn-primary-full">Submit to Review &amp; Writer Queue</button>
+            </form>
           </div>
-          <textarea id="portalInlineTextarea" rows="10" style="width:100%;background:#070b18;color:#e2e8f0;border:1px solid #1e293b;border-radius:8px;padding:10px;font-family:ui-monospace,monospace;font-size:12px;"></textarea>
         </div>
 
         <div id="portalDocRendered" style="background:var(--surface-2);padding:20px;border-radius:14px;border:1px solid var(--border);font-size:13.5px;line-height:1.7;max-height:520px;overflow:auto;">Loading verified guide...</div>
@@ -518,9 +581,14 @@
             inTable = false;
           }
 
-          if (line.startsWith('# ')) html += `<h1 style="font-size:20px;margin:0 0 10px;color:#fff;">${esc(line.slice(2))}</h1>`;
-          else if (line.startsWith('## ')) html += `<h2 style="font-size:16px;margin:14px 0 6px;color:#a5f3fc;">${esc(line.slice(3))}</h2>`;
-          else if (line.startsWith('### ')) html += `<h3 style="font-size:14px;margin:12px 0 4px;color:#6ee7b7;">${esc(line.slice(4))}</h3>`;
+          if (line.startsWith('# ')) html += `<h1 data-section="${esc(line.slice(2))}" style="font-size:20px;margin:0 0 10px;color:#fff;">${esc(line.slice(2))}</h1>`;
+          else if (line.startsWith('## ')) {
+            const secTitle = line.slice(3).trim();
+            html += `<h2 data-section="${esc(secTitle)}" class="dk-portal-section-heading" style="font-size:16px;margin:14px 0 6px;color:#a5f3fc;"><span>${esc(secTitle)}</span><button type="button" class="dk-sec-suggest-btn dk-no-print" data-sec="${esc(secTitle)}">&#9998; Suggest</button></h2>`;
+          } else if (line.startsWith('### ')) {
+            const secTitle = line.slice(4).trim();
+            html += `<h3 data-section="${esc(secTitle)}" class="dk-portal-section-heading" style="font-size:14px;margin:12px 0 4px;color:#6ee7b7;"><span>${esc(secTitle)}</span><button type="button" class="dk-sec-suggest-btn dk-no-print" data-sec="${esc(secTitle)}">&#9998; Suggest</button></h3>`;
+          }
           else if (line.startsWith('> ')) html += `<blockquote style="margin:10px 0;padding:10px 14px;border-left:3px solid #10b981;background:rgba(16,185,129,0.08);border-radius:8px;color:#e2e8f0;">${esc(line.slice(2)).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</blockquote>`;
           else if (line.startsWith('- ')) html += `<div style="padding-left:14px;margin:4px 0;">&bull; ${esc(line.slice(2)).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</div>`;
           else if (line.trim()) html += `<p style="margin:6px 0;color:#cbd5e1;">${esc(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>')}</p>`;
@@ -538,9 +606,13 @@
           ? reqs.map((r) => {
               const rank = STAGE_RANK[r.stage || 'open'] || 0;
               const pill = (n, label, who) => `<span style="font-size:10px;padding:2px 6px;border-radius:999px;border:1px solid ${rank >= n ? 'rgba(16,185,129,0.5)' : 'rgba(148,163,184,0.3)'};background:${rank >= n ? 'rgba(16,185,129,0.16)' : 'transparent'};color:${rank >= n ? '#6ee7b7' : '#94a3b8'};">${rank >= n ? '&#10003; ' : ''}${label}${who ? ` (${esc(who)})` : ''}</span>`;
+              const quoteHtml = r.selectedText ? `<div style="margin:4px 0;padding:4px 8px;border-left:2px solid #f59e0b;background:rgba(245,158,11,0.1);font-size:11px;color:#fde68a;">"${esc(String(r.selectedText).slice(0, 180))}"</div>` : '';
+              const revHtml = Array.isArray(r.reviewerComments) && r.reviewerComments.length
+                ? `<div style="margin-top:4px;font-size:11px;color:#a5f3fc;">${r.reviewerComments.map((c) => `<div><strong>${esc(c.role || 'Reviewer')}:</strong> ${esc(c.text)}</div>`).join('')}</div>`
+                : '';
               return `<div class="dk-invite-item" style="flex-direction:column;align-items:stretch;gap:6px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <div><strong>${esc(r.type)} &bull; ${esc(r.section || r.relPath)}</strong><div class="dk-doc-path">${esc(r.comment)}</div></div>
+                  <div><strong>${esc(r.type)} &bull; ${esc(r.section || r.relPath)}</strong>${quoteHtml}<div class="dk-doc-path">${esc(r.comment)}</div>${revHtml}</div>
                   <span class="dk-pill-muted">${esc(r.status || 'Open')}</span>
                 </div>
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">
@@ -716,10 +788,61 @@
             <div><strong>${esc(inv.id)} (${sym}${Number(inv.total).toLocaleString()})</strong><div class="dk-doc-path">${esc(inv.title)} &bull; ${esc(inv.status)}</div></div>
             <div class="dk-actions-cell">
               <a href="${taxUrl}" target="_blank" class="dk-btn-ghost-sm">GST PDF</a>
-              ${inv.status === 'Paid' ? '' : `<a href="${esc(inv.paymentUrl)}" target="_blank" class="dk-btn-ok-sm">Pay</a>`}
+              ${inv.status === 'Paid' ? '' : `<button type="button" class="dk-btn-ok-sm dk-portal-pay-btn" data-inv-id="${esc(inv.id)}" data-pay-url="${esc(inv.paymentUrl || '')}">Pay Now</button>`}
             </div>
           </div>`;
         }).join('') : '<div class="dk-empty">No invoices due.</div>';
+
+        document.querySelectorAll('.dk-portal-pay-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const invoiceId = btn.dataset.invId;
+            const fallbackUrl = btn.dataset.payUrl;
+            try {
+              const res = await fetch('/api/workspace/billing/client-invoices/checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-dockernel-role': 'Client' },
+                body: JSON.stringify({ wsSlug: currentWsSlug, invoiceId }),
+              }).then((r) => r.json());
+              if (res?.provider === 'razorpay' && res.orderId && res.keyId) {
+                const loadRzp = () => new Promise((resolve) => {
+                  if (window.Razorpay) return resolve(true);
+                  const s = document.createElement('script');
+                  s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                  s.onload = () => resolve(true);
+                  s.onerror = () => resolve(false);
+                  document.body.appendChild(s);
+                });
+                const ok = await loadRzp();
+                if (ok && window.Razorpay) {
+                  const rzp = new window.Razorpay({
+                    key: res.keyId,
+                    amount: res.amount,
+                    currency: res.currency || 'INR',
+                    name: res.invoice?.clientName || 'Client Invoice',
+                    description: res.invoice?.title || invoiceId,
+                    order_id: res.orderId,
+                    handler: async (resp) => {
+                      await fetch('/api/workspace/billing/client-invoices/pay', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'x-dockernel-role': 'Client' },
+                        body: JSON.stringify({ wsSlug: currentWsSlug, invoiceId, ...resp }),
+                      });
+                      toast(`Invoice ${invoiceId} paid & verified!`);
+                      init();
+                    },
+                  });
+                  rzp.open();
+                  return;
+                }
+              }
+              if (res?.paymentUrl || fallbackUrl) {
+                window.open(res?.paymentUrl || fallbackUrl, '_blank', 'noopener');
+              }
+            } catch {
+              if (fallbackUrl) window.open(fallbackUrl, '_blank', 'noopener');
+            }
+          });
+        });
       }
 
       $('btnPortalDownloadDocx')?.addEventListener('click', () => {
@@ -854,12 +977,8 @@
       btnFullPortal?.addEventListener('click', () => setPortalFull(!document.body.classList.contains('portal-fullscreen-reader')));
       if (new URLSearchParams(window.location.search).get('view') === 'fullscreen') setPortalFull(true);
 
-      // Role-Wise Governance & Client Closed-Loop Controls
-      const sessPortal = (() => { try { return JSON.parse(localStorage.getItem('dockernel_user_session') || '{}'); } catch { return {}; } })();
-      const roleStr = String(sessPortal.role || sessPortal.accountType || 'Client');
-      const isOrgRole = /lead|writer|review|manager|agency|freelancer/i.test(roleStr) || String(sessPortal.email || '').toLowerCase() === 'ranganathpaveda@gmail.com';
-      if ($('portalRoleText')) $('portalRoleText').textContent = `Role: ${roleStr}`;
-      if (!isOrgRole && $('portalOrgControls')) $('portalOrgControls').classList.add('hidden');
+      // Client-Only Governance, Full Deed Reader & Highlight-to-Suggest-Change
+      if ($('portalRoleText')) $('portalRoleText').textContent = 'Client Portal';
 
       const showActionStatus = (msg) => {
         const el = $('portalActionOut');
@@ -868,46 +987,119 @@
         el.classList.remove('hidden');
       };
 
-      $('btnPortalEditInline')?.addEventListener('click', () => {
-        $('portalInlineDocLbl').textContent = activeRel;
-        $('portalInlineTextarea').value = cachedDocs[activeRel] || $('portalDocContent')?.textContent || '';
-        $('portalInlineEditorWrap').classList.remove('hidden');
-      });
-      $('btnPortalCloseInline')?.addEventListener('click', () => $('portalInlineEditorWrap').classList.add('hidden'));
-      $('btnPortalSaveInline')?.addEventListener('click', async () => {
-        const nextText = $('portalInlineTextarea').value;
-        cachedDocs[activeRel] = nextText;
-        await api('/api/workspace/file', {
-          method: 'POST',
-          body: JSON.stringify({ wsSlug: currentWsSlug, relPath: activeRel, content: nextText }),
-        });
-        $('portalInlineEditorWrap').classList.add('hidden');
-        $('portalDocContent').textContent = nextText;
-        $('portalDocRendered').innerHTML = renderMarkdownToStudioHtml(nextText);
-        showActionStatus(`Saved ${activeRel} to workspace KV.`);
-      });
-
-      $('btnPortalSyncCode')?.addEventListener('click', async () => {
-        const st = await api(`/api/workspace/state?org=${encodeURIComponent(currentWsSlug)}`);
-        if (st.docs) Object.assign(cachedDocs, st.docs);
-        const curText = cachedDocs[activeRel] || '';
-        $('portalDocContent').textContent = curText;
-        $('portalDocRendered').innerHTML = renderMarkdownToStudioHtml(curText);
-        showActionStatus(`Synced ${Object.keys(cachedDocs).length} guide(s) with live workspace state (${st.updatedAt || 'latest'}).`);
+      let fullDeedMode = false;
+      $('btnPortalFullDeed')?.addEventListener('click', () => {
+        fullDeedMode = !fullDeedMode;
+        if (fullDeedMode) {
+          setPortalFull(true);
+          const entries = Object.entries(cachedDocs || {});
+          if (entries.length) {
+            $('portalDocRendered').innerHTML = entries
+              .map(([rel, md]) => `<article class="dk-full-deed-page" data-doc-rel="${esc(rel)}" style="margin-bottom:28px;padding-bottom:20px;border-bottom:1px dashed rgba(56,189,248,0.28);"><div style="font-size:11px;font-weight:700;color:#7dd3fc;letter-spacing:0.05em;margin-bottom:8px;">PAGE / DOCUMENT: ${esc(rel)}</div>${renderMarkdownToStudioHtml(md)}</article>`)
+              .join('');
+            $('activeGuideTitle').textContent = `Full Deliverable (${entries.length} Documents)`;
+            $('activeGuidePath').textContent = 'Full Deed / Combined Release Reader';
+          }
+          $('btnPortalFullDeed').innerHTML = '&#128196; Single Guide';
+          showActionStatus('Full Deed mode active — select or highlight any page/section to suggest a change.');
+        } else {
+          $('btnPortalFullDeed').innerHTML = '&#128214; Full Deed';
+          openDoc(activeRel);
+        }
       });
 
-      $('btnPortalRepublish')?.addEventListener('click', async () => {
-        const nextVer = 'v2.4.1';
-        const r = await api('/api/workspace/deliverable/republish', {
-          method: 'POST',
-          body: JSON.stringify({ wsSlug: currentWsSlug, version: nextVer }),
+      let pendingHighlight = { relPath: '', section: '', selectedText: '' };
+      const popEl = $('portalSelectionPopover');
+      const openHighlightModal = (opts = {}) => {
+        pendingHighlight = {
+          relPath: opts.relPath || activeRel,
+          section: opts.section || $('activeGuideTitle')?.textContent || 'General',
+          selectedText: opts.selectedText || '',
+        };
+        if ($('hlDocLabel')) $('hlDocLabel').textContent = pendingHighlight.relPath;
+        if ($('hlSectionLabel')) $('hlSectionLabel').textContent = pendingHighlight.section;
+        if ($('hlQuoteWrap')) {
+          $('hlQuoteWrap').textContent = pendingHighlight.selectedText ? `"${pendingHighlight.selectedText}"` : '';
+          $('hlQuoteWrap').classList.toggle('hidden', !pendingHighlight.selectedText);
+        }
+        if ($('hlRequestType') && opts.type) $('hlRequestType').value = opts.type;
+        popEl?.classList.add('hidden');
+        $('portalHighlightModal')?.classList.remove('hidden');
+      };
+
+      $('btnCloseHighlightModal')?.addEventListener('click', () => $('portalHighlightModal')?.classList.add('hidden'));
+
+      $('portalDocRendered')?.addEventListener('mouseup', () => {
+        const sel = window.getSelection();
+        const text = String(sel?.toString() || '').trim();
+        if (!text || text.length < 3 || !popEl) {
+          popEl?.classList.add('hidden');
+          return;
+        }
+        const range = sel.getRangeAt(0);
+        const rect = range.getBoundingClientRect();
+        const anchorEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+        const secEl = anchorEl?.closest?.('[data-section]') || anchorEl?.previousElementSibling?.closest?.('[data-section]');
+        const docArticle = anchorEl?.closest?.('[data-doc-rel]');
+        pendingHighlight = {
+          relPath: docArticle?.getAttribute('data-doc-rel') || activeRel,
+          section: secEl?.getAttribute('data-section') || $('activeGuideTitle')?.textContent || 'General',
+          selectedText: text.slice(0, 400),
+        };
+        popEl.style.left = `${Math.max(12, Math.min(window.innerWidth - 280, rect.left))}px`;
+        popEl.style.top = `${Math.max(12, rect.top - 46)}px`;
+        popEl.classList.remove('hidden');
+      });
+
+      $('portalDocRendered')?.addEventListener('click', (e) => {
+        const secBtn = e.target.closest('.dk-sec-suggest-btn');
+        if (secBtn) {
+          const docArticle = secBtn.closest('[data-doc-rel]');
+          openHighlightModal({
+            relPath: docArticle?.getAttribute('data-doc-rel') || activeRel,
+            section: secBtn.getAttribute('data-sec') || 'General',
+            selectedText: '',
+            type: 'change_request',
+          });
+        }
+      });
+
+      $('btnPopSuggestChange')?.addEventListener('click', () => openHighlightModal({ ...pendingHighlight, type: 'change_request' }));
+      $('btnPopRequestReview')?.addEventListener('click', () => openHighlightModal({ ...pendingHighlight, type: 'review_request' }));
+      $('btnPortalSuggestHighlight')?.addEventListener('click', () => {
+        const selText = String(window.getSelection()?.toString() || '').trim();
+        openHighlightModal({
+          relPath: pendingHighlight.relPath || activeRel,
+          section: pendingHighlight.section || $('activeGuideTitle')?.textContent || 'General',
+          selectedText: selText || pendingHighlight.selectedText || '',
+          type: 'change_request',
         });
-        currentVer = r.version || nextVer;
-        if ($('portalKpiVersion')) $('portalKpiVersion').textContent = currentVer;
-        if ($('portalKpiAccept')) $('portalKpiAccept').textContent = `Republished (${currentVer})`;
-        if ($('portalKpiAcceptSub')) $('portalKpiAcceptSub').textContent = `${r.resolvedCount || 0} request(s) resolved`;
+      });
+
+      $('portalHighlightForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const type = $('hlRequestType')?.value || 'change_request';
+        const comment = ($('hlCommentInput')?.value || '').trim();
+        const suggestedText = ($('hlSuggestedText')?.value || '').trim();
+        if (!comment) return;
+        const r = await api('/api/workspace/feedback', {
+          method: 'POST',
+          body: JSON.stringify({
+            wsSlug: currentWsSlug,
+            relPath: pendingHighlight.relPath || activeRel,
+            section: pendingHighlight.section || 'General',
+            selectedText: pendingHighlight.selectedText || '',
+            suggestedText,
+            type,
+            senderRole: 'Client',
+            comment,
+          }),
+        });
         if (r.requests) renderRequests(r.requests);
-        showActionStatus(`Republished ${currentVer} to Client Portal (${r.resolvedCount || 0} open request(s) resolved).`);
+        $('portalHighlightForm').reset();
+        $('portalHighlightModal')?.classList.add('hidden');
+        showActionStatus(`Submitted [${type.toUpperCase()}] on "${pendingHighlight.section || activeRel}" to Review & Writer Queue.`);
+        toast('Suggestion sent to Reviewer & Writer!');
       });
 
       async function submitClientDecision(type, defaultComment) {
@@ -919,7 +1111,7 @@
             relPath: activeRel,
             section: $('activeGuideTitle')?.textContent || activeRel,
             type,
-            senderRole: roleStr,
+            senderRole: 'Client',
             comment,
           }),
         });
@@ -928,14 +1120,13 @@
           $('portalKpiAccept').textContent = 'Not Approved';
           $('portalKpiAcceptSub').textContent = 'Returned to Owner for revision';
         }
-        showActionStatus(`Sent [${type.toUpperCase()}] to Owner Dashboard (${r.item?.id || 'recorded'}).`);
+        showActionStatus(`Sent [${type.toUpperCase()}] to Review Queue (${r.item?.id || 'recorded'}).`);
       }
 
       $('btnClientApprove')?.addEventListener('click', () => $('btnAcceptPortal')?.click());
       $('btnClientReject')?.addEventListener('click', () => submitClientDecision('rejection', `Not Approved on ${activeRel} — needs revision before sign-off.`));
-      $('btnClientCorrection')?.addEventListener('click', () => submitClientDecision('correction', `Correction requested on ${activeRel}.`));
+      $('btnClientCorrection')?.addEventListener('click', () => openHighlightModal({ relPath: activeRel, section: $('activeGuideTitle')?.textContent || 'General', type: 'correction' }));
       $('btnClientUpgradeReq')?.addEventListener('click', () => submitClientDecision('upgrade_request', `Upgrade requested for ${activeRel} (vNext coverage).`));
-      $('btnClientResend')?.addEventListener('click', () => submitClientDecision('resend_review', `Resent ${activeRel} for Owner/Lead review.`));
 
       $('btnPortalRefCheck')?.addEventListener('click', async () => {
         const [h, a] = await Promise.all([api('/api/health'), api(`/api/workspace/attestation?ws=${encodeURIComponent(currentWsSlug)}`)]);
@@ -1010,11 +1201,25 @@
         });
       });
 
+      let zeroSearchTimer = null;
       $('portalSearchInput')?.addEventListener('input', (e) => {
         const term = String(e.target.value || '').trim().toLowerCase();
+        let hits = 0;
         document.querySelectorAll('#portalDocRendered p, #portalDocRendered h2, #portalDocRendered h3, #portalDocRendered div').forEach((el) => {
-          el.style.display = !term || el.textContent.toLowerCase().includes(term) ? '' : 'none';
+          const match = !term || el.textContent.toLowerCase().includes(term);
+          el.style.display = match ? '' : 'none';
+          if (term && match) hits += 1;
         });
+        if (zeroSearchTimer) clearTimeout(zeroSearchTimer);
+        if (term.length >= 3 && hits === 0) {
+          zeroSearchTimer = setTimeout(() => {
+            fetch('/api/workspace/learning/zero-search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ wsSlug: currentWsSlug, query: term, guideSlug: activeRel, source: 'portal' }),
+            }).catch(() => {});
+          }, 600);
+        }
       });
 
       $('dkCsApproveBtn')?.addEventListener('click', () => $('btnAcceptPortal')?.click());

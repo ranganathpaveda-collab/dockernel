@@ -99,7 +99,10 @@ export async function crawlUiWalkthrough(opts) {
         ? { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 }
         : { viewport: { width: 1280, height: 800 } }
     );
-    await page.goto(opts.url, { waitUntil: 'networkidle', timeout: 20000 });
+    await page.goto(opts.url, { waitUntil: 'networkidle', timeout: 15000 }).catch(() =>
+      page.goto(opts.url, { waitUntil: 'domcontentloaded', timeout: 20000 })
+    );
+    await page.waitForTimeout(800);
     await page.screenshot({ path: screenshotAbs, fullPage: false });
 
     const uiSummary = await page.evaluate(() => {
@@ -159,29 +162,81 @@ capturedAt: "${new Date().toISOString()}"
 
 # UI Walkthrough: ${uiSummary.title}
 
+## Overview
+
 > **[VERIFIED UI CAPTURE]** Crawled \`${opts.url}\` in headless Chromium.
 
 ![${uiSummary.title}](./${hd4k ? 'assets/4k/' : 'assets/'}${slug}.png)
 
+## Usage
+
+1. Open \`${opts.url}\` in your browser.
+2. Follow the verified screen steps below.
+
 ${stepsSection}
 
-## Discovered Headings
+### Discovered Headings
 ${uiSummary.headings.map((h) => `- ${h}`).join('\n') || '- _None_'}
 
-## Interactive Controls
-${uiSummary.buttons.map((b) => `- **Button:** \`${b}\``).join('\n') || '- _None_'}
+### Interactive Controls
+${uiSummary.buttons.slice(0, 8).map((b) => `- **Button:** \`${b}\``).join('\n') || '- _None_'}
 
-## Form Inputs & Selectors
-${uiSummary.inputs.map((i) => `- **Input:** \`${i}\``).join('\n') || '- _None_'}
+### Form Inputs & Selectors
+${uiSummary.inputs.slice(0, 8).map((i) => `- **Input:** \`${i}\``).join('\n') || '- _None_'}
+
+## Related Navigation
+
+- [Overview](./01-overview.mdx)
+- [Product User Guide](./08-product-user-guide.mdx)
 `;
 
     const docRel = 'docs/04-ui-walkthrough.mdx';
     await fs.writeFile(path.join(resolvedRoot, docRel), mdxContent, 'utf8');
 
+    const extraCaptures = [];
+    const routes = Array.isArray(opts.routes) ? opts.routes : [];
+    const baseOrigin = new URL(opts.url).origin;
+    for (const r of routes) {
+      const routePath = String(r || '').startsWith('/') ? r : `/${r}`;
+      const rSlug = `${slug}-${routePath.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}`.toLowerCase();
+      const rRel = hd4k ? `docs/assets/4k/${rSlug}.png` : `docs/assets/${rSlug}.png`;
+      try {
+        await page.goto(`${baseOrigin}${routePath}`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+        await page.waitForTimeout(800);
+        const rTitle = (await page.title()) || routePath;
+        await page.screenshot({ path: path.join(resolvedRoot, rRel), fullPage: false });
+        extraCaptures.push({ route: routePath, finalUrl: page.url(), title: rTitle, rel: `./${hd4k ? 'assets/4k/' : 'assets/'}${rSlug}.png` });
+      } catch {}
+    }
+
+    if (opts.embedInGuides !== false) {
+      const primaryRel = `./${hd4k ? 'assets/4k/' : 'assets/'}${slug}.png`;
+      const secondRel = extraCaptures[0]?.rel || primaryRel;
+      const thirdRel = extraCaptures[1]?.rel || primaryRel;
+      const guideTargets = [
+        { file: 'docs/01-overview.mdx', heading: '### Live Application Overview', img: primaryRel, alt: `${uiSummary.title} — Live Landing & Architecture View` },
+        { file: 'docs/03-operations-guide.mdx', heading: '### Live Operations & Workspace View', img: secondRel, alt: `${uiSummary.title} — Operations & Workspace View` },
+        { file: 'docs/04-installation-guide.mdx', heading: '### Setup & Onboarding View', img: secondRel, alt: `${uiSummary.title} — Setup & Onboarding View` },
+        { file: 'docs/05-troubleshooting.mdx', heading: '### Diagnostic & Health View', img: primaryRel, alt: `${uiSummary.title} — Diagnostic & Health View` },
+        { file: 'docs/08-product-user-guide.mdx', heading: '### Product Screens & Pricing Walkthrough', img: thirdRel, alt: `${uiSummary.title} — Product Screens & Pricing View` },
+      ];
+      for (const gt of guideTargets) {
+        const abs = path.join(resolvedRoot, gt.file);
+        try {
+          let existing = await fs.readFile(abs, 'utf8');
+          const markerRe = /\n?<!-- DOCKERNEL_UI_CAPTURE_START -->[\s\S]*?<!-- DOCKERNEL_UI_CAPTURE_END -->\n?/g;
+          existing = existing.replace(markerRe, '');
+          const block = `\n<!-- DOCKERNEL_UI_CAPTURE_START -->\n${gt.heading}\n\n![${gt.alt.replace(/[\[\]]/g, '')}](${gt.img})\n<!-- DOCKERNEL_UI_CAPTURE_END -->\n`;
+          await fs.writeFile(abs, `${existing.trimEnd()}\n${block}`, 'utf8');
+        } catch {}
+      }
+    }
+
     return {
       ok: true,
       url: opts.url,
       screenshotRel,
+      extraCaptures,
       stepCount: stepCaptures.length,
       docRel,
       uiSummary,

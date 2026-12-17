@@ -4,7 +4,25 @@
  * and interactive Cloud Demo APIs on techwrittech.com.
  */
 import { DEMO_FILES, getRecommendedGuides } from './routes/guide-catalog.mjs';
-import { dispatchIntegrationTicket } from './routes/tickets.mjs';
+import { dispatchIntegrationTicket, validateHttpsBaseUrl } from './routes/tickets.mjs';
+import { pullPlatformContent } from './routes/pull.mjs';
+import { registerWorkspaceWebhook, dispatchSignedWebhook, syncGithubPrReview } from './routes/webhooks.mjs';
+import { verifyDocClaims, detectCrossGuideContradictions, buildSurgicalDiffPreview } from '../src/engine/claim-verifier.mjs';
+import { buildOpenApi31Spec, buildJsonSchemaBundle, buildRetrievalChunksJsonl, buildFrameworkConfig } from '../src/engine/spec-exporter.mjs';
+import {
+  sanitizeGatewayForResponse,
+  saveOrgPaymentGateway,
+  createOrgClientInvoice,
+  createOrgClientCheckout,
+  verifyAndMarkInvoicePaid,
+} from './routes/client-billing-byok.mjs';
+import {
+  mergeStyleRule,
+  recordZeroSearchQuery,
+  buildFaqDraftFromGaps,
+  updateScaffoldTelemetry,
+  summarizeWatcherSignals,
+} from '../src/shared/learning-loop.mjs';
 import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities, requireRoleCapability, normalizeRole } from './routes/rbac.mjs';
 import { classifyThreadMessage, analyzeThreadContext, buildAutomationProposals } from '../src/engine/thread-intelligence.mjs';
 import { insertThreadMessage, listThreadMessages, saveThreadSnapshot, recordAutomationApply, appendAuditLedger, listAuditLedger } from '../src/engine/d1-ledger.mjs';
@@ -1327,6 +1345,7 @@ export default {
         { relPath: 'docs/04-installation-guide.mdx', title: 'Installation Guide', status: 'reviewed', reviewer: 'Reviewer', version: 'v2.4.0', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F04-installation-guide.mdx` },
         { relPath: 'docs/05-troubleshooting.mdx', title: 'Troubleshooting Guide', status: 'pending', reviewer: null, version: 'v2.4.0-rc1', studioUrl: `/w/${wsSlug}/studio?doc=docs%2F05-troubleshooting.mdx` },
       ];
+      const storedClientInvoices = (await kvGetJson(env, `ws:${wsSlug}:client_invoices`, [])) || [];
       return jsonRes({
         ok: true,
         workspace: `cloud://${wsSlug}`,
@@ -1383,22 +1402,26 @@ export default {
             },
           ],
         },
-        clientInvoices: [
-          {
-            id: 'CLI-DEMO01',
-            clientName: 'Acme Enterprise Client',
-            clientEmail: 'enterprise@acme.io',
-            title: 'API Portal & Compliance Manual v2.4.0 Delivery',
-            currency: 'INR',
-            subtotal: 25000,
-            gstRate: 18,
-            gstAmount: 4500,
-            total: 29500,
-            dueDate: '2026-12-30',
-            status: 'Pending',
-            paymentUrl: 'https://avanananban.com/pricing?product=dockernel&invoice=CLI-DEMO01',
-          },
-        ],
+        clientInvoices: (() => {
+          const saved = storedClientInvoices;
+          return saved && saved.length ? saved : [
+            {
+              id: 'CLI-DEMO01',
+              clientName: 'Acme Enterprise Client',
+              clientEmail: 'enterprise@acme.io',
+              title: 'API Portal & Compliance Manual v2.4.0 Delivery',
+              currency: 'INR',
+              subtotal: 25000,
+              gstRate: 18,
+              gstAmount: 4500,
+              total: 29500,
+              dueDate: '2026-12-30',
+              status: 'Pending',
+              gatewayProvider: 'unconfigured',
+              paymentUrl: `/w/${encodeURIComponent(wsSlug)}/portal?payInvoice=CLI-DEMO01`,
+            },
+          ];
+        })(),
         changeRequests: [],
         diffPreview: {
           baseVersion: 'v2.4.0',
@@ -1749,18 +1772,22 @@ export default {
           id: 'REQ-' + Math.random().toString(16).slice(2, 6).toUpperCase(),
           relPath: body.relPath || 'docs/01-overview.mdx',
           section: body.section || 'General',
+          selectedText: String(body.selectedText || '').slice(0, 500),
+          suggestedText: String(body.suggestedText || '').slice(0, 1000),
           type: body.type || 'improvement',
           senderRole: body.senderRole || 'Client',
           comment: body.comment || '',
+          stage: 'open',
           status: 'Open',
+          reviewerComments: [],
           createdAt: new Date().toISOString(),
         };
         list.unshift(item);
-        await kvPutJson(env, `ws:${wsSlug}:portal_requests`, list.slice(0, 25));
+        await kvPutJson(env, `ws:${wsSlug}:portal_requests`, list.slice(0, 35));
         if (item.type === 'rejection') {
           await kvPutJson(env, `ws:${wsSlug}:accepted`, { status: 'rejected', rejectedAt: item.createdAt, reason: item.comment || 'Not approved' });
         }
-        return jsonRes({ ok: true, valid: true, item, requests: list.slice(0, 25) });
+        return jsonRes({ ok: true, valid: true, item, requests: list.slice(0, 35) });
       }
       if (pathname === '/api/workspace/feedback/stage' && request.method === 'POST') {
         const list = (await kvGetJson(env, `ws:${wsSlug}:portal_requests`, [])) || [];
@@ -1768,8 +1795,10 @@ export default {
         const actorRole = body.role || 'Technical Lead';
         const now = new Date().toISOString();
         const stageMeta = {
-          fix: { stage: 'fixed', status: 'Fixed (Pending Verify)', field: 'fixedBy', at: 'fixedAt' },
-          verify: { stage: 'verified', status: 'Verified (Pending Approval)', field: 'verifiedBy', at: 'verifiedAt' },
+          fix: { stage: 'fixed', status: `Fixed (${body.fixMethod === 'sync_code' ? 'Synced w/ Code' : 'Direct Edit'})`, field: 'fixedBy', at: 'fixedAt' },
+          verify: { stage: 'verified', status: 'Approved & Verified by Reviewer', field: 'verifiedBy', at: 'verifiedAt' },
+          reject: { stage: 'rejected', status: 'Rejected / Changes Requested', field: 'rejectedBy', at: 'rejectedAt' },
+          comment: { stage: null, status: null, field: null, at: null },
           approve: { stage: 'approved', status: 'Approved (Ready for Republish)', field: 'approvedBy', at: 'approvedAt' },
           republish: { stage: 'republished', status: `Resolved (${body.version || 'v2.4.1'})`, field: 'republishedBy', at: 'republishedAt' },
         }[stage];
@@ -1777,12 +1806,16 @@ export default {
         let updatedItem = null;
         const updated = list.map((it) => {
           if (it.id === body.id) {
+            const comments = Array.isArray(it.reviewerComments) ? [...it.reviewerComments] : [];
+            if (body.comment && String(body.comment).trim()) {
+              comments.push({ role: actorRole, text: String(body.comment).trim(), createdAt: now });
+            }
             updatedItem = {
               ...it,
-              stage: stageMeta.stage,
-              status: stageMeta.status,
-              [stageMeta.field]: actorRole,
-              [stageMeta.at]: now,
+              ...(stageMeta.stage ? { stage: stageMeta.stage, status: stageMeta.status } : {}),
+              ...(stageMeta.field ? { [stageMeta.field]: actorRole, [stageMeta.at]: now } : {}),
+              ...(stage === 'fix' && body.fixMethod ? { fixMethod: body.fixMethod } : {}),
+              reviewerComments: comments,
             };
             return updatedItem;
           }
@@ -1979,6 +2012,152 @@ export default {
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
     }
 
+    if (pathname === '/api/workspace/learning/style-memory') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const rules = (await kvGetJson(env, `ws:${wsSlug}:style_memory`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, rules });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:style_memory`, [])) || [];
+        const rules = mergeStyleRule(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:style_memory`, rules);
+        return jsonRes({ ok: true, wsSlug: targetWs, rules });
+      }
+    }
+
+    if (pathname === '/api/workspace/learning/zero-search') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const gaps = (await kvGetJson(env, `ws:${wsSlug}:zero_searches`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, gaps });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:zero_searches`, [])) || [];
+        const gaps = recordZeroSearchQuery(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:zero_searches`, gaps);
+        return jsonRes({ ok: true, wsSlug: targetWs, gaps });
+      }
+    }
+
+    if (pathname === '/api/workspace/learning/draft-faq' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const gaps = (await kvGetJson(env, `ws:${targetWs}:zero_searches`, [])) || [];
+      const faqMdx = buildFaqDraftFromGaps(gaps, { clientName: body.clientName || targetWs, docBlock: body.docBlock || 'software' });
+      const updatedGaps = gaps.map((g, i) => (i < 6 ? { ...g, drafted: true } : g));
+      await kvPutJson(env, `ws:${targetWs}:zero_searches`, updatedGaps);
+      return jsonRes({ ok: true, wsSlug: targetWs, faqMdx, gaps: updatedGaps });
+    }
+
+    if (pathname === '/api/workspace/learning/scaffold-telemetry') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const telemetry = (await kvGetJson(env, `ws:${wsSlug}:scaffold_telemetry`, {})) || {};
+        return jsonRes({ ok: true, wsSlug, telemetry: Object.values(telemetry) });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:scaffold_telemetry`, {})) || {};
+        const telemetry = updateScaffoldTelemetry(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:scaffold_telemetry`, telemetry);
+        return jsonRes({ ok: true, wsSlug: targetWs, telemetry: Object.values(telemetry) });
+      }
+    }
+
+    if (pathname === '/api/workspace/watchers') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const watchers = (await kvGetJson(env, `ws:${wsSlug}:watchers`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, watchers });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        let cleanUrl = '';
+        try {
+          cleanUrl = validateHttpsBaseUrl(body.url);
+        } catch (err) {
+          return jsonRes({ ok: false, error: err.message || 'Valid https:// URL required' }, 400);
+        }
+        const existing = (await kvGetJson(env, `ws:${targetWs}:watchers`, [])) || [];
+        const entry = {
+          id: body.id || `WCH-${Math.random().toString(16).slice(2, 8).toUpperCase()}`,
+          url: cleanUrl,
+          kind: body.kind || (/openapi|swagger|\.json|\.ya?ml/i.test(cleanUrl) ? 'spec' : 'policy-url'),
+          label: String(body.label || cleanUrl).slice(0, 120),
+          lastFingerprint: null,
+          driftDetected: false,
+          lastCheckedAt: null,
+          lastSummary: null,
+        };
+        const watchers = [entry, ...existing.filter((w) => w.url !== cleanUrl)].slice(0, 20);
+        await kvPutJson(env, `ws:${targetWs}:watchers`, watchers);
+        const idx = (await kvGetJson(env, 'watchers:index', [])) || [];
+        if (!idx.includes(targetWs)) await kvPutJson(env, 'watchers:index', [...idx, targetWs].slice(0, 100));
+        return jsonRes({ ok: true, wsSlug: targetWs, watcher: entry, watchers });
+      }
+    }
+
+    if (pathname === '/api/workspace/watchers/run' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const watchers = (await kvGetJson(env, `ws:${targetWs}:watchers`, [])) || [];
+      const now = new Date().toISOString();
+      const updated = [];
+      for (const w of watchers) {
+        if (body.id && w.id !== body.id) {
+          updated.push(w);
+          continue;
+        }
+        try {
+          const clean = validateHttpsBaseUrl(w.url);
+          const res = await fetch(clean, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'DocKernel-Watcher/1.0' } });
+          if (res.status >= 300 && res.status < 400) {
+            updated.push({ ...w, lastCheckedAt: now, lastStatus: res.status, driftDetected: false, error: 'Redirect blocked by SSRF guard' });
+            continue;
+          }
+          const txt = await res.text();
+          const summary = summarizeWatcherSignals(txt.slice(0, 250000), clean);
+          const driftDetected = Boolean(w.lastFingerprint && w.lastFingerprint !== summary.fingerprint);
+          updated.push({
+            ...w,
+            lastCheckedAt: now,
+            lastStatus: res.status,
+            lastFingerprint: summary.fingerprint,
+            driftDetected,
+            lastSummary: summary,
+            error: null,
+          });
+        } catch (err) {
+          updated.push({ ...w, lastCheckedAt: now, error: err.message || 'Fetch failed' });
+        }
+      }
+      await kvPutJson(env, `ws:${targetWs}:watchers`, updated);
+      return jsonRes({ ok: true, wsSlug: targetWs, watchers: updated });
+    }
+
     if (pathname === '/api/workspace/client-notes') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       if (request.method === 'GET') {
@@ -2074,6 +2253,112 @@ export default {
       return jsonRes(buildBlockPackMdx(body), 200);
     }
 
+    if (pathname === '/api/workspace/verify-claims' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const claims = verifyDocClaims(body.docs || st.docs || DEMO_FILES, body.scan || st.scan || {});
+      const contradictions = detectCrossGuideContradictions(body.docs || st.docs || DEMO_FILES);
+      return jsonRes({ ok: claims.ok && contradictions.ok, claims, contradictions });
+    }
+
+    if (pathname === '/api/workspace/diff-preview' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      return jsonRes({ ok: true, ...buildSurgicalDiffPreview(body.beforeMdx || '', body.afterMdx || '') });
+    }
+
+    if (pathname === '/api/workspace/capture-screenshots' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const check = validateHttpsBaseUrl(body.url || '');
+      if (!check.ok) return jsonRes({ ok: false, error: check.error || 'Valid HTTPS URL required.' }, 400);
+      return jsonRes({
+        ok: true,
+        mode: 'cli-hook',
+        url: check.baseUrl,
+        cliCommand: `npx dockernel verify ${check.baseUrl} --hd4k`,
+        message: 'Run the local CLI command above to capture 4K Retina screenshots into docs/assets/4k/.',
+      });
+    }
+
+    if (pathname === '/api/workspace/webhooks') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const hooks = (await kvGetJson(env, `ws:${wsSlug}:webhooks`, [])) || [];
+        return jsonRes({ ok: true, webhooks: hooks.map(({ secret: _s, ...rest }) => rest) });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const out = await registerWorkspaceWebhook({ wsSlug: targetWs, url: body.url, events: body.events, secret: body.secret, kvGetJson, kvPutJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+    }
+
+    if (pathname === '/api/integrations/github-pr' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const storedIntegrations = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+      const out = await syncGithubPrReview({
+        repo: body.repo || storedIntegrations?.source?.githubRepo,
+        prNumber: body.prNumber,
+        token: body.token || storedIntegrations?.source?.githubToken,
+        action: body.action || 'comment',
+        summaryMarkdown: body.summaryMarkdown,
+      });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/export-spec' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const docsMap = body.docs || st.docs || DEMO_FILES;
+      const scanObj = body.scan || st.scan || { projectName: wsSlug, routes: [], tables: [] };
+      return jsonRes({
+        ok: true,
+        openapi: buildOpenApi31Spec(scanObj),
+        jsonSchema: buildJsonSchemaBundle(scanObj),
+        retrievalChunksJsonl: buildRetrievalChunksJsonl(docsMap),
+        framework: buildFrameworkConfig(docsMap, { target: body.target || 'docusaurus', projectName: scanObj.projectName || wsSlug }),
+      });
+    }
+
+    if (/^\/docs\/([^/]+)\.md$/i.test(pathname) && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const slug = pathname.replace(/^\/docs\//i, '').replace(/\.md$/i, '');
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const docs = st.docs || DEMO_FILES;
+      const match = docs[`docs/${slug}.mdx`] || docs[`docs/${slug}.md`] || docs[`${slug}.mdx`] || docs[`${slug}.md`];
+      if (!match) return new Response('Not Found', { status: 404 });
+      return new Response(match, { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+    }
+
+    if (pathname === '/api/integrations/pull' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const storedIntegrations = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+      const out = await pullPlatformContent({ provider: body.provider, body, storedIntegrations });
+      return jsonRes(out.payload, out.status);
+    }
+
     if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2083,6 +2368,9 @@ export default {
         productUrl: body.productUrl || body.url || '',
         region: body.region || 'all',
         clientName: body.clientName || '',
+        legalEntity: body.legalEntity || '',
+        grievanceEmail: body.grievanceEmail || '',
+        billingModel: body.billingModel || '',
       });
       return jsonRes(out.payload, out.status);
     }
@@ -2177,30 +2465,49 @@ export default {
       return jsonRes({ ok: true, gstProfile: body });
     }
 
+    if (pathname === '/api/workspace/billing/gateway') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const ints = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+        return jsonRes({ ok: true, wsSlug, gateway: sanitizeGatewayForResponse(ints.paymentGateway || {}) });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const out = await saveOrgPaymentGateway({ wsSlug: targetWs, body, kvGetJson, kvPutJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+    }
+
     if (pathname === '/api/workspace/billing/client-invoices' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      const sub = Number(body.amount || 0);
-      const gst = Math.round((sub * Number(body.gstRate ?? 18)) / 100);
-      const id = 'CLI-' + Math.random().toString(16).slice(2, 8).toUpperCase();
-      return jsonRes({
-        id,
-        clientName: body.clientName || 'Client',
-        clientEmail: body.clientEmail || '',
-        title: body.title || 'Documentation Deliverable',
-        currency: body.currency || 'INR',
-        subtotal: sub,
-        gstRate: Number(body.gstRate ?? 18),
-        gstAmount: gst,
-        total: sub + gst,
-        dueDate: body.dueDate || '2026-12-30',
-        status: 'Pending',
-        paymentUrl: `https://avanananban.com/pricing?product=dockernel&invoice=${id}`,
-      });
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await createOrgClientInvoice({ wsSlug: targetWs, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/billing/client-invoices/checkout' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await createOrgClientCheckout({ wsSlug: targetWs, invoiceId: body.invoiceId, kvGetJson, env });
+      return jsonRes(out.payload, out.status);
     }
 
     if (pathname === '/api/workspace/billing/client-invoices/pay' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
-      return jsonRes({ ok: true, invoice: { id: body.invoiceId, status: 'Paid', paidAt: new Date().toISOString() } });
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await verifyAndMarkInvoicePaid({ wsSlug: targetWs, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
     }
 
     if (pathname === '/api/workspace/invite' && request.method === 'POST') {
@@ -2333,6 +2640,152 @@ export default {
       return jsonRes({ ok: true, wsSlug: wsCheck.wsSlug, ...res }, 200, true);
     }
 
+    if (pathname === '/api/workspace/learning/style-memory') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const rules = (await kvGetJson(env, `ws:${wsSlug}:style_memory`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, rules });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:style_memory`, [])) || [];
+        const rules = mergeStyleRule(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:style_memory`, rules);
+        return jsonRes({ ok: true, wsSlug: targetWs, rules });
+      }
+    }
+
+    if (pathname === '/api/workspace/learning/zero-search') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const gaps = (await kvGetJson(env, `ws:${wsSlug}:zero_searches`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, gaps });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:zero_searches`, [])) || [];
+        const gaps = recordZeroSearchQuery(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:zero_searches`, gaps);
+        return jsonRes({ ok: true, wsSlug: targetWs, gaps });
+      }
+    }
+
+    if (pathname === '/api/workspace/learning/draft-faq' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const gaps = (await kvGetJson(env, `ws:${targetWs}:zero_searches`, [])) || [];
+      const faqMdx = buildFaqDraftFromGaps(gaps, { clientName: body.clientName || targetWs, docBlock: body.docBlock || 'software' });
+      const updatedGaps = gaps.map((g, i) => (i < 6 ? { ...g, drafted: true } : g));
+      await kvPutJson(env, `ws:${targetWs}:zero_searches`, updatedGaps);
+      return jsonRes({ ok: true, wsSlug: targetWs, faqMdx, gaps: updatedGaps });
+    }
+
+    if (pathname === '/api/workspace/learning/scaffold-telemetry') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const telemetry = (await kvGetJson(env, `ws:${wsSlug}:scaffold_telemetry`, {})) || {};
+        return jsonRes({ ok: true, wsSlug, telemetry: Object.values(telemetry) });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const existing = (await kvGetJson(env, `ws:${targetWs}:scaffold_telemetry`, {})) || {};
+        const telemetry = updateScaffoldTelemetry(existing, body);
+        await kvPutJson(env, `ws:${targetWs}:scaffold_telemetry`, telemetry);
+        return jsonRes({ ok: true, wsSlug: targetWs, telemetry: Object.values(telemetry) });
+      }
+    }
+
+    if (pathname === '/api/workspace/watchers') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const watchers = (await kvGetJson(env, `ws:${wsSlug}:watchers`, [])) || [];
+        return jsonRes({ ok: true, wsSlug, watchers });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        let cleanUrl = '';
+        try {
+          cleanUrl = validateHttpsBaseUrl(body.url);
+        } catch (err) {
+          return jsonRes({ ok: false, error: err.message || 'Valid https:// URL required' }, 400);
+        }
+        const existing = (await kvGetJson(env, `ws:${targetWs}:watchers`, [])) || [];
+        const entry = {
+          id: body.id || `WCH-${Math.random().toString(16).slice(2, 8).toUpperCase()}`,
+          url: cleanUrl,
+          kind: body.kind || (/openapi|swagger|\.json|\.ya?ml/i.test(cleanUrl) ? 'spec' : 'policy-url'),
+          label: String(body.label || cleanUrl).slice(0, 120),
+          lastFingerprint: null,
+          driftDetected: false,
+          lastCheckedAt: null,
+          lastSummary: null,
+        };
+        const watchers = [entry, ...existing.filter((w) => w.url !== cleanUrl)].slice(0, 20);
+        await kvPutJson(env, `ws:${targetWs}:watchers`, watchers);
+        const idx = (await kvGetJson(env, 'watchers:index', [])) || [];
+        if (!idx.includes(targetWs)) await kvPutJson(env, 'watchers:index', [...idx, targetWs].slice(0, 100));
+        return jsonRes({ ok: true, wsSlug: targetWs, watcher: entry, watchers });
+      }
+    }
+
+    if (pathname === '/api/workspace/watchers/run' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const targetWs = body.wsSlug || url.searchParams.get('ws') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+      if (rbacErr) return rbacErr;
+      const watchers = (await kvGetJson(env, `ws:${targetWs}:watchers`, [])) || [];
+      const now = new Date().toISOString();
+      const updated = [];
+      for (const w of watchers) {
+        if (body.id && w.id !== body.id) {
+          updated.push(w);
+          continue;
+        }
+        try {
+          const clean = validateHttpsBaseUrl(w.url);
+          const res = await fetch(clean, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'DocKernel-Watcher/1.0' } });
+          if (res.status >= 300 && res.status < 400) {
+            updated.push({ ...w, lastCheckedAt: now, lastStatus: res.status, driftDetected: false, error: 'Redirect blocked by SSRF guard' });
+            continue;
+          }
+          const txt = await res.text();
+          const summary = summarizeWatcherSignals(txt.slice(0, 250000), clean);
+          const driftDetected = Boolean(w.lastFingerprint && w.lastFingerprint !== summary.fingerprint);
+          updated.push({
+            ...w,
+            lastCheckedAt: now,
+            lastStatus: res.status,
+            lastFingerprint: summary.fingerprint,
+            driftDetected,
+            lastSummary: summary,
+            error: null,
+          });
+        } catch (err) {
+          updated.push({ ...w, lastCheckedAt: now, error: err.message || 'Fetch failed' });
+        }
+      }
+      await kvPutJson(env, `ws:${targetWs}:watchers`, updated);
+      return jsonRes({ ok: true, wsSlug: targetWs, watchers: updated });
+    }
+
     if (pathname === '/api/workspace/client-notes') {
       const wsSlug = url.searchParams.get('ws') || 'default';
       if (request.method === 'GET') {
@@ -2428,6 +2881,112 @@ export default {
       return jsonRes(buildBlockPackMdx(body), 200);
     }
 
+    if (pathname === '/api/workspace/verify-claims' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const claims = verifyDocClaims(body.docs || st.docs || DEMO_FILES, body.scan || st.scan || {});
+      const contradictions = detectCrossGuideContradictions(body.docs || st.docs || DEMO_FILES);
+      return jsonRes({ ok: claims.ok && contradictions.ok, claims, contradictions });
+    }
+
+    if (pathname === '/api/workspace/diff-preview' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      return jsonRes({ ok: true, ...buildSurgicalDiffPreview(body.beforeMdx || '', body.afterMdx || '') });
+    }
+
+    if (pathname === '/api/workspace/capture-screenshots' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const check = validateHttpsBaseUrl(body.url || '');
+      if (!check.ok) return jsonRes({ ok: false, error: check.error || 'Valid HTTPS URL required.' }, 400);
+      return jsonRes({
+        ok: true,
+        mode: 'cli-hook',
+        url: check.baseUrl,
+        cliCommand: `npx dockernel verify ${check.baseUrl} --hd4k`,
+        message: 'Run the local CLI command above to capture 4K Retina screenshots into docs/assets/4k/.',
+      });
+    }
+
+    if (pathname === '/api/workspace/webhooks') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      if (request.method === 'GET') {
+        const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, {});
+        if (rbacErr) return rbacErr;
+        const hooks = (await kvGetJson(env, `ws:${wsSlug}:webhooks`, [])) || [];
+        return jsonRes({ ok: true, webhooks: hooks.map(({ secret: _s, ...rest }) => rest) });
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetWs = body.wsSlug || wsSlug;
+        const rbacErr = await enforceRbacGate(env, request, targetWs, pathname, body);
+        if (rbacErr) return rbacErr;
+        const out = await registerWorkspaceWebhook({ wsSlug: targetWs, url: body.url, events: body.events, secret: body.secret, kvGetJson, kvPutJson, env });
+        return jsonRes(out.payload, out.status);
+      }
+    }
+
+    if (pathname === '/api/integrations/github-pr' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const storedIntegrations = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+      const out = await syncGithubPrReview({
+        repo: body.repo || storedIntegrations?.source?.githubRepo,
+        prNumber: body.prNumber,
+        token: body.token || storedIntegrations?.source?.githubToken,
+        action: body.action || 'comment',
+        summaryMarkdown: body.summaryMarkdown,
+      });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/export-spec' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const docsMap = body.docs || st.docs || DEMO_FILES;
+      const scanObj = body.scan || st.scan || { projectName: wsSlug, routes: [], tables: [] };
+      return jsonRes({
+        ok: true,
+        openapi: buildOpenApi31Spec(scanObj),
+        jsonSchema: buildJsonSchemaBundle(scanObj),
+        retrievalChunksJsonl: buildRetrievalChunksJsonl(docsMap),
+        framework: buildFrameworkConfig(docsMap, { target: body.target || 'docusaurus', projectName: scanObj.projectName || wsSlug }),
+      });
+    }
+
+    if (/^\/docs\/([^/]+)\.md$/i.test(pathname) && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const slug = pathname.replace(/^\/docs\//i, '').replace(/\.md$/i, '');
+      const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+      const docs = st.docs || DEMO_FILES;
+      const match = docs[`docs/${slug}.mdx`] || docs[`docs/${slug}.md`] || docs[`${slug}.mdx`] || docs[`${slug}.md`];
+      if (!match) return new Response('Not Found', { status: 404 });
+      return new Response(match, { status: 200, headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
+    }
+
+    if (pathname === '/api/integrations/pull' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const storedIntegrations = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
+      const out = await pullPlatformContent({ provider: body.provider, body, storedIntegrations });
+      return jsonRes(out.payload, out.status);
+    }
+
     if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2437,6 +2996,9 @@ export default {
         productUrl: body.productUrl || body.url || '',
         region: body.region || 'all',
         clientName: body.clientName || '',
+        legalEntity: body.legalEntity || '',
+        grievanceEmail: body.grievanceEmail || '',
+        billingModel: body.billingModel || '',
       });
       return jsonRes(out.payload, out.status);
     }
@@ -3481,6 +4043,35 @@ export default {
     }
 
     return withEdgeSecHeaders(await env.ASSETS.fetch(request));
+  },
+  async scheduled(event, env, ctx) {
+    const idx = (await kvGetJson(env, 'watchers:index', [])) || [];
+    const now = new Date().toISOString();
+    for (const wsSlug of idx.slice(0, 20)) {
+      const watchers = (await kvGetJson(env, `ws:${wsSlug}:watchers`, [])) || [];
+      if (!watchers.length) continue;
+      const updated = [];
+      for (const w of watchers) {
+        try {
+          const clean = validateHttpsBaseUrl(w.url);
+          const res = await fetch(clean, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'DocKernel-Watcher/1.0' } });
+          if (res.status >= 300 && res.status < 400) { updated.push(w); continue; }
+          const txt = await res.text();
+          const summary = summarizeWatcherSignals(txt.slice(0, 250000), clean);
+          updated.push({
+            ...w,
+            lastCheckedAt: now,
+            lastStatus: res.status,
+            lastFingerprint: summary.fingerprint,
+            driftDetected: Boolean(w.lastFingerprint && w.lastFingerprint !== summary.fingerprint),
+            lastSummary: summary,
+          });
+        } catch {
+          updated.push(w);
+        }
+      }
+      await kvPutJson(env, `ws:${wsSlug}:watchers`, updated);
+    }
   },
 };
 
