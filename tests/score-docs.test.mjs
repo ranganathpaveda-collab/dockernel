@@ -158,7 +158,7 @@ test('Shared isomorphic modules match byte-for-byte (CRLF-normalized) between sr
   }
 });
 
-test('All 24 BLOCK_DOC_PACKS score 100/100 and auditDocumentHygiene detects formatting/grammar/fence/USER_CONTENT defects', () => {
+test('All 36 BLOCK_DOC_PACKS score 100/100 and auditDocumentHygiene detects formatting/grammar/fence/USER_CONTENT defects', () => {
   let totalPacks = 0;
   for (const [docBlock, packs] of Object.entries(BLOCK_DOC_PACKS)) {
     for (const pack of packs) {
@@ -174,7 +174,10 @@ test('All 24 BLOCK_DOC_PACKS score 100/100 and auditDocumentHygiene detects form
       assert.equal(hygiene.passed, true, `Expected clean hygiene for ${docBlock}/${pack.id}: ${JSON.stringify(hygiene.warnings)}`);
     }
   }
-  assert.equal(totalPacks, 24);
+  assert.equal(totalPacks, 36);
+  for (const vertical of ['legal-compliance', 'fintech-payments', 'industrial-iot']) {
+    assert.equal(BLOCK_DOC_PACKS[vertical]?.length, 4, `Expected 4 vertical packs for ${vertical}`);
+  }
 
   const defective = [
     '# Heading',
