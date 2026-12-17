@@ -1107,5 +1107,34 @@
   </script>
   <script src="/mercury-loader.js"></script>
   <script src="/shared/dk-settings-menu.js" defer></script>
+  <script>
+    (() => {
+      const trackFunnel = (path, action) => {
+        try {
+          fetch('/api/admin/telemetry', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'page_visit', path, action, referrer: document.referrer || '' }),
+          }).catch(() => {});
+        } catch {}
+      };
+      const pricingEl = document.getElementById('pricing');
+      let trackedPricing = false;
+      if (pricingEl && 'IntersectionObserver' in window) {
+        const obs = new IntersectionObserver((entries) => {
+          if (!trackedPricing && entries.some((e) => e.isIntersecting)) {
+            trackedPricing = true;
+            trackFunnel('/pricing', 'pricing_section_viewed');
+            obs.disconnect();
+          }
+        }, { threshold: 0.25 });
+        obs.observe(pricingEl);
+      }
+      document.querySelectorAll('.checkout-btn').forEach((btn) => {
+        btn.addEventListener('click', () => trackFunnel('/pricing', `checkout_started:${btn.getAttribute('data-plan') || 'pro'}`));
+      });
+    })();
+  </script>
 </body>
 </html>

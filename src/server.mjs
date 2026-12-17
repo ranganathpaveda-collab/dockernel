@@ -221,6 +221,10 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
         return sendJson(res, 200, { ok: true, loggedOut: true });
       }
 
+      if (pathname === '/api/admin/telemetry' && req.method === 'POST') {
+        return sendJson(res, 200, { ok: true, local: true });
+      }
+
       if (pathname === '/api/presets' && req.method === 'GET') {
         return sendJson(res, 200, { presets: getIndustryPresets() });
       }

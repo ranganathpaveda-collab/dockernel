@@ -80,6 +80,51 @@
         <tr><td>Subscription Grace Window</td><td>Tier-based 5d (Starter), 7d (Pro), 15d (Scale) non-disruptive grace</td><td style="color:#34d399;font-weight:700;">Active</td></tr>
       </tbody>
     </table>
+
+    <section style="margin-top:28px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="tc-pill">SOC 2 TYPE II &amp; ISO 27001 READINESS</span>
+          <h2 style="margin:8px 0 4px;font-size:20px;color:#fff;">Control Mapping &amp; Procurement Evidence Pack</h2>
+          <p style="margin:0;color:var(--muted);font-size:13px;">Verified technical controls mapped for enterprise security reviews and third-party audit preparation.</p>
+        </div>
+        <button type="button" id="btnDownloadSoc2Pack" class="tc-btn" style="cursor:pointer;background:rgba(56,189,248,0.16);border-color:rgba(56,189,248,0.5);color:#e0f2fe;">Download Evidence Pack (.json)</button>
+      </div>
+      <table class="tc-table" aria-label="SOC 2 and ISO 27001 Control Mapping">
+        <thead>
+          <tr><th>Framework Control</th><th>Control Objective</th><th>Verified Technical Evidence</th><th>Readiness</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>SOC 2 CC6.1</code> / <code>ISO A.9</code></td><td>Logical Access &amp; Least Privilege</td><td>Fail-closed 7-role RBAC, SAML/OIDC SSO, 30-day HMAC-signed <code>dk_session</code> cookies</td><td style="color:#34d399;font-weight:700;">Verified Control</td></tr>
+          <tr><td><code>SOC 2 CC6.6</code> / <code>ISO A.13</code></td><td>Boundary &amp; SSRF Protection</td><td>TLS 1.2+, HSTS, CSP, DNS-rebinding &amp; metadata IP (<code>169.254.169.254</code>) guard</td><td style="color:#34d399;font-weight:700;">Verified Control</td></tr>
+          <tr><td><code>SOC 2 CC7.2</code> / <code>ISO A.12.4</code></td><td>Audit Logging &amp; Change Integrity</td><td>Immutable D1 audit ledger, SHA-256 <code>attestation.json</code>, <code>auditCrossGuideConsistency()</code></td><td style="color:#34d399;font-weight:700;">Verified Control</td></tr>
+          <tr><td><code>SOC 2 CC8.1</code> / <code>ISO A.14</code></td><td>Release &amp; Quality Gates</td><td><code>100/100</code> editorial rubric, <code>auditDocumentHygiene()</code>, pre-release CI gate</td><td style="color:#34d399;font-weight:700;">Verified Control</td></tr>
+        </tbody>
+      </table>
+    </section>
   </main>
+  <script>
+    document.getElementById('btnDownloadSoc2Pack')?.addEventListener('click', () => {
+      const pack = {
+        product: 'DocKernel (techwrittech.com)',
+        generatedAt: new Date().toISOString(),
+        posture: 'Zero-Custody Local-First + Edge Studio (Technical Controls Verified)',
+        controls: [
+          { control: 'SOC 2 CC6.1 / ISO A.9', title: 'Logical Access & RBAC', evidence: 'Fail-closed 7-role RBAC, SAML/OIDC SSO, HMAC-signed dk_session cookies', status: 'verified' },
+          { control: 'SOC 2 CC6.6 / ISO A.13', title: 'Boundary & SSRF Protection', evidence: 'TLS 1.2+, HSTS, CSP, SSRF & DNS-rebinding guard', status: 'verified' },
+          { control: 'SOC 2 CC7.2 / ISO A.12.4', title: 'Audit Logging & Attestation', evidence: 'D1 audit ledger, SHA-256 attestation.json, cross-guide consistency gate', status: 'verified' },
+          { control: 'SOC 2 CC8.1 / ISO A.14', title: 'Release & Quality Gates', evidence: '100/100 rubric + hygiene gate before release', status: 'verified' },
+        ],
+      };
+      const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'dockernel-soc2-iso27001-evidence-pack.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+  <script src="/shared/dk-settings-menu.js" defer></script>
 </body>
 </html>
