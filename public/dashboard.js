@@ -431,7 +431,10 @@
     if (!purchases.length) { tbody.innerHTML = '<tr><td colspan="7" class="dk-empty">No purchases yet.</td></tr>'; return; }
     tbody.innerHTML = purchases.map((p) => {
       const sym = p.currency === 'USD' ? '$' : '\u20B9';
-      const taxUrl = `/api/workspace/billing/tax-invoice?invoiceNo=${encodeURIComponent(p.invoiceNo)}&subtotal=${encodeURIComponent(p.subtotal)}&currency=${encodeURIComponent(p.currency)}&plan=${encodeURIComponent(p.plan)}`;
+      const ws = encodeURIComponent(window.__dkActiveWsSlug || 'default');
+      const invId = encodeURIComponent(p.invoiceNo || p.id || '');
+      const htmlUrl = `/api/billing/receipt?ws=${ws}&invoiceId=${invId}`;
+      const pdfUrl = `${htmlUrl}&print=1`;
       return `
         <tr>
           <td><strong>${esc(p.invoiceNo)}</strong></td>
@@ -440,7 +443,7 @@
           <td>${sym}${Number(p.subtotal).toLocaleString()}</td>
           <td>${sym}${Number(p.gstAmount).toLocaleString()}</td>
           <td><strong>${sym}${Number(p.total).toLocaleString()}</strong></td>
-          <td><a href="${taxUrl}" target="_blank" class="dk-btn-accent-sm">Download Tax Invoice</a></td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;"><a href="${htmlUrl}" target="_blank" rel="noopener noreferrer" class="dk-btn-ghost-sm">View HTML</a><a href="${pdfUrl}" target="_blank" rel="noopener noreferrer" class="dk-btn-accent-sm">Download PDF</a></td>
         </tr>`;
     }).join('');
   }

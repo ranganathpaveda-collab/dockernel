@@ -4,18 +4,18 @@ version: "v2.5.0"
 lastUpdated: "2026-12-17"
 audience: "Developers, Architects, Leads"
 presets: ["all"]
-title: "technical-documentation-os — All-Industry Product Docs"
+title: "technical-documentation-os — SaaS & Developer APIs"
 generatedBy: "DocKernel"
-preset: "all-purpose"
-generatedAt: "2026-12-17T03:46:48.562Z"
+preset: "saas-api"
+generatedAt: "2026-12-17T04:06:18.678Z"
 ---
 
 # technical-documentation-os
 
-> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 1 of 13
+> **Document Control:** Preset: `SaaS & Developer APIs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 1 of 13
 
-> **Preset:** All-Industry Product Docs 
-> **Target Audience:** End users, administrators, and technical teams 
+> **Preset:** SaaS & Developer APIs 
+> **Target Audience:** External developers, integrators, and AI coding agents 
 > **Detected Stack:** SQL/Database, JavaScript, Go, Python
 
 > **Document Block:** `software` · **Organization:** My Organization
@@ -28,7 +28,7 @@ generatedAt: "2026-12-17T03:46:48.562Z"
 - [4. Glossary & Key Concepts](#4-glossary-key-concepts)
 - [5. System Requirements & SLA Targets](#5-system-requirements-sla-targets)
 - [6. Stakeholder RACI Matrix](#6-stakeholder-raci-matrix)
-- [7. Industry Domain Architecture (All-Industry Product Docs)](#7-industry-domain-architecture-all-industry-product-docs)
+- [7. Industry Domain Architecture (SaaS & Developer APIs)](#7-industry-domain-architecture-saas-developer-apis)
 
 ## 1. Architecture Overview
 
@@ -43,10 +43,10 @@ flowchart LR
 
 | Metric | Count |
 | :--- | :--- |
-| Source Files Scanned | 95 |
+| Source Files Scanned | 96 |
 | Discovered API Routes | 14 |
 | Database Tables / Models | 6 |
-| Drifted Files | 2 |
+| Drifted Files | 0 |
 | Undocumented Files | 0 |
 
 ## 3. Discovered Modules
@@ -54,8 +54,8 @@ flowchart LR
 DocKernel scans each source file to track exports, routes, and documentation coverage.
 
 - **`src/engine/`** contains 41 source file(s), 141 exported symbol(s), and 3 API route(s), anchored by `src/engine/asset-router.mjs`.
+- **`cloudflare/`** contains 13 source file(s), 70 exported symbol(s), and 0 API route(s), anchored by `cloudflare/d1-schema.sql`.
 - **`public/`** contains 13 source file(s), 21 exported symbol(s), and 0 API route(s), anchored by `public/app.js`.
-- **`cloudflare/`** contains 12 source file(s), 64 exported symbol(s), and 0 API route(s), anchored by `cloudflare/d1-schema.sql`.
 - **`tests/`** contains 11 source file(s), 5 exported symbol(s), and 9 API route(s), anchored by `tests/billing.test.mjs`.
 - **`scripts/`** contains 4 source file(s), 2 exported symbol(s), and 0 API route(s), anchored by `scripts/post-docs-pr-comment.mjs`.
 - **`src/sdk/`** contains 3 source file(s), 2 exported symbol(s), and 2 API route(s), anchored by `src/sdk/docos-inspector.mjs`.
@@ -90,11 +90,11 @@ DocKernel scans each source file to track exports, routes, and documentation cov
 | **Compliance & PII Sign-Off** | **C** | **C** | **A / R** | **I** |
 | **Production Portal Release** | **R** | **A** | **C** | **I** |
 
-## 7. Industry Domain Architecture (All-Industry Product Docs)
+## 7. Industry Domain Architecture (SaaS & Developer APIs)
 
-- **Focus Pillars:** Teams organize docs around Product Overview, Core Workflows, Technical Reference, Troubleshooting.
-- **Cross-Functional Alignment:** Connects product architecture, developer APIs, end-user workflows, and compliance governance in a single source of truth.
-- **Lifecycle Coverage:** Covers onboarding, daily operations, troubleshooting, and release attestation.
+- **Focus Pillars:** Teams organize docs around Architecture Overview, API Reference, Quickstart, Authentication & Errors.
+- **Multi-Tenant SaaS Isolation:** Tenant workspaces enforce scoped Bearer JWTs, per-tenant rate limits, and idempotent mutation keys.
+- **Developer & AI Readiness:** Exports OpenAPI-aligned endpoints alongside `llms.txt` and `mcp-manifest.json` for AI coding agents.
 
 ---
 

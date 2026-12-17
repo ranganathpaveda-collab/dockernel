@@ -69,6 +69,8 @@ import {
   verifyRazorpayWebhook,
   verifyStripeWebhook,
   getBillingStatus,
+  resolveGeoTaxSuggestion,
+  getWorkspaceReceiptHtml,
 } from '../cloudflare/routes/billing.mjs';
 import {
   getDashboardState,
@@ -552,6 +554,39 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
         };
         const out = await getBillingStatus({ wsSlug, userEmail: String(req.headers['x-dockernel-email'] || ''), env: process.env, kvGetJson });
         return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/billing/geo' && req.method === 'GET') {
+        const cfCountry = req.headers['cf-ipcountry'] || '';
+        return sendJson(res, 200, resolveGeoTaxSuggestion(cfCountry));
+      }
+
+      if (pathname === '/api/billing/receipt' && req.method === 'GET') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const invoiceId = reqUrl.searchParams.get('invoiceId') || reqUrl.searchParams.get('invoiceNo') || '';
+        const autoPrint = reqUrl.searchParams.get('print') === '1' || reqUrl.searchParams.get('format') === 'pdf';
+        const billingFile = path.join(defaultRootDir, '.docos', 'local-billing-kv.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try { const d = JSON.parse(await fs.readFile(billingFile, 'utf8')); return k in d ? d[k] : fb; } catch { return fb; }
+        };
+        const out = await getWorkspaceReceiptHtml({ wsSlug, invoiceId, autoPrint, kvGetJson, env: process.env });
+        res.writeHead(out.status, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(out.html);
+      }
+
+      if (pathname === '/api/billing/invoices' && req.method === 'GET') {
+        const wsSlug = reqUrl.searchParams.get('ws') || 'default';
+        const billingFile = path.join(defaultRootDir, '.docos', 'local-billing-kv.json');
+        const kvGetJson = async (_e, k, fb) => {
+          try { const d = JSON.parse(await fs.readFile(billingFile, 'utf8')); return k in d ? d[k] : fb; } catch { return fb; }
+        };
+        const billing = (await kvGetJson(process.env, `ws_billing:${wsSlug}`, { invoices: [] })) || { invoices: [] };
+        const clientInvoices = (await kvGetJson(process.env, `ws:${wsSlug}:client_invoices`, [])) || [];
+        return sendJson(res, 200, {
+          ok: true,
+          wsSlug,
+          invoices: [...(Array.isArray(billing.invoices) ? billing.invoices : []), ...(Array.isArray(clientInvoices) ? clientInvoices : [])],
+        });
       }
 
       if (pathname === '/api/billing/checkout' && req.method === 'POST') {
@@ -1494,6 +1529,7 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       else if (pathname === '/privacy') safeUiPath = '/privacy.html';
       else if (pathname === '/terms') safeUiPath = '/terms.html';
       else if (pathname === '/security') safeUiPath = '/security.html';
+      else if (pathname === '/trust') safeUiPath = '/trust.html';
       const uiFile = path.resolve(PUBLIC_DIR, '.' + safeUiPath);
       if (!uiFile.startsWith(PUBLIC_DIR)) {
         res.writeHead(403);
@@ -1505,6 +1541,7 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream', ...SECURITY_HEADERS });
       res.end(content);
     } catch (err) {
+      if (err?.code === 'ENOENT') return sendJson(res, 404, { error: 'Not found' });
       sendJson(res, 500, { error: err.message });
     }
   });

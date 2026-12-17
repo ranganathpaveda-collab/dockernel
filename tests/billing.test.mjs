@@ -29,18 +29,27 @@ function makeMockKv() {
 }
 
 test('Server-side pricing & 18% GST SAC 998314 calculation across plans and cycles', () => {
+  // Starter: $99/mo incl. 2 seats, extra seats $49/seat
   const starterUsd = calculatePricingBreakdown({ plan: 'starter', seats: 2, billingCycle: 'monthly', currency: 'USD' });
   assert.equal(starterUsd.ok, true);
-  assert.equal(starterUsd.subtotal, 78);
+  assert.equal(starterUsd.subtotal, 99);
   assert.equal(starterUsd.gstAmount, 0);
-  assert.equal(starterUsd.totalAmount, 78);
+  assert.equal(starterUsd.totalAmount, 99);
 
-  const proAnnualUsd = calculatePricingBreakdown({ plan: 'pro', seats: 3, billingCycle: 'annual', currency: 'USD' });
+  const starterExtra = calculatePricingBreakdown({ plan: 'starter', seats: 4, billingCycle: 'monthly', currency: 'USD' });
+  assert.equal(starterExtra.subtotal, 197); // 99 + 2 * 49
+
+  // Pro: $199/mo incl. 5 seats, extra seats $99/seat
+  const proAnnualUsd = calculatePricingBreakdown({ plan: 'pro', seats: 5, billingCycle: 'annual', currency: 'USD' });
   assert.equal(proAnnualUsd.ok, true);
-  // 99 * 3 * 12 = 3564; 20% discount = 713; subtotal = 2851
-  assert.equal(proAnnualUsd.subtotal, 2851);
-  assert.equal(proAnnualUsd.totalAmount, 2851);
+  // 199 * 12 = 2388; 20% discount = 478; subtotal = 1910
+  assert.equal(proAnnualUsd.subtotal, 1910);
+  assert.equal(proAnnualUsd.totalAmount, 1910);
 
+  const proExtra = calculatePricingBreakdown({ plan: 'pro', seats: 7, billingCycle: 'monthly', currency: 'USD' });
+  assert.equal(proExtra.subtotal, 397); // 199 + 2 * 99
+
+  // Scale: ₹41,999/mo incl. 10 seats, extra seats ₹16,699/seat
   const scaleInr = calculatePricingBreakdown({
     plan: 'scale',
     seats: 2,
@@ -51,11 +60,14 @@ test('Server-side pricing & 18% GST SAC 998314 calculation across plans and cycl
   });
   assert.equal(scaleInr.ok, true);
   assert.equal(scaleInr.sacCode, '998314');
-  assert.equal(scaleInr.subtotal, 41998);
-  assert.equal(scaleInr.gstAmount, Math.round(41998 * 0.18));
+  assert.equal(scaleInr.subtotal, 49999);
+  assert.equal(scaleInr.gstAmount, Math.round(49999 * 0.18));
   assert.equal(scaleInr.cgst + scaleInr.sgst, scaleInr.gstAmount);
   assert.equal(scaleInr.igst, 0);
   assert.equal(scaleInr.totalAmount, scaleInr.subtotal + scaleInr.gstAmount);
+
+  const scaleExtraUsd = calculatePricingBreakdown({ plan: 'scale', seats: 12, billingCycle: 'monthly', currency: 'USD' });
+  assert.equal(scaleExtraUsd.subtotal, 897); // 499 + 2 * 199
 });
 
 test('Workspace creation caps enforce 402 WORKSPACE_LIMIT_REACHED while Client Portal notes stay free of 402', async () => {
@@ -309,13 +321,194 @@ test('Organization BYOK Razorpay/Stripe gateway creates direct client payment li
 
 test('Country-wise +Tax calculates UK VAT, US Sales Tax, and India GST above base price for monthly & annual', () => {
   const uk = calculatePricingBreakdown({ plan: 'scale', seats: 1, billingCycle: 'monthly', currency: 'USD', countryCode: 'GB' });
-  assert.equal(uk.subtotal, 249);
+  assert.equal(uk.subtotal, 499);
   assert.equal(uk.gstRate, 0.20);
-  assert.equal(uk.gstAmount, 49.8);
-  assert.equal(uk.totalAmount, 298.8);
+  assert.equal(uk.gstAmount, 99.8);
+  assert.equal(uk.totalAmount, 598.8);
 
   const usAnnual = calculatePricingBreakdown({ plan: 'scale', seats: 1, billingCycle: 'annual', currency: 'USD', countryCode: 'US' });
-  assert.equal(usAnnual.subtotal, 2390);
+  assert.equal(usAnnual.subtotal, 4790);
   assert.equal(usAnnual.gstRate, 0.0825);
   assert.ok(usAnnual.totalAmount > usAnnual.subtotal);
+});
+
+test('resolveGeoTaxSuggestion auto-detects country and suggests currency + tax rate', async () => {
+  const { resolveGeoTaxSuggestion } = await import('../cloudflare/routes/billing.mjs');
+  const inGeo = resolveGeoTaxSuggestion('IN');
+  assert.equal(inGeo.countryCode, 'IN');
+  assert.equal(inGeo.suggestedCurrency, 'INR');
+  assert.equal(inGeo.taxRate, 0.18);
+
+  const ukGeo = resolveGeoTaxSuggestion('GB');
+  assert.equal(ukGeo.countryCode, 'GB');
+  assert.equal(ukGeo.suggestedCurrency, 'USD');
+  assert.equal(ukGeo.taxRate, 0.20);
+});
+
+test('getWorkspaceReceiptHtml renders HTML and auto-print PDF receipt for paid workspace & client invoices', async () => {
+  const { getWorkspaceReceiptHtml } = await import('../cloudflare/routes/billing.mjs');
+  const mem = new Map();
+  mem.set('ws_billing:acme-corp', {
+    invoices: [
+      {
+        invoiceNo: 'DK-INV-2026-8811',
+        wsSlug: 'acme-corp',
+        status: 'PAID',
+        plan: 'scale',
+        seats: 2,
+        billingCycle: 'monthly',
+        currency: 'USD',
+        subtotal: 498,
+        gstAmount: 99.6,
+        totalAmount: 597.6,
+        paymentProvider: 'stripe',
+        providerRef: 'cs_test_8811',
+      },
+    ],
+  });
+  const kvGetJson = async (_e, k, d = null) => (mem.has(k) ? mem.get(k) : d);
+
+  const htmlRes = await getWorkspaceReceiptHtml({ wsSlug: 'acme-corp', invoiceId: 'DK-INV-2026-8811', autoPrint: false, kvGetJson });
+  assert.equal(htmlRes.status, 200);
+  assert.match(htmlRes.html, /DK-INV-2026-8811/);
+  assert.match(htmlRes.html, /PAID/);
+  assert.match(htmlRes.html, /\$597\.60/);
+  assert.equal(htmlRes.html.includes('window.print(), 250'), false);
+
+  const pdfRes = await getWorkspaceReceiptHtml({ wsSlug: 'acme-corp', invoiceId: 'DK-INV-2026-8811', autoPrint: true, kvGetJson });
+  assert.equal(pdfRes.status, 200);
+  assert.equal(pdfRes.html.includes('window.print(), 250'), true);
+});
+
+test('Razorpay INR/USD subscriptions, monthly invoice cron, and cancelWorkspaceSubscription work end-to-end', async () => {
+  const { createCheckoutSession, runMonthlyBillingCron, cancelWorkspaceSubscription } = await import('../cloudflare/routes/billing.mjs');
+  const mem = new Map();
+  const kvGetJson = async (_e, k, d = null) => (mem.has(k) ? mem.get(k) : d);
+  const kvPutJson = async (_e, k, v) => { mem.set(k, v); };
+
+  // Simulated USD Razorpay auto-debit subscription
+  const subUsd = await createCheckoutSession({
+    body: { wsSlug: 'global-co', plan: 'scale', seats: 1, billingCycle: 'monthly', currency: 'USD', countryCode: 'GB', gateway: 'razorpay', billingMode: 'auto_debit' },
+    kvGetJson,
+    kvPutJson,
+  });
+  assert.equal(subUsd.status, 200);
+  assert.equal(subUsd.payload.provider, 'razorpay');
+  assert.equal(subUsd.payload.currency, 'USD');
+  assert.ok(subUsd.payload.subscriptionId.startsWith('sub_sim_'));
+
+  // Seed due workspace for monthly cron renewal
+  mem.set('ws_billing:due-co', {
+    plan: 'pro',
+    seats: 2,
+    billingCycle: 'monthly',
+    currency: 'INR',
+    countryCode: 'IN',
+    autoRenew: true,
+    nextBillingAt: new Date(Date.now() - 3600_000).toISOString(),
+    invoices: [],
+  });
+  const cronRes = await runMonthlyBillingCron({
+    kvGetJson,
+    kvPutJson,
+    kvListKeys: async () => ['ws_billing:due-co'],
+  });
+  assert.equal(cronRes.generated.length, 1);
+  assert.equal(cronRes.generated[0].wsSlug, 'due-co');
+  const updated = mem.get('ws_billing:due-co');
+  assert.equal(updated.invoices[0].status, 'PENDING');
+
+  const cancelRes = await cancelWorkspaceSubscription({ wsSlug: 'due-co', kvGetJson, kvPutJson });
+  assert.equal(cancelRes.status, 200);
+  assert.equal(mem.get('ws_billing:due-co').autoRenew, false);
+  assert.equal(cancelRes.payload.cancelScheduled, true);
+  assert.equal(cancelRes.payload.gracePeriodDays, 7);
+  assert.equal(cancelRes.payload.subscriptionStatus, 'grace_period');
+});
+
+test('Tier-based grace periods: Starter ($39) = 5d, Pro ($99) = 7d, Scale ($249) = 15d on failed payment & cancel', async () => {
+  const {
+    getGracePeriodDays,
+    getBillingStatus,
+    verifyRazorpayWebhook,
+    cancelWorkspaceSubscription,
+    runMonthlyBillingCron,
+    computeHmacSha256Hex,
+  } = await import('../cloudflare/routes/billing.mjs');
+
+  assert.equal(getGracePeriodDays('starter'), 5);
+  assert.equal(getGracePeriodDays('pro'), 7);
+  assert.equal(getGracePeriodDays('scale'), 15);
+  assert.equal(getGracePeriodDays('trial'), 0);
+
+  const mem = new Map();
+  const kvGetJson = async (_e, k, d = null) => (mem.has(k) ? mem.get(k) : d);
+  const kvPutJson = async (_e, k, v) => { mem.set(k, v); };
+  const env = { RAZORPAY_WEBHOOK_SECRET: 'rzp_grace_secret' };
+
+  // Seed Scale ($249) workspace
+  mem.set('ws_state:scale-org', { plan: 'scale', seatsPurchased: 3, subscriptionStatus: 'active' });
+  mem.set('ws_billing:scale-org', { plan: 'scale', seats: 3, currency: 'USD', autoRenew: true, invoices: [] });
+
+  // Failed payment webhook enters 15-day grace period instead of immediate cancellation
+  const failBody = JSON.stringify({
+    id: 'evt_fail_scale_1',
+    event: 'payment.failed',
+    payload: { payment: { entity: { id: 'pay_fail_1', notes: { wsSlug: 'scale-org', plan: 'scale' } } } },
+  });
+  const failSig = await computeHmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET, failBody);
+  const failRes = await verifyRazorpayWebhook({ rawBody: failBody, signatureHeader: failSig, env, kvGetJson, kvPutJson });
+  assert.equal(failRes.status, 200);
+  assert.equal(failRes.payload.subscriptionStatus, 'grace_period');
+  assert.equal(failRes.payload.gracePeriodDays, 15);
+  assert.equal(mem.get('ws_state:scale-org').plan, 'scale');
+  assert.equal(mem.get('ws_state:scale-org').subscriptionStatus, 'grace_period');
+
+  // Cron before graceEndsAt does NOT cancel
+  const beforeExpiry = await runMonthlyBillingCron({
+    env,
+    kvGetJson,
+    kvPutJson,
+    kvListKeys: async () => ['ws_billing:scale-org'],
+  });
+  assert.equal(beforeExpiry.cancelledAfterGrace.length, 0);
+  assert.equal(mem.get('ws_state:scale-org').plan, 'scale');
+
+  // Paying during grace via Razorpay webhook restores active status and clears grace fields
+  const paidBody = JSON.stringify({
+    id: 'evt_paid_scale_1',
+    event: 'payment.captured',
+    payload: { payment: { entity: { id: 'pay_ok_1', currency: 'USD', notes: { wsSlug: 'scale-org', plan: 'scale', seats: 3 } } } },
+  });
+  const paidSig = await computeHmacSha256Hex(env.RAZORPAY_WEBHOOK_SECRET, paidBody);
+  const paidRes = await verifyRazorpayWebhook({ rawBody: paidBody, signatureHeader: paidSig, env, kvGetJson, kvPutJson });
+  assert.equal(paidRes.status, 200);
+  assert.equal(mem.get('ws_state:scale-org').subscriptionStatus, 'active');
+  assert.equal(mem.get('ws_state:scale-org').graceEndsAt, null);
+
+  // Starter ($39) cancel schedules 5-day grace instead of immediate cancellation
+  mem.set('ws_state:starter-org', { plan: 'starter', seatsPurchased: 1, subscriptionStatus: 'active' });
+  mem.set('ws_billing:starter-org', { plan: 'starter', seats: 1, currency: 'USD', autoRenew: true, invoices: [] });
+  const cancelStarter = await cancelWorkspaceSubscription({ wsSlug: 'starter-org', kvGetJson, kvPutJson, env });
+  assert.equal(cancelStarter.status, 200);
+  assert.equal(cancelStarter.payload.gracePeriodDays, 5);
+  assert.equal(cancelStarter.payload.subscriptionStatus, 'grace_period');
+  assert.equal(mem.get('ws_state:starter-org').plan, 'starter');
+
+  const starterStatus = await getBillingStatus({ wsSlug: 'starter-org', env, kvGetJson });
+  assert.equal(starterStatus.payload.graceDaysRemaining, 5);
+  assert.equal(starterStatus.payload.cancelScheduled, true);
+
+  // Once grace period expires, cron finalizes cancellation
+  const starterBilling = mem.get('ws_billing:starter-org');
+  mem.set('ws_billing:starter-org', { ...starterBilling, cancelEffectiveAt: new Date(Date.now() - 1000).toISOString() });
+  const afterExpiry = await runMonthlyBillingCron({
+    env,
+    kvGetJson,
+    kvPutJson,
+    kvListKeys: async () => ['ws_billing:starter-org'],
+  });
+  assert.equal(afterExpiry.cancelledAfterGrace.length, 1);
+  assert.equal(mem.get('ws_state:starter-org').subscriptionStatus, 'cancelled');
+  assert.equal(mem.get('ws_state:starter-org').plan, 'trial');
 });

@@ -1,0 +1,78 @@
+{
+  "schema": "dockernel.attestation/v1",
+  "generatedAt": "2026-12-17T04:06:18.723Z",
+  "totalDocs": 14,
+  "totalLiveProofs": 2,
+  "docs": [
+    {
+      "file": "docs/01-overview.mdx",
+      "sha256": "906d83c8dc91caaa",
+      "liveProofCount": 1
+    },
+    {
+      "file": "docs/02-api-reference.mdx",
+      "sha256": "ea8a619b2d9abb47",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/03-operations-guide.mdx",
+      "sha256": "65593dabbd78728e",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/04-installation-guide.mdx",
+      "sha256": "9b81a3d76536486d",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/05-troubleshooting.mdx",
+      "sha256": "b13bc7e36a032592",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/06-privacy-data-policy.mdx",
+      "sha256": "ad0eee0bb739ef95",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/07-release-notes.mdx",
+      "sha256": "070233e97f00bfe1",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/07-security-auth-compliance.mdx",
+      "sha256": "934c1725a19236c1",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/08-product-user-guide.mdx",
+      "sha256": "b59d540c71c84aa9",
+      "liveProofCount": 1
+    },
+    {
+      "file": "docs/09-quickstart-sdk-examples.mdx",
+      "sha256": "4bf1efda52536c2f",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/10-changelog-migration.mdx",
+      "sha256": "5fd5576dfe4f9ada",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/11-editorial-style-guide.mdx",
+      "sha256": "58490a807fcc2405",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/12-architecture-rfc.mdx",
+      "sha256": "916b8397ad65e683",
+      "liveProofCount": 0
+    },
+    {
+      "file": "docs/13-hardware-safety-sop.mdx",
+      "sha256": "f72bedb6096d475f",
+      "liveProofCount": 0
+    }
+  ]
+}

@@ -42,5 +42,8 @@
       "tag": "v1",
       "new_sqlite_classes": ["CollabRoom"]
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 0 * * *"]
+  }
 }

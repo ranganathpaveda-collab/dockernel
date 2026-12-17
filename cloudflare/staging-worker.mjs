@@ -59,6 +59,10 @@ import {
   verifyRazorpayWebhook,
   verifyStripeWebhook,
   getBillingStatus,
+  resolveGeoTaxSuggestion,
+  getWorkspaceReceiptHtml,
+  cancelWorkspaceSubscription,
+  runMonthlyBillingCron,
 } from './routes/billing.mjs';
 
 const FULL_ACCESS_EMAILS = new Set(['ranganathpaveda@gmail.com']);
@@ -1904,9 +1908,42 @@ export default {
       return jsonRes(out.payload, out.status, true);
     }
 
+    if (pathname === '/api/billing/geo' && request.method === 'GET') {
+      const cfCountry = request.cf?.country || request.headers.get('cf-ipcountry') || '';
+      return jsonRes(resolveGeoTaxSuggestion(cfCountry), 200, true);
+    }
+
+    if (pathname === '/api/billing/receipt' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const invoiceId = url.searchParams.get('invoiceId') || url.searchParams.get('invoiceNo') || '';
+      const autoPrint = url.searchParams.get('print') === '1' || url.searchParams.get('format') === 'pdf';
+      const out = await getWorkspaceReceiptHtml({ wsSlug, invoiceId, autoPrint, kvGetJson, env });
+      return new Response(out.html, { status: out.status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+
+    if (pathname === '/api/billing/invoices' && request.method === 'GET') {
+      const wsSlug = url.searchParams.get('ws') || 'default';
+      const billing = (await kvGetJson(env, `ws_billing:${wsSlug}`, { invoices: [] })) || { invoices: [] };
+      const clientInvoices = (await kvGetJson(env, `ws:${wsSlug}:client_invoices`, [])) || [];
+      return jsonRes({
+        ok: true,
+        wsSlug,
+        invoices: [...(Array.isArray(billing.invoices) ? billing.invoices : []), ...(Array.isArray(clientInvoices) ? clientInvoices : [])],
+      }, 200, true);
+    }
+
     if (pathname === '/api/billing/checkout' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const out = await createCheckoutSession({ body, env, kvGetJson, kvPutJson });
+      return jsonRes(out.payload, out.status, true);
+    }
+
+    if (pathname === '/api/billing/cancel' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await cancelWorkspaceSubscription({ wsSlug, immediate: body?.immediate === true, kvGetJson, kvPutJson, env });
       return jsonRes(out.payload, out.status, true);
     }
 
@@ -1922,6 +1959,68 @@ export default {
       const sig = request.headers.get('stripe-signature') || '';
       const out = await verifyStripeWebhook({ rawBody, signatureHeader: sig, env, kvGetJson, kvPutJson });
       return jsonRes(out.payload, out.status, true);
+    }
+
+    if (pathname === '/api/workspace/sso') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, error: wsCheck.error }, 400, true);
+      const wsSlug = wsCheck.wsSlug;
+      const ssoKey = `ws_sso:${wsSlug}`;
+      if (request.method === 'GET') {
+        const saved = (await kvGetJson(env, ssoKey, null)) || {};
+        return jsonRes({
+          ok: true,
+          wsSlug,
+          enabled: Boolean(saved.enabled),
+          provider: saved.provider || 'saml2',
+          entityId: saved.entityId || '',
+          ssoUrl: saved.ssoUrl || '',
+          acsUrl: `${url.origin}/api/auth/sso/callback?ws=${encodeURIComponent(wsSlug)}`,
+          domains: Array.isArray(saved.domains) ? saved.domains : [],
+          hasCertificate: Boolean(saved.certificatePem),
+          updatedAt: saved.updatedAt || null,
+        }, 200, true);
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetSlug = String(body.wsSlug || wsSlug);
+        const bodyCheck = normalizeStrictWsSlug(targetSlug);
+        if (!bodyCheck.ok) return jsonRes({ ok: false, error: bodyCheck.error }, 400, true);
+        const rbacErr = await enforceRbacGate(env, request, bodyCheck.wsSlug, pathname, body);
+        if (rbacErr) return rbacErr;
+        const st = (await kvGetJson(env, `ws_state:${bodyCheck.wsSlug}`, {})) || {};
+        if (String(st.plan || 'trial').toLowerCase() !== 'scale') {
+          return jsonRes({ ok: false, code: 'SCALE_PLAN_REQUIRED', error: 'SAML/OIDC SSO requires the Scale plan.' }, 402, true);
+        }
+        const ssoUrl = String(body.ssoUrl || '').trim();
+        if (ssoUrl) {
+          const safeSso = validateHttpsBaseUrl(ssoUrl);
+          if (!safeSso.ok) return jsonRes({ ok: false, error: safeSso.error || 'UNSAFE_SSO_URL' }, 400, true);
+        }
+        const existing = (await kvGetJson(env, `ws_sso:${bodyCheck.wsSlug}`, {})) || {};
+        const nextSso = {
+          enabled: body.enabled !== false,
+          provider: ['saml2', 'oidc'].includes(String(body.provider || '').toLowerCase()) ? String(body.provider).toLowerCase() : 'saml2',
+          entityId: String(body.entityId || existing.entityId || '').trim().slice(0, 200),
+          ssoUrl: ssoUrl || existing.ssoUrl || '',
+          domains: Array.isArray(body.domains) ? body.domains.map((d) => String(d).trim().toLowerCase()).filter(Boolean).slice(0, 20) : (existing.domains || []),
+          certificatePem: body.certificatePem ? String(body.certificatePem).slice(0, 8192) : (existing.certificatePem || ''),
+          updatedAt: new Date().toISOString(),
+        };
+        await kvPutJson(env, `ws_sso:${bodyCheck.wsSlug}`, nextSso);
+        return jsonRes({
+          ok: true,
+          wsSlug: bodyCheck.wsSlug,
+          enabled: nextSso.enabled,
+          provider: nextSso.provider,
+          entityId: nextSso.entityId,
+          ssoUrl: nextSso.ssoUrl,
+          acsUrl: `${url.origin}/api/auth/sso/callback?ws=${encodeURIComponent(bodyCheck.wsSlug)}`,
+          domains: nextSso.domains,
+          hasCertificate: Boolean(nextSso.certificatePem),
+          updatedAt: nextSso.updatedAt,
+        }, 200, true);
+      }
     }
 
     if (pathname === '/api/workspace/role-capabilities' && request.method === 'GET') {
@@ -2611,6 +2710,68 @@ export default {
       list.unshift(rec);
       await kvPutJson(env, `ws:${wsSlug}:invites`, list.slice(0, 50));
       return jsonRes(rec);
+    }
+
+    if (pathname === '/api/workspace/sso') {
+      const wsCheck = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default');
+      if (!wsCheck.ok) return jsonRes({ ok: false, error: wsCheck.error }, 400, true);
+      const wsSlug = wsCheck.wsSlug;
+      const ssoKey = `ws_sso:${wsSlug}`;
+      if (request.method === 'GET') {
+        const saved = (await kvGetJson(env, ssoKey, null)) || {};
+        return jsonRes({
+          ok: true,
+          wsSlug,
+          enabled: Boolean(saved.enabled),
+          provider: saved.provider || 'saml2',
+          entityId: saved.entityId || '',
+          ssoUrl: saved.ssoUrl || '',
+          acsUrl: `${url.origin}/api/auth/sso/callback?ws=${encodeURIComponent(wsSlug)}`,
+          domains: Array.isArray(saved.domains) ? saved.domains : [],
+          hasCertificate: Boolean(saved.certificatePem),
+          updatedAt: saved.updatedAt || null,
+        }, 200, true);
+      }
+      if (request.method === 'POST') {
+        const body = await request.json().catch(() => ({}));
+        const targetSlug = String(body.wsSlug || wsSlug);
+        const bodyCheck = normalizeStrictWsSlug(targetSlug);
+        if (!bodyCheck.ok) return jsonRes({ ok: false, error: bodyCheck.error }, 400, true);
+        const rbacErr = await enforceRbacGate(env, request, bodyCheck.wsSlug, pathname, body);
+        if (rbacErr) return rbacErr;
+        const st = (await kvGetJson(env, `ws_state:${bodyCheck.wsSlug}`, {})) || {};
+        if (String(st.plan || 'trial').toLowerCase() !== 'scale') {
+          return jsonRes({ ok: false, code: 'SCALE_PLAN_REQUIRED', error: 'SAML/OIDC SSO requires the Scale plan.' }, 402, true);
+        }
+        const ssoUrl = String(body.ssoUrl || '').trim();
+        if (ssoUrl) {
+          const safeSso = validateHttpsBaseUrl(ssoUrl);
+          if (!safeSso.ok) return jsonRes({ ok: false, error: safeSso.error || 'UNSAFE_SSO_URL' }, 400, true);
+        }
+        const existing = (await kvGetJson(env, `ws_sso:${bodyCheck.wsSlug}`, {})) || {};
+        const nextSso = {
+          enabled: body.enabled !== false,
+          provider: ['saml2', 'oidc'].includes(String(body.provider || '').toLowerCase()) ? String(body.provider).toLowerCase() : 'saml2',
+          entityId: String(body.entityId || existing.entityId || '').trim().slice(0, 200),
+          ssoUrl: ssoUrl || existing.ssoUrl || '',
+          domains: Array.isArray(body.domains) ? body.domains.map((d) => String(d).trim().toLowerCase()).filter(Boolean).slice(0, 20) : (existing.domains || []),
+          certificatePem: body.certificatePem ? String(body.certificatePem).slice(0, 8192) : (existing.certificatePem || ''),
+          updatedAt: new Date().toISOString(),
+        };
+        await kvPutJson(env, `ws_sso:${bodyCheck.wsSlug}`, nextSso);
+        return jsonRes({
+          ok: true,
+          wsSlug: bodyCheck.wsSlug,
+          enabled: nextSso.enabled,
+          provider: nextSso.provider,
+          entityId: nextSso.entityId,
+          ssoUrl: nextSso.ssoUrl,
+          acsUrl: `${url.origin}/api/auth/sso/callback?ws=${encodeURIComponent(bodyCheck.wsSlug)}`,
+          domains: nextSso.domains,
+          hasCertificate: Boolean(nextSso.certificatePem),
+          updatedAt: nextSso.updatedAt,
+        }, 200, true);
+      }
     }
 
     if (pathname === '/api/workspace/role-capabilities' && request.method === 'GET') {
@@ -4171,7 +4332,7 @@ export default {
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(gUrl, request)));
     }
 
-    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security') {
+    if (pathname === '/privacy' || pathname === '/terms' || pathname === '/security' || pathname === '/trust') {
       const pUrl = new URL(`${pathname}.html`, url.origin);
       return withEdgeSecHeaders(await env.ASSETS.fetch(new Request(pUrl, request)));
     }
@@ -4213,6 +4374,18 @@ export default {
       }
       await kvPutJson(env, `ws:${wsSlug}:watchers`, updated);
     }
+    try {
+      await runMonthlyBillingCron({
+        env,
+        kvGetJson,
+        kvPutJson,
+        kvListKeys: async (e, prefix) => {
+          if (!e.DOCKERNEL_KV?.list) return [];
+          const listed = await e.DOCKERNEL_KV.list({ prefix });
+          return (listed.keys || []).map((k) => k.name);
+        },
+      });
+    } catch {}
   },
 };
 

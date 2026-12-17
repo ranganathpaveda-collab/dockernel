@@ -1,0 +1,18 @@
+{
+  "docsSidebar": [
+    "01-overview",
+    "02-api-reference",
+    "03-operations-guide",
+    "04-installation-guide",
+    "05-troubleshooting",
+    "06-privacy-data-policy",
+    "07-release-notes",
+    "07-security-auth-compliance",
+    "08-product-user-guide",
+    "09-quickstart-sdk-examples",
+    "10-changelog-migration",
+    "11-editorial-style-guide",
+    "12-architecture-rfc",
+    "13-hardware-safety-sop"
+  ]
+}

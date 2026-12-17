@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "technical-documentation-os",
+    "version": "2.5.0",
+    "summary": "Auto-generated OpenAPI 3.1 specification for technical-documentation-os"
+  },
+  "paths": {}
+}

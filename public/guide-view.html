@@ -69,6 +69,7 @@
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <input id="guideSearchInput" class="gv-search" type="search" placeholder="Search features, steps, errors, FAQs..." aria-label="Search Product Guide" />
       <button type="button" id="gvQrBtn" class="gv-btn">Field QR Badge</button>
+      <a href="#sec-try-it" id="gvTryItBtn" class="gv-btn" style="text-decoration:none;border-color:#38bdf8;color:#7dd3fc;">API Try It</a>
       <a href="/studio" class="gv-btn" style="text-decoration:none;">Studio</a>
       <a href="/portal" class="gv-btn" style="text-decoration:none;">Client Portal</a>
     </div>
@@ -83,6 +84,7 @@
       <a href="#sec-export-catalog">13-Guide &amp; Export Matrix</a>
       <a href="#sec-troubleshooting">Troubleshooting</a>
       <a href="#sec-faqs">FAQs</a>
+      <a href="#sec-try-it">API Try It Console</a>
     </aside>
 
     <main class="gv-main">
@@ -165,6 +167,39 @@
       <section id="sec-faqs" class="gv-section">
         <h2>Frequently Asked Questions (FAQs)</h2>
         <div id="gvFaqsList"></div>
+      </section>
+
+      <section id="sec-try-it" class="gv-section" aria-label="Interactive OpenAPI Try It Console">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <span class="gv-pill">OPENAPI 3.1 LIVE CONSOLE</span>
+            <h2 style="margin:6px 0 0;">Interactive API &ldquo;Try It&rdquo; Playground</h2>
+          </div>
+          <span id="gvTryLatency" style="font-size:12px;color:#34d399;font-weight:700;">Ready</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <select id="gvTryEndpoint" class="gv-search" style="flex:1;min-width:240px;" aria-label="Select API Endpoint">
+            <option value="GET|/api/health|">GET /api/health &mdash; Runtime Health Check</option>
+            <option value="GET|/api/billing/status?ws=default|">GET /api/billing/status?ws=default &mdash; Plan, Grace &amp; Invoices</option>
+            <option value="GET|/api/billing/geo|">GET /api/billing/geo &mdash; Geo Currency &amp; Tax Detection</option>
+            <option value="GET|/api/workspace/attestation?ws=default|">GET /api/workspace/attestation?ws=default &mdash; SHA-256 Proof</option>
+            <option value="POST|/api/studio/inspect-url|{&quot;url&quot;:&quot;https://techwrittech.com&quot;,&quot;region&quot;:&quot;dpdp&quot;}">POST /api/studio/inspect-url &mdash; Policy &amp; CMP Inspection</option>
+          </select>
+          <select id="gvTryMethod" class="gv-search" style="width:110px;" aria-label="HTTP Method">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="DELETE">DELETE</option>
+          </select>
+          <input id="gvTryUrl" type="text" class="gv-search" value="/api/health" style="flex:1;min-width:200px;" aria-label="Request URL" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <input id="gvTryAuth" type="password" class="gv-search" placeholder="Optional Bearer Token / API Key" style="flex:1;min-width:200px;" aria-label="Optional Bearer Token" />
+          <button type="button" id="gvCopyTryCurl" class="gv-btn">Copy cURL</button>
+          <button type="button" id="gvRunTryIt" class="gv-btn" style="background:#10b981;color:#022c22;border-color:#34d399;font-weight:700;">Run Live Request</button>
+        </div>
+        <textarea id="gvTryBody" rows="3" class="gv-search" style="width:100%;font-family:ui-monospace,monospace;font-size:12px;display:none;margin-bottom:8px;" placeholder='{"key":"value"}' aria-label="JSON Request Body"></textarea>
+        <pre id="gvTryOut" style="margin:0;background:#040814;border:1px solid #1e293b;border-radius:10px;padding:12px;font-size:12px;color:#a5f3fc;overflow-x:auto;white-space:pre-wrap;word-break:break-word;">Select an endpoint and click "Run Live Request" to test live responses.</pre>
       </section>
     </main>
   </div>
@@ -487,6 +522,78 @@
         applyDeckSection(deckIdx);
       });
       applyDeckSection(0);
+
+      // Interactive OpenAPI Try-It Console
+      const tryEp = document.getElementById('gvTryEndpoint');
+      const tryMethod = document.getElementById('gvTryMethod');
+      const tryUrl = document.getElementById('gvTryUrl');
+      const tryBody = document.getElementById('gvTryBody');
+      const tryAuth = document.getElementById('gvTryAuth');
+      const tryOut = document.getElementById('gvTryOut');
+      const tryLatency = document.getElementById('gvTryLatency');
+
+      function syncTryItSelection() {
+        const parts = String(tryEp?.value || 'GET|/api/health|').split('|');
+        const mth = parts[0] || 'GET';
+        if (tryMethod) tryMethod.value = mth;
+        if (tryUrl) tryUrl.value = parts[1] || '/api/health';
+        if (tryBody) {
+          tryBody.value = parts.slice(2).join('|') || '';
+          tryBody.style.display = mth === 'GET' ? 'none' : 'block';
+        }
+      }
+      tryEp?.addEventListener('change', syncTryItSelection);
+      tryMethod?.addEventListener('change', () => {
+        if (tryBody) tryBody.style.display = tryMethod.value === 'GET' ? 'none' : 'block';
+      });
+      document.getElementById('gvCopyTryCurl')?.addEventListener('click', () => {
+        const mth = tryMethod?.value || 'GET';
+        const url = tryUrl?.value || '/api/health';
+        const absUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
+        const authHdr = tryAuth?.value ? ` -H "Authorization: Bearer ${tryAuth.value}"` : '';
+        const bodyArg = mth !== 'GET' && tryBody?.value ? ` -H "Content-Type: application/json" -d '${tryBody.value}'` : '';
+        navigator.clipboard?.writeText(`curl -X ${mth} "${absUrl}"${authHdr}${bodyArg}`).catch(() => {});
+        if (tryLatency) tryLatency.textContent = 'Copied cURL';
+      });
+      document.getElementById('gvRunTryIt')?.addEventListener('click', async () => {
+        const mth = tryMethod?.value || 'GET';
+        const url = tryUrl?.value || '/api/health';
+        const headers = {};
+        if (tryAuth?.value) headers.Authorization = `Bearer ${tryAuth.value}`;
+        const opts = { method: mth, headers };
+        if (mth !== 'GET' && tryBody?.value) {
+          headers['Content-Type'] = 'application/json';
+          opts.body = tryBody.value;
+        }
+        const t0 = performance.now();
+        if (tryLatency) tryLatency.textContent = 'Running...';
+        try {
+          const resp = await fetch(url, opts);
+          const ms = Math.round(performance.now() - t0);
+          const txt = await resp.text();
+          let pretty = txt;
+          try { pretty = JSON.stringify(JSON.parse(txt), null, 2); } catch {}
+          if (tryLatency) tryLatency.textContent = `HTTP ${resp.status} · ${ms}ms`;
+          if (tryOut) tryOut.textContent = pretty.slice(0, 6000);
+        } catch (err) {
+          if (tryLatency) tryLatency.textContent = 'Network Error';
+          if (tryOut) tryOut.textContent = String(err?.message || err);
+        }
+      });
+      fetch(`/api/workspace/portal-bundle?ws=${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null)).then((bundle) => {
+        const spec = bundle?.openapi;
+        if (!spec?.paths || !tryEp) return;
+        for (const [p, ops] of Object.entries(spec.paths)) {
+          for (const [mth, info] of Object.entries(ops || {})) {
+            const upper = mth.toUpperCase();
+            if (!['GET', 'POST', 'PUT', 'DELETE'].includes(upper)) continue;
+            const opt = document.createElement('option');
+            opt.value = `${upper}|${p}|`;
+            opt.textContent = `${upper} ${p}${info?.summary ? ` — ${info.summary}` : ''}`;
+            tryEp.appendChild(opt);
+          }
+        }
+      }).catch(() => {});
     })();
   </script>
 </body>

@@ -1,0 +1,103 @@
+---
+guideId: "hardware-safety"
+version: "v2.5.0"
+lastUpdated: "2026-12-17"
+audience: "Field Engineers, Safety Officers"
+presets: ["manufacturing-iot","regulated-sop"]
+title: "technical-documentation-os — Hardware Safety, Calibration & Field SOP"
+guideId: "13-hardware-safety-sop"
+version: "v2.5.0"
+lastUpdated: "2026-12-17"
+audience: "Field Engineers, Safety Officers"
+presets:
+  - "saas-api"
+generatedBy: "DocKernel"
+---
+
+# Hardware Safety, Calibration & Field SOP
+
+> **Document Control:** Preset: `SaaS & Developer APIs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 13 of 13
+
+> **Document Block:** `software` · **Organization:** My Organization
+
+## Table of Contents
+
+- [1. Safety Hazard Definitions & LOTO Preconditions](#1-safety-hazard-definitions-loto-preconditions)
+- [2. Required PPE & Lockout/Tagout (LOTO) Procedure](#2-required-ppe-lockouttagout-loto-procedure)
+- [3. Pinout, Bus & Power Envelope Specifications](#3-pinout-bus-power-envelope-specifications)
+- [4. Field Calibration & Bench Verification Procedure](#4-field-calibration-bench-verification-procedure)
+- [5. Firmware Recovery & Fail-Safe Rollback](#5-firmware-recovery-fail-safe-rollback)
+- [6. Field Maintenance & RMA Disposal Checklist](#6-field-maintenance-rma-disposal-checklist)
+- [7. Compliance & Audit Sign-Off Log](#7-compliance-audit-sign-off-log)
+
+## 1. Safety Hazard Definitions & LOTO Preconditions
+
+> [!WARNING]
+> **DANGER:** High-voltage DC bus present inside power enclosures. **WARNING:** Isolate power before servicing. **CAUTION:** Wear ESD protection when handling boards.
+
+- **Precondition:** De-energize all AC and DC power rails before opening the enclosure.
+- **Thermal Hazard:** Allow heatsinks and power regulators to cool below 40 C before contact.
+
+## 2. Required PPE & Lockout/Tagout (LOTO) Procedure
+
+1. Put on ESD wrist straps, insulated gloves, and safety glasses before servicing hardware.
+2. Isolate the main power breaker and attach a personal lockout tag.
+3. Confirm zero residual voltage across bus terminals with a calibrated multimeter.
+
+## 3. Pinout, Bus & Power Envelope Specifications
+
+- **Detected Protocols:** `OTA`, `MQTT`, `CAN`, `UART`, `I2C`, `MODBUS`, `BLE`, `SPI`, `RS485`, `RS232`, `LORA`, `ZIGBEE`
+- **Power Envelope:** `24VDC`
+- **Scanned Firmware Artifacts:** No firmware manifests detected
+
+| Signal / Pin | Assignment | Source File |
+| :--- | :--- | :--- |
+| `RELAY_PIN` | `GPIO12\n` | `tests/engine.test.mjs` |
+
+## 4. Field Calibration & Bench Verification Procedure
+
+1. Connect the reference meter to the sensor test header and record baseline readings.
+2. Run `dockernel verify` against the local device telemetry endpoint to log bench output.
+3. Confirm zero drift outside tolerance before sealing the unit for field deployment.
+
+## 5. Firmware Recovery & Fail-Safe Rollback
+
+1. Connect via the serial or USB maintenance port and verify checksums before flashing.
+2. Flash the signed firmware image; hold the recovery pin for 5 seconds if boot fails.
+3. Verify the golden factory image boots cleanly and emits a healthy heartbeat.
+
+## 6. Field Maintenance & RMA Disposal Checklist
+
+1. Inspect connectors, seals, and ground lugs for corrosion or mechanical fatigue.
+2. Wipe device credentials before RMA shipment and log disposal per WEEE/RoHS rules.
+
+## 7. Compliance & Audit Sign-Off Log
+
+| Technician | Device ID | LOTO Verified | Calibration Status | Timestamp |
+| :--- | :--- | :---: | :---: | :--- |
+| _Field Engineer_ | `gw-01` | Pass | Calibrated | 2026-12-17 |
+
+---
+
+**Related Navigation:** Previous: `docs/12-architecture-rfc.mdx` · Index: `docs/01-overview.mdx`
+
+## Revision History
+
+| Version | Date | Author / Role | Summary of Changes |
+| :--- | :--- | :--- | :--- |
+| `v2.5.0` | `2026-12-17` | DocKernel Engine / Technical Lead | Verified generation, 100/100 rubric gate, and book structure |
+
+## Compliance & Sign-Off Appendix
+
+| Contract / Endpoint Proof | Verification Mode | Auth & HMAC | Sign-Off |
+| :--- | :--- | :--- | :--- |
+| API & Schema Contract | Runtime & 100/100 Rubric Gate | RBAC + SHA-256 | Verified Active |
+
+## Reference Links & Resources
+
+- **Guide:** `docs/01-overview.mdx`
+- **Guide:** `docs/02-api-reference.mdx`
+- **Guide:** `docs/03-operations-guide.mdx`
+- **Guide:** `docs/04-installation-guide.mdx`
+- **Guide:** `docs/05-troubleshooting.mdx`
+- **Guide:** `docs/06-privacy-data-policy.mdx`

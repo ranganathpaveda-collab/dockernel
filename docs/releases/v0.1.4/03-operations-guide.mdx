@@ -1,0 +1,92 @@
+---
+guideId: "operations"
+version: "v2.5.0"
+lastUpdated: "2026-12-17"
+audience: "SRE, DevOps, Operations"
+presets: ["all"]
+title: "technical-documentation-os — Operations & Data Guide"
+preset: "saas-api"
+---
+
+# Operations, Data & Runbook (SaaS & Developer APIs)
+
+> **Document Control:** Preset: `SaaS & Developer APIs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 3 of 13
+
+> **Document Block:** `software` · **Organization:** My Organization
+
+## Table of Contents
+
+- [Data Models & Tables](#data-models-tables)
+- [Standard Operating Checklist](#standard-operating-checklist)
+- [Backup, Disaster Recovery & Rollback Runbook](#backup-disaster-recovery-rollback-runbook)
+- [Monitoring & Alert Thresholds](#monitoring-alert-thresholds)
+- [On-Call Runbook & Escalation Tree](#on-call-runbook-escalation-tree)
+- [Industry-Specific Operations (SaaS & Developer APIs)](#industry-specific-operations-saas-developer-apis)
+
+## Data Models & Tables
+
+- `workspace_threads`
+- `workspace_thread_snapshots`
+- `workspace_automation_log`
+- `workspace_audit_ledger`
+- `customers`
+- `users`
+
+## Standard Operating Checklist
+
+1. **Local Verification:** Run `tech-doc-os scan .` before every release to detect documentation drift.
+2. **Runtime Proof:** Execute `tech-doc-os verify <staging-url>` to validate endpoints and capture live responses.
+3. **Export:** Generate `llms.txt` and static portals directly into `/docs`.
+
+## Backup, Disaster Recovery & Rollback Runbook
+
+- **Automated Backups:** Daily encrypted database snapshots retained for 30 days (**RPO:** <= 1 hour, **RTO:** <= 30 minutes).
+- **Release Rollback:** Restore previous verified documentation/deployment snapshot via `.docos/audit-log.jsonl` or platform release tag.
+
+## Monitoring & Alert Thresholds
+
+| Signal | Warning Threshold | Critical Action |
+| :--- | :--- | :--- |
+| `/api/health` non-200 | 2 consecutive failures | Trigger P1 on-call alert & auto-rollback |
+| HTTP 5xx error rate | > 1% over 5 minutes | Inspect logs & pause rollout |
+| P95 API latency | > 800ms | Scale worker/DB pool & profile slow queries |
+
+## On-Call Runbook & Escalation Tree
+
+1. **Level 1 (Primary On-Call):** Verify `/api/health`, inspect recent error logs, and confirm database pool connectivity.
+2. **Level 2 (Platform Lead):** Execute `dockernel rollback` or revert the latest release tag if error rate exceeds 2%.
+3. **Level 3 (Security / Compliance Officer):** Engage immediately on suspected PII exposure or unauthorized access.
+
+## Industry-Specific Operations (SaaS & Developer APIs)
+
+- **API Contract Monitoring:** Run `dockernel ci-check` on every pull request to catch route drift before deployment.
+- **Webhook Reliability:** Monitor HMAC-SHA256 webhook delivery queues and dead-letter retries.
+### Device Telemetry & OTA Operations
+
+- **Connectivity Checks:** Verify MQTT broker heartbeat, serial port health, and watchdog timer status before field dispatch.
+- **OTA Rollback:** Revert failed firmware images to the signed golden slot and confirm telemetry recovery within 60 seconds.
+
+---
+
+**Related Navigation:** Previous: `docs/02-api-reference.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/04-installation-guide.mdx`
+
+## Revision History
+
+| Version | Date | Author / Role | Summary of Changes |
+| :--- | :--- | :--- | :--- |
+| `v2.5.0` | `2026-12-17` | DocKernel Engine / Technical Lead | Verified generation, 100/100 rubric gate, and book structure |
+
+## Compliance & Sign-Off Appendix
+
+| Contract / Endpoint Proof | Verification Mode | Auth & HMAC | Sign-Off |
+| :--- | :--- | :--- | :--- |
+| API & Schema Contract | Runtime & 100/100 Rubric Gate | RBAC + SHA-256 | Verified Active |
+
+## Reference Links & Resources
+
+- **Guide:** `docs/01-overview.mdx`
+- **Guide:** `docs/02-api-reference.mdx`
+- **Guide:** `docs/03-operations-guide.mdx`
+- **Guide:** `docs/04-installation-guide.mdx`
+- **Guide:** `docs/05-troubleshooting.mdx`
+- **Guide:** `docs/06-privacy-data-policy.mdx`

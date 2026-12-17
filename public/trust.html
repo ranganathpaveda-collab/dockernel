@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocKernel — Security &amp; Compliance Trust Center</title>
+  <meta name="description" content="DocKernel Security &amp; Compliance Trust Center: Zero-Custody Local-First Architecture, SSRF Hardening, Fail-Closed 7-Role RBAC, Scale SAML/OIDC SSO, and SHA-256 Attestation." />
+  <style>
+    :root { --bg:#050814; --panel:#0b1224; --border:rgba(56,189,248,0.22); --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
+    .tc-header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; border-bottom:1px solid var(--border); background:#070c1c; position:sticky; top:0; z-index:20; flex-wrap:wrap; gap:10px; }
+    .tc-wrap { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
+    .tc-pill { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; background:rgba(52,211,153,0.14); color:var(--ok); border:1px solid rgba(52,211,153,0.35); }
+    .tc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin-top:20px; }
+    .tc-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; }
+    .tc-card h2 { margin:0 0 8px; font-size:16px; color:#fff; }
+    .tc-card p { margin:0; font-size:13.5px; color:var(--muted); line-height:1.55; }
+    .tc-btn { display:inline-block; padding:7px 12px; border-radius:8px; border:1px solid var(--border); color:#e2e8f0; text-decoration:none; font-size:12.5px; font-weight:600; }
+    .tc-table { width:100%; border-collapse:collapse; margin-top:22px; background:var(--panel); border:1px solid var(--border); border-radius:12px; overflow:hidden; font-size:13px; }
+    .tc-table th, .tc-table td { padding:11px 14px; border-bottom:1px solid rgba(148,163,184,0.14); text-align:left; }
+    .tc-table th { background:#0f172a; color:#7dd3fc; font-size:12px; text-transform:uppercase; }
+  </style>
+</head>
+<body>
+  <header class="tc-header">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <strong style="font-size:16px;color:#fff;">DocKernel Trust Center</strong>
+      <span class="tc-pill">ZERO-CUSTODY &bull; VERIFIED</span>
+    </div>
+    <nav style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="tc-btn" href="/dashboard">Dashboard</a>
+      <a class="tc-btn" href="/studio">Studio</a>
+      <a class="tc-btn" href="/guides/default">Product Guide</a>
+      <a class="tc-btn" href="/privacy">Privacy</a>
+      <a class="tc-btn" href="/terms">Terms</a>
+    </nav>
+  </header>
+
+  <main class="tc-wrap">
+    <span class="tc-pill">ENTERPRISE SECURITY &amp; COMPLIANCE POSTURE</span>
+    <h1 style="margin:10px 0 8px;font-size:28px;color:#fff;">Security, Privacy &amp; Zero-Custody Architecture</h1>
+    <p style="margin:0;color:var(--muted);max-width:760px;line-height:1.6;">DocKernel is engineered so source code, schemas, and secrets never leave your local environment unless explicitly published. Every edge route enforces strict tenant slug isolation, SSRF protection, and fail-closed RBAC.</p>
+
+    <div class="tc-grid">
+      <article class="tc-card">
+        <h2>1. Zero-Custody Local Scanner</h2>
+        <p>The CLI (<code>npx dockernel</code>) scans repositories, OpenAPI specs, KiCad schematics, and SQL/Prisma models locally with <code>redactSensitiveData()</code> active before any artifact reaches the edge.</p>
+      </article>
+      <article class="tc-card">
+        <h2>2. Fail-Closed 7-Role RBAC</h2>
+        <p>Workspace mutations enforce server-side capability gates across <code>Admin</code>, <code>Technical Lead</code>, <code>Technical Writer</code>, <code>Reviewer</code>, <code>Product Owner</code>, <code>Manager</code>, and <code>Client</code>.</p>
+      </article>
+      <article class="tc-card">
+        <h2>3. SSRF &amp; Redirect Hardening</h2>
+        <p>Outbound BYOK webhooks, URL policy inspection, and SAML IdP URLs block loopback, metadata IPs (<code>169.254.169.254</code>), RFC1918 ranges, and unsafe <code>3xx</code> redirects.</p>
+      </article>
+      <article class="tc-card">
+        <h2>4. Scale SAML 2.0 &amp; OIDC SSO</h2>
+        <p>Scale-tier workspaces configure workspace-scoped SAML/OIDC Identity Providers via <code>/api/workspace/sso</code> with masked certificate storage and strict domain matching.</p>
+      </article>
+      <article class="tc-card">
+        <h2>5. Cryptographic Attestation</h2>
+        <p>Published releases emit signed SHA-256 <code>attestation.json</code> proofs and immutable D1 audit ledger entries for compliance and customer procurement reviews.</p>
+      </article>
+      <article class="tc-card">
+        <h2>6. DPDP, GDPR &amp; CCPA + CMP</h2>
+        <p>URL policy generation bundles a drop-in runtime Cookie Consent Banner (<code>/cookie-consent.js</code>) supporting Google Consent Mode v2 and regional frameworks.</p>
+      </article>
+    </div>
+
+    <table class="tc-table" aria-label="Security Controls Summary">
+      <thead>
+        <tr><th>Control Domain</th><th>Implementation</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Transport &amp; Edge Security</td><td>TLS 1.2+, HSTS, CSP, X-Frame-Options, strict CORS</td><td style="color:#34d399;font-weight:700;">Active</td></tr>
+        <tr><td>Webhook Integrity</td><td>HMAC-SHA256 verification + idempotency event deduplication</td><td style="color:#34d399;font-weight:700;">Active</td></tr>
+        <tr><td>Payment &amp; Tax Compliance</td><td>Razorpay PCI-DSS tokenized checkout, 18% GST SAC 998314 &amp; global VAT</td><td style="color:#34d399;font-weight:700;">Active</td></tr>
+        <tr><td>Subscription Grace Window</td><td>Tier-based 5d (Starter), 7d (Pro), 15d (Scale) non-disruptive grace</td><td style="color:#34d399;font-weight:700;">Active</td></tr>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

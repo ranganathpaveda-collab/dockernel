@@ -1,0 +1,77 @@
+{
+  "name": "technical-documentation-os-docs",
+  "generatedBy": "DocKernel",
+  "generatedAt": "2026-12-17T04:06:18.704Z",
+  "resources": [
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/01-overview.mdx",
+      "name": "01-overview.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/02-api-reference.mdx",
+      "name": "02-api-reference.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/03-operations-guide.mdx",
+      "name": "03-operations-guide.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/04-installation-guide.mdx",
+      "name": "04-installation-guide.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/05-troubleshooting.mdx",
+      "name": "05-troubleshooting.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/06-privacy-data-policy.mdx",
+      "name": "06-privacy-data-policy.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/07-release-notes.mdx",
+      "name": "07-release-notes.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/07-security-auth-compliance.mdx",
+      "name": "07-security-auth-compliance.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/08-product-user-guide.mdx",
+      "name": "08-product-user-guide.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/09-quickstart-sdk-examples.mdx",
+      "name": "09-quickstart-sdk-examples.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/10-changelog-migration.mdx",
+      "name": "10-changelog-migration.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/11-editorial-style-guide.mdx",
+      "name": "11-editorial-style-guide.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/12-architecture-rfc.mdx",
+      "name": "12-architecture-rfc.mdx",
+      "mimeType": "text/markdown"
+    },
+    {
+      "uri": "file://c:/avana-family-recovery-v3/staging/technical-documentation-os/docs/13-hardware-safety-sop.mdx",
+      "name": "13-hardware-safety-sop.mdx",
+      "mimeType": "text/markdown"
+    }
+  ]
+}

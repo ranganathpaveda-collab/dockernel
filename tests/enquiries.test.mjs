@@ -628,6 +628,9 @@ test('inspectProductUrlForPolicies trims at word boundary, emits DPDP Grievance 
     assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /### DPDP Act 2023 Grievance Officer/);
     assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /Touch N Feel E-Commerce Private Limited/);
     assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /info@touch-n-feel\.com/);
+    assert.match(dpdpOut.payload.cookieConsentSnippet, /cookie-consent\.js/);
+    assert.match(dpdpOut.payload.cookieConsentSnippet, /data-region="dpdp"/);
+    assert.match(dpdpOut.payload.drafts['docs/06-privacy-data-policy.mdx'], /Drop-In Cookie Consent Banner \(CMP\)/);
     assert.match(dpdpOut.payload.drafts['docs/07-security-auth-compliance.mdx'], /Credits & Refunds/);
 
     const subOut = await inspectProductUrlForPolicies({

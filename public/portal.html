@@ -858,11 +858,13 @@
         const invs = dash.clientInvoices || [];
         $('portalInvoicesList').innerHTML = invs.length ? invs.map((inv) => {
           const sym = inv.currency === 'USD' ? '$' : '\u20B9';
-          const taxUrl = `/api/workspace/billing/tax-invoice?invoiceNo=${encodeURIComponent(inv.id)}&subtotal=${encodeURIComponent(inv.subtotal || 0)}&currency=${encodeURIComponent(inv.currency || 'INR')}&clientName=${encodeURIComponent(inv.clientName || '')}`;
+          const receiptHtmlUrl = `/api/billing/receipt?ws=${encodeURIComponent(currentWsSlug)}&invoiceId=${encodeURIComponent(inv.id)}`;
+          const receiptPdfUrl = `${receiptHtmlUrl}&print=1`;
           return `<div class="dk-invite-item">
             <div><strong>${esc(inv.id)} (${sym}${Number(inv.total).toLocaleString()})</strong><div class="dk-doc-path">${esc(inv.title)} &bull; ${esc(inv.status)}</div></div>
             <div class="dk-actions-cell">
-              <a href="${taxUrl}" target="_blank" class="dk-btn-ghost-sm">GST PDF</a>
+              <a href="${receiptHtmlUrl}" target="_blank" rel="noopener noreferrer" class="dk-btn-ghost-sm">View HTML</a>
+              <a href="${receiptPdfUrl}" target="_blank" rel="noopener noreferrer" class="dk-btn-ghost-sm">Download PDF</a>
               ${inv.status === 'Paid' ? '' : `<button type="button" class="dk-btn-ok-sm dk-portal-pay-btn" data-inv-id="${esc(inv.id)}" data-pay-url="${esc(inv.paymentUrl || '')}">Pay Now</button>`}
             </div>
           </div>`;

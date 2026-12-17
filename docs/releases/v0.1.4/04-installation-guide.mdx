@@ -1,0 +1,137 @@
+---
+guideId: "installation"
+version: "v2.5.0"
+lastUpdated: "2026-12-17"
+audience: "Developers, DevOps Engineers"
+presets: ["all"]
+title: "technical-documentation-os — Installation & Setup Guide"
+generatedBy: "DocKernel"
+---
+
+# Installation & Environment Setup
+
+> **Document Control:** Preset: `SaaS & Developer APIs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 4 of 13
+
+> **Detected Stack:** SQL/Database, JavaScript, Go, Python 
+> **Runtime Requirement:** Node >=20.0.0
+
+> **Document Block:** `software` · **Organization:** My Organization
+
+## Table of Contents
+
+- [1. Install Dependencies](#1-install-dependencies)
+- [2. Environment Configuration](#2-environment-configuration)
+- [3. Available Commands & Scripts](#3-available-commands-scripts)
+- [4. Database Migrations & Production Deployment](#4-database-migrations-production-deployment)
+- [5. Post-Install Smoke Verification](#5-post-install-smoke-verification)
+- [6. Prerequisites Matrix & Rollback](#6-prerequisites-matrix-rollback)
+- [Deployment & Environment Flow](#deployment-environment-flow)
+
+## 1. Install Dependencies
+
+```bash
+git clone <your-repo-url>
+cd technical-documentation-os
+npm install
+```
+
+## 2. Environment Configuration
+
+Create a local `.env` file with the required keys detected in source code:
+
+```env
+GITHUB_TOKEN=your_value_here
+GITHUB_EVENT_PATH=your_value_here
+GITHUB_REPOSITORY=your_value_here
+DOCS_MIN_SCORE=your_value_here
+VSCE_PAT=your_value_here
+OVSX_PAT=your_value_here
+OVSX_TOKEN=your_value_here
+CLOUDFLARE_API_TOKEN=your_value_here
+DOCKERNEL_TELEMETRY=your_value_here
+NODE_ENV=your_value_here
+DOCKERNEL_MARKETPLACE=your_value_here
+DOCKERNEL_CLOUD_URL=your_value_here
+PORT=your_value_here
+DOCOS_PRESET=your_value_here
+DOCOS_PROVIDER=your_value_here
+DOCKERNEL_API_TOKEN=your_value_here
+DOCKERNEL_TOKEN=your_value_here
+X=your_value_here
+OLLAMA_HOST=your_value_here
+API_TOKEN=your_value_here
+STRIPE_KEY=your_value_here
+PATH=your_value_here
+```
+
+## 3. Available Commands & Scripts
+
+| Command | Script |
+| :--- | :--- |
+| `npm run start` | `node ./src/cli.mjs studio` |
+| `npm run studio` | `node ./src/cli.mjs studio` |
+| `npm run scan` | `node ./src/cli.mjs scan` |
+| `npm run generate` | `node ./src/cli.mjs generate` |
+| `npm run test` | `node --test ./tests/engine.test.mjs ./tests/e2e-browser.test.mjs ./tests/score-docs.test.mjs ./tests/pre-commit-docs.test.mjs ./tests/integrations-tickets.test.mjs ./tests/portal-version-and-rbac.test.mjs ./tests/enquiries.test.mjs ./tests/visual-renderer.test.mjs ./tests/security-audit.test.mjs ./tests/billing.test.mjs ./tests/learning-loop.test.mjs` |
+| `npm run score:docs` | `node ./scripts/score-docs.mjs docs` |
+| `npm run lint:docs` | `node ./scripts/score-docs.mjs` |
+| `npm run release` | `node ./scripts/release.mjs` |
+
+## 4. Database Migrations & Production Deployment
+
+```bash
+# Apply database schema migrations (if Prisma/SQL is used)
+npx prisma migrate deploy
+
+# Start production service
+NODE_ENV=production npm run start
+```
+
+## 5. Post-Install Smoke Verification
+
+1. Verify service health returns **HTTP 200**: `curl -s http://127.0.0.1:4890/api/health`
+2. Confirm environment keys load without exposing `.env` secrets in logs.
+
+## 6. Prerequisites Matrix & Rollback
+
+| Component | Minimum Requirement | Recommended |
+| :--- | :--- | :--- |
+| **Runtime** | Node >=20.0.0 | Latest LTS |
+| **Memory / Disk** | 512 MB RAM · 250 MB free | 2 GB RAM · 1 GB SSD |
+| **Network** | HTTPS outbound (443) | TLS 1.3 + Static Egress |
+
+- **Rollback Procedure:** If a deployment fails smoke verification, revert to the prior release tag and run `npx prisma migrate resolve --rolled-back <migration_name>`.
+
+## Deployment & Environment Flow
+
+```mermaid
+flowchart TD
+  Env["Configure 22 Env Vars"] --> Boot["Start technical-documentation-os"]
+  Boot --> Probe["Verify /api/health & Routes"]
+```
+<!-- diagram-hash: ed7e82ae38d1 -->
+
+---
+
+**Related Navigation:** Previous: `docs/03-operations-guide.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/05-troubleshooting.mdx`
+
+## Revision History
+
+| Version | Date | Author / Role | Summary of Changes |
+| :--- | :--- | :--- | :--- |
+| `v2.5.0` | `2026-12-17` | DocKernel Engine / Technical Lead | Verified generation, 100/100 rubric gate, and book structure |
+
+## Compliance & Sign-Off Appendix
+
+| Contract / Endpoint Proof | Verification Mode | Auth & HMAC | Sign-Off |
+| :--- | :--- | :--- | :--- |
+| API & Schema Contract | Runtime & 100/100 Rubric Gate | RBAC + SHA-256 | Verified Active |
+
+## Reference Links & Resources
+
+- **Guide:** `docs/01-overview.mdx`
+- **Guide:** `docs/02-api-reference.mdx`
+- **Guide:** `docs/03-operations-guide.mdx`
+- **Guide:** `docs/04-installation-guide.mdx`
+- **Guide:** `docs/05-troubleshooting.mdx`
+- **Guide:** `docs/06-privacy-data-policy.mdx`

@@ -192,7 +192,7 @@
         <div style="display:flex;flex-direction:column;gap:4px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span id="dkRoleBadgePill" class="dk-mini-pill">Role: Technical Lead</span>
-            <span id="dkPlanSeatsPill" class="dk-mini-pill" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.4);color:#6ee7b7;">Plan: Pro ($99/seat) &bull; 5 Seats</span>
+            <span id="dkPlanSeatsPill" class="dk-mini-pill" style="background:rgba(16,185,129,0.16);border-color:rgba(16,185,129,0.4);color:#6ee7b7;">Plan: Pro ($199/mo &bull; 5 Seats incl.)</span>
           </div>
           <strong style="font-size:15px;">1. Select or Onboard Client &rarr; 2. Pick Doc Block &amp; Industry &rarr; 3. Launch Universal 10-Step Studio</strong>
           <span id="dkRoleGuidanceText" style="font-size:12px;color:#94a3b8;">Click any client card below to open Studio with that client&rsquo;s doc compliance, custom URL, and integrations pre-loaded.</span>
@@ -764,7 +764,7 @@
           </div>
           <div id="pcDomainStatus" class="dk-doc-path" style="margin-top:4px;margin-bottom:4px;"></div>
           <div style="padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px dashed rgba(148,163,184,0.3);font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:8px;">
-            <strong>2-Step Custom Domain Setup (Scale \$249/mo):</strong><br/>
+            <strong>2-Step Custom Domain Setup (Scale \$499/mo):</strong><br/>
             1. Add a <code>CNAME</code> record in your DNS provider: <code>docs.yourdomain.com</code> &rarr; <code>dockernel.techwrittech.com</code><br/>
             2. Enter <code>docs.yourdomain.com</code> above and click <strong>Verify DNS &amp; SSL</strong> (Cloudflare Edge TLS activates automatically).
           </div>
@@ -964,15 +964,15 @@
             <div>
               <label class="dk-label" for="obTierSelect">Pricing Tier (Seat Basis)</label>
               <select id="obTierSelect" class="dk-input">
-                <option value="starter">Starter ($39 / seat / mo)</option>
-                <option value="pro" selected>Pro ($99 / seat / mo)</option>
-                <option value="scale">Scale ($249 / seat / mo — RBAC + SSO)</option>
+                <option value="starter">Starter ($99/mo · incl. 2 seats, +$49/extra)</option>
+                <option value="pro" selected>Pro ($199/mo · incl. 5 seats, +$99/extra)</option>
+                <option value="scale">Scale ($499/mo · incl. 10 seats, +$199/extra)</option>
               </select>
             </div>
             <div>
               <label class="dk-label" for="obSeatCount">Number of Seats (Unlimited)</label>
               <input id="obSeatCount" type="number" min="1" step="1" value="5" class="dk-input" />
-              <div id="obSeatPricePreview" style="font-size:11px;color:#6ee7b7;margin-top:4px;">5 seats &times; $99 = $495/mo</div>
+              <div id="obSeatPricePreview" style="font-size:11px;color:#6ee7b7;margin-top:4px;">5 seats included in Pro = $199/mo</div>
             </div>
           </div>
           <button type="submit" id="btnFinishOnboarding" class="dk-btn-primary-full">Next: Add Clients &amp; Team Roles &rarr;</button>
@@ -1132,7 +1132,7 @@
         This feature requires an active Pro / Team or Scale &amp; Compliance plan.
       </p>
       <div style="padding:10px 12px;border-radius:10px;background:#0f172a;border:1px solid #334155;font-size:12px;margin-bottom:14px;">
-        <strong id="dashUpgradePlanLbl" style="color:#ecfeff;">Recommended: Pro / Team ($99 / seat / mo)</strong>
+        <strong id="dashUpgradePlanLbl" style="color:#ecfeff;">Recommended: Pro / Team ($199 / seat / mo)</strong>
         <div style="color:#94a3b8;margin-top:4px;">Instant Razorpay checkout unlocks your dashboard, client portal &amp; <code>dk_live_</code> CLI tokens.</div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -1363,8 +1363,8 @@
         const desc = document.getElementById('dashUpgradeDesc');
         if (title) title.textContent = dashTrialExpired ? `15-Day Trial Ended — Unlock ${featName}` : `Unlock ${featName}`;
         if (desc) desc.textContent = dashTrialExpired
-          ? `Your 15-day DocKernel trial has ended. Upgrade to Starter ($39/mo), Pro ($99/mo), or Scale ($249/mo) via Razorpay to continue.`
-          : `${featName} requires the ${isScaleGate ? 'Scale & Compliance ($249/mo)' : isProGate ? 'Pro / Team ($99/mo) or Scale ($249/mo)' : 'Starter ($39/mo)'} tier. Current workspace tier: ${dashPlan.toUpperCase()}.`;
+          ? `Your 15-day DocKernel trial has ended. Upgrade to Starter ($99/mo), Pro ($199/mo), or Scale ($499/mo) via Razorpay to continue.`
+          : `${featName} requires the ${isScaleGate ? 'Scale & Compliance ($499/mo)' : isProGate ? 'Pro / Team ($199/mo) or Scale ($499/mo)' : 'Starter ($99/mo)'} tier. Current workspace tier: ${dashPlan.toUpperCase()}.`;
         modal?.classList.remove('hidden');
       }, true);
     })();
@@ -1559,13 +1559,14 @@
       }
 
       const COUNTRY_CFG = {
-        US: { currency: 'USD', symbol: '$', taxLabel: 'Optional Tax ID / EIN', taxPh: '12-3456789', rates: { starter: 39, pro: 99, scale: 249 } },
-        IN: { currency: 'INR', symbol: '₹', taxLabel: 'Optional GSTIN (15-digit)', taxPh: '33AAACD1234E1Z5', rates: { starter: 3299, pro: 8299, scale: 20999 } },
-        GB: { currency: 'GBP', symbol: '£', taxLabel: 'Optional UK VAT Number', taxPh: 'GB123456789', rates: { starter: 31, pro: 79, scale: 199 } },
-        EU: { currency: 'EUR', symbol: '€', taxLabel: 'Optional EU VAT ID', taxPh: 'DE123456789', rates: { starter: 36, pro: 92, scale: 229 } },
-        SG: { currency: 'SGD', symbol: 'S$', taxLabel: 'Optional Singapore UEN', taxPh: '202012345A', rates: { starter: 52, pro: 132, scale: 335 } },
-        AE: { currency: 'AED', symbol: 'AED ', taxLabel: 'Optional UAE TRN', taxPh: '100123456789003', rates: { starter: 145, pro: 365, scale: 915 } },
+        US: { currency: 'USD', symbol: '$', taxLabel: 'Optional Tax ID / EIN', taxPh: '12-3456789', rates: { starter: 99, pro: 199, scale: 499 }, extra: { starter: 49, pro: 99, scale: 199 } },
+        IN: { currency: 'INR', symbol: '₹', taxLabel: 'Optional GSTIN (15-digit)', taxPh: '33AAACD1234E1Z5', rates: { starter: 9999, pro: 19999, scale: 49999 }, extra: { starter: 4999, pro: 9999, scale: 19999 } },
+        GB: { currency: 'GBP', symbol: '£', taxLabel: 'Optional UK VAT Number', taxPh: 'GB123456789', rates: { starter: 79, pro: 159, scale: 399 }, extra: { starter: 39, pro: 79, scale: 159 } },
+        EU: { currency: 'EUR', symbol: '€', taxLabel: 'Optional EU VAT ID', taxPh: 'DE123456789', rates: { starter: 89, pro: 189, scale: 459 }, extra: { starter: 49, pro: 89, scale: 189 } },
+        SG: { currency: 'SGD', symbol: 'S$', taxLabel: 'Optional Singapore UEN', taxPh: '202012345A', rates: { starter: 129, pro: 269, scale: 669 }, extra: { starter: 69, pro: 129, scale: 269 } },
+        AE: { currency: 'AED', symbol: 'AED ', taxLabel: 'Optional UAE TRN', taxPh: '100123456789003', rates: { starter: 369, pro: 729, scale: 1829 }, extra: { starter: 179, pro: 369, scale: 729 } },
       };
+      const INCLUDED_SEATS = { starter: 2, pro: 5, scale: 10 };
 
       const countrySel = document.getElementById('obCountrySelect');
       const tierSel = document.getElementById('obTierSelect');
@@ -1586,21 +1587,25 @@
 
         if (tierSel) {
           const curVal = tierSel.value || 'pro';
-          tierSel.options[0].textContent = `Starter (${cfg.symbol}${cfg.rates.starter} / seat / mo)`;
-          tierSel.options[1].textContent = `Pro (${cfg.symbol}${cfg.rates.pro} / seat / mo)`;
-          tierSel.options[2].textContent = `Scale (${cfg.symbol}${cfg.rates.scale} / seat / mo — RBAC + SSO)`;
+          tierSel.options[0].textContent = `Starter (${cfg.symbol}${cfg.rates.starter}/mo · incl. 2 seats, +${cfg.symbol}${cfg.extra.starter}/extra)`;
+          tierSel.options[1].textContent = `Pro (${cfg.symbol}${cfg.rates.pro}/mo · incl. 5 seats, +${cfg.symbol}${cfg.extra.pro}/extra)`;
+          tierSel.options[2].textContent = `Scale (${cfg.symbol}${cfg.rates.scale}/mo · incl. 10 seats, +${cfg.symbol}${cfg.extra.scale}/extra)`;
           tierSel.value = curVal;
         }
 
         const t = String(tierSel?.value || 'pro').toLowerCase();
         const s = Math.max(1, Number(seatInp?.value || 5));
         const p = cfg.rates[t] || cfg.rates.pro;
+        const inc = INCLUDED_SEATS[t] || 5;
+        const exRate = (cfg.extra && cfg.extra[t]) || 0;
+        const extraCount = Math.max(0, s - inc);
+        const monthlyTotal = p + extraCount * exRate;
         localStorage.setItem('dk_plan_tier', t);
         localStorage.setItem('dk_seat_count', String(s));
         const prev = document.getElementById('obSeatPricePreview');
-        if (prev) prev.textContent = `${s} seats × ${cfg.symbol}${p} = ${cfg.symbol}${s * p}/mo (${cfg.currency})`;
+        if (prev) prev.textContent = extraCount > 0 ? `${inc} incl. + ${extraCount} extra = ${cfg.symbol}${monthlyTotal}/mo (${cfg.currency})` : `${s} of ${inc} included seats = ${cfg.symbol}${monthlyTotal}/mo (${cfg.currency})`;
         const planPill = document.getElementById('dkPlanSeatsPill');
-        if (planPill) planPill.textContent = `Plan: ${t.toUpperCase()} (${cfg.symbol}${p}/seat) • ${s} Seats (${cCode})`;
+        if (planPill) planPill.textContent = `Plan: ${t.toUpperCase()} (${cfg.symbol}${monthlyTotal}/mo) • ${s} Seats (${cCode})`;
         renderClients();
       };
       countrySel?.addEventListener('change', syncTierPreview);

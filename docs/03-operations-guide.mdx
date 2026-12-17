@@ -5,12 +5,12 @@ lastUpdated: "2026-12-17"
 audience: "SRE, DevOps, Operations"
 presets: ["all"]
 title: "technical-documentation-os — Operations & Data Guide"
-preset: "all-purpose"
+preset: "saas-api"
 ---
 
-# Operations, Data & Runbook (All-Industry Product Docs)
+# Operations, Data & Runbook (SaaS & Developer APIs)
 
-> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 3 of 13
+> **Document Control:** Preset: `SaaS & Developer APIs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 3 of 13
 
 > **Document Block:** `software` · **Organization:** My Organization
 
@@ -21,7 +21,7 @@ preset: "all-purpose"
 - [Backup, Disaster Recovery & Rollback Runbook](#backup-disaster-recovery-rollback-runbook)
 - [Monitoring & Alert Thresholds](#monitoring-alert-thresholds)
 - [On-Call Runbook & Escalation Tree](#on-call-runbook-escalation-tree)
-- [Industry-Specific Operations (All-Industry Product Docs)](#industry-specific-operations-all-industry-product-docs)
+- [Industry-Specific Operations (SaaS & Developer APIs)](#industry-specific-operations-saas-developer-apis)
 
 ## Data Models & Tables
 
@@ -57,10 +57,10 @@ preset: "all-purpose"
 2. **Level 2 (Platform Lead):** Execute `dockernel rollback` or revert the latest release tag if error rate exceeds 2%.
 3. **Level 3 (Security / Compliance Officer):** Engage immediately on suspected PII exposure or unauthorized access.
 
-## Industry-Specific Operations (All-Industry Product Docs)
+## Industry-Specific Operations (SaaS & Developer APIs)
 
-- **Release Readiness:** Verify all 10 guides pass `dockernel lint .` (100/100) before publishing to the Client Portal.
-- **Change Management:** Record peer review and lead sign-off in `.docos/audit-log.jsonl`.
+- **API Contract Monitoring:** Run `dockernel ci-check` on every pull request to catch route drift before deployment.
+- **Webhook Reliability:** Monitor HMAC-SHA256 webhook delivery queues and dead-letter retries.
 ### Device Telemetry & OTA Operations
 
 - **Connectivity Checks:** Verify MQTT broker heartbeat, serial port health, and watchdog timer status before field dispatch.

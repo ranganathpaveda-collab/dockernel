@@ -1,0 +1,44 @@
+name: 'DocKernel — 100/100 Docs & Compliance Gate'
+description: 'Zero-custody repository scan, 100/100 editorial & hygiene lint, and drift verification for software, hardware, and compliance docs.'
+author: 'DocKernel (techwrittech.com)'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  docs-dir:
+    description: 'Directory containing Markdown/MDX documentation guides'
+    required: false
+    default: 'docs'
+  min-score:
+    description: 'Minimum editorial rubric score required to pass CI (0-100)'
+    required: false
+    default: '100'
+  generate-if-missing:
+    description: 'Run npx dockernel scan & generate before scoring when docs-dir is missing'
+    required: false
+    default: 'false'
+outputs:
+  score-status:
+    description: 'Pass or fail result of the DocKernel rubric gate'
+    value: ${{ steps.dockernel-gate.outputs.status }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+    - name: Run DocKernel Scan & Rubric Gate
+      id: dockernel-gate
+      shell: bash
+      run: |
+        if [ "${{ inputs.generate-if-missing }}" = "true" ] && [ ! -d "${{ inputs.docs-dir }}" ]; then
+          npx --yes dockernel@0.1.70 scan .
+          npx --yes dockernel@0.1.70 generate .
+        fi
+        if [ -f "scripts/score-docs.mjs" ]; then
+          node scripts/score-docs.mjs "${{ inputs.docs-dir }}" --min-score "${{ inputs.min-score }}"
+        else
+          npx --yes dockernel@0.1.70 lint "${{ inputs.docs-dir }}" --min-score "${{ inputs.min-score }}"
+        fi
+        echo "status=passed" >> "$GITHUB_OUTPUT"
