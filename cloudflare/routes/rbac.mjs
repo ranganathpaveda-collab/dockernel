@@ -130,6 +130,7 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/feedback' ||
     pathname === '/api/workspace/change-request' ||
     pathname === '/api/workspace/client-notes' ||
+    pathname === '/api/workspace/translate' ||
     pathname === '/api/workspace/insights/track' ||
     pathname === '/api/workspace/learning/zero-search' ||
     pathname === '/api/workspace/threads' ||
@@ -158,8 +159,14 @@ export function getRequiredRolesForEndpoint(pathname, method = 'GET') {
     pathname === '/api/workspace/verify-claims' ||
     pathname === '/api/workspace/diff-preview' ||
     pathname === '/api/workspace/webhooks' ||
-    pathname === '/api/workspace/export-spec'
+    pathname === '/api/workspace/export-spec' ||
+    pathname === '/api/workspace/output-targets' ||
+    pathname === '/api/workspace/output-targets/dispatch' ||
+    pathname === '/api/workspace/auto-qa'
   ) {
+    if (pathname === '/api/workspace/output-targets' && m === 'GET') {
+      return CANONICAL_ROLES;
+    }
     return ['Admin', 'Technical Lead', 'Technical Writer', 'Reviewer', 'Product Owner', 'Manager'];
   }
 

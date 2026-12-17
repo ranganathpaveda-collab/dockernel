@@ -306,3 +306,16 @@ test('Organization BYOK Razorpay/Stripe gateway creates direct client payment li
     globalThis.fetch = origFetch;
   }
 });
+
+test('Country-wise +Tax calculates UK VAT, US Sales Tax, and India GST above base price for monthly & annual', () => {
+  const uk = calculatePricingBreakdown({ plan: 'scale', seats: 1, billingCycle: 'monthly', currency: 'USD', countryCode: 'GB' });
+  assert.equal(uk.subtotal, 249);
+  assert.equal(uk.gstRate, 0.20);
+  assert.equal(uk.gstAmount, 49.8);
+  assert.equal(uk.totalAmount, 298.8);
+
+  const usAnnual = calculatePricingBreakdown({ plan: 'scale', seats: 1, billingCycle: 'annual', currency: 'USD', countryCode: 'US' });
+  assert.equal(usAnnual.subtotal, 2390);
+  assert.equal(usAnnual.gstRate, 0.0825);
+  assert.ok(usAnnual.totalAmount > usAnnual.subtotal);
+});

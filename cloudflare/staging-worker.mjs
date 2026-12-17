@@ -23,7 +23,10 @@ import {
   updateScaffoldTelemetry,
   summarizeWatcherSignals,
 } from '../src/shared/learning-loop.mjs';
-import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities, requireRoleCapability, normalizeRole } from './routes/rbac.mjs';
+import { evaluateWorkspaceRbac, normalizeStrictWsSlug, getRoleCapabilities, requireRoleCapability, normalizeRole, resolveCallerRole } from './routes/rbac.mjs';
+import { getWorkspaceOutputTargets, saveWorkspaceOutputTargets, dispatchWorkspaceOutputs } from './routes/output-integrations.mjs';
+import { autoFormatAndFixDoc, auditDocumentHygiene, evaluateEditorialRubric } from '../src/shared/editorial-rubric.mjs';
+import { translateGuideContent } from './routes/translate.mjs';
 import { classifyThreadMessage, analyzeThreadContext, buildAutomationProposals } from '../src/engine/thread-intelligence.mjs';
 import { insertThreadMessage, listThreadMessages, saveThreadSnapshot, recordAutomationApply, appendAuditLedger, listAuditLedger } from '../src/engine/d1-ledger.mjs';
 import {
@@ -2359,6 +2362,67 @@ export default {
       return jsonRes(out.payload, out.status);
     }
 
+    if (pathname === '/api/workspace/output-targets' && request.method === 'GET') {
+      const wsSlug = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default') || 'default';
+      const state = (await kvGetJson(env, `ws_state:${wsSlug}`, {})) || {};
+      const roleInfo = resolveCallerRole({ request, state });
+      const clientView = normalizeRole(roleInfo.role) === 'Client' || url.searchParams.get('clientView') === '1';
+      const out = await getWorkspaceOutputTargets({ wsSlug, kvGetJson, env, clientView });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/output-targets' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await saveWorkspaceOutputTargets({ wsSlug, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/output-targets/dispatch' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await dispatchWorkspaceOutputs({ wsSlug, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/auto-qa' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      if (env.DOCKERNEL_ENV === 'production' && wsSlug === 'default' && !request.headers.get('x-dockernel-email') && !request.headers.get('x-dockernel-role') && !request.headers.get('authorization')) {
+        return jsonRes({ ok: false, error: 'Authentication required in production.' }, 401);
+      }
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const file = String(body.file || 'docs/01-overview.mdx');
+      const fixedMdx = autoFormatAndFixDoc(String(body.content || ''), {
+        docBlock: body.docBlock || 'software',
+        clientName: body.clientName || '',
+        liveUrl: body.liveUrl || '',
+      });
+      const hygiene = auditDocumentHygiene(fixedMdx);
+      const rubric = evaluateEditorialRubric(file, fixedMdx);
+      return jsonRes({
+        ok: true,
+        file,
+        fixedMdx,
+        hygiene,
+        rubric: { totalScore: rubric.totalScore, status: rubric.status, missingSections: rubric.missingSections, fkGrade: rubric.fkGrade },
+      }, 200);
+    }
+
+    if (pathname === '/api/workspace/translate' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await translateGuideContent({ content: body.content || '', targetLang: body.targetLang || 'en', env });
+      return jsonRes(out.payload, out.status);
+    }
+
     if (pathname === '/api/studio/inspect-url' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const wsSlug = String(body.wsSlug || url.searchParams.get('ws') || 'default');
@@ -2984,6 +3048,67 @@ export default {
       if (rbacErr) return rbacErr;
       const storedIntegrations = (await kvGetJson(env, `ws_integrations:${wsSlug}`, {})) || {};
       const out = await pullPlatformContent({ provider: body.provider, body, storedIntegrations });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/output-targets' && request.method === 'GET') {
+      const wsSlug = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default') || 'default';
+      const state = (await kvGetJson(env, `ws_state:${wsSlug}`, {})) || {};
+      const roleInfo = resolveCallerRole({ request, state });
+      const clientView = normalizeRole(roleInfo.role) === 'Client' || url.searchParams.get('clientView') === '1';
+      const out = await getWorkspaceOutputTargets({ wsSlug, kvGetJson, env, clientView });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/output-targets' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await saveWorkspaceOutputTargets({ wsSlug, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/output-targets/dispatch' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await dispatchWorkspaceOutputs({ wsSlug, body, kvGetJson, kvPutJson, env });
+      return jsonRes(out.payload, out.status);
+    }
+
+    if (pathname === '/api/workspace/auto-qa' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      if (env.DOCKERNEL_ENV === 'production' && wsSlug === 'default' && !request.headers.get('x-dockernel-email') && !request.headers.get('x-dockernel-role') && !request.headers.get('authorization')) {
+        return jsonRes({ ok: false, error: 'Authentication required in production.' }, 401);
+      }
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const file = String(body.file || 'docs/01-overview.mdx');
+      const fixedMdx = autoFormatAndFixDoc(String(body.content || ''), {
+        docBlock: body.docBlock || 'software',
+        clientName: body.clientName || '',
+        liveUrl: body.liveUrl || '',
+      });
+      const hygiene = auditDocumentHygiene(fixedMdx);
+      const rubric = evaluateEditorialRubric(file, fixedMdx);
+      return jsonRes({
+        ok: true,
+        file,
+        fixedMdx,
+        hygiene,
+        rubric: { totalScore: rubric.totalScore, status: rubric.status, missingSections: rubric.missingSections, fkGrade: rubric.fkGrade },
+      }, 200);
+    }
+
+    if (pathname === '/api/workspace/translate' && request.method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const wsSlug = normalizeStrictWsSlug(body.wsSlug || url.searchParams.get('ws') || 'default') || 'default';
+      const rbacErr = await enforceRbacGate(env, request, wsSlug, pathname, body);
+      if (rbacErr) return rbacErr;
+      const out = await translateGuideContent({ content: body.content || '', targetLang: body.targetLang || 'en', env });
       return jsonRes(out.payload, out.status);
     }
 
@@ -3731,8 +3856,24 @@ export default {
       return jsonRes(result.payload, result.status, true);
     }
 
+    if (pathname === '/api/integrations/github-webhook' && request.method === 'POST') {
+      const rawBody = await request.text();
+      const event = request.headers.get('x-github-event') || 'push';
+      const wsSlug = normalizeStrictWsSlug(url.searchParams.get('ws') || 'default') || 'default';
+      const payload = (() => { try { return JSON.parse(rawBody); } catch { return {}; } })();
+      const watcherLogs = (await kvGetJson(env, `ws_watchers:${wsSlug}:events`, [])) || [];
+      await kvPutJson(env, `ws_watchers:${wsSlug}:events`, [
+        { event, repo: payload?.repository?.full_name || '', ref: payload?.ref || '', ts: new Date().toISOString() },
+        ...watcherLogs,
+      ].slice(0, 30));
+      return jsonRes({ ok: true, wsSlug, event, driftCheckQueued: true }, 200);
+    }
+
     if (pathname === '/api/enquiries' && request.method === 'GET') {
       const wsSlug = url.searchParams.get('ws') || '';
+      if (env.DOCKERNEL_ENV === 'production' && (!wsSlug || wsSlug === 'default') && !request.headers.get('x-dockernel-email') && !request.headers.get('x-dockernel-role') && !request.headers.get('authorization')) {
+        return jsonRes({ ok: false, error: 'Admin authentication required.' }, 401);
+      }
       const rbacErr = await enforceRbacGate(env, request, wsSlug || 'default', pathname, {});
       if (rbacErr) return rbacErr;
       const result = await listEnquiries({

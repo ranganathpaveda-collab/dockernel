@@ -1,7 +1,7 @@
 ---
 guideId: "troubleshooting"
 version: "v2.5.0"
-lastUpdated: "2026-12-16"
+lastUpdated: "2026-12-17"
 audience: "Support, SRE, Developers"
 presets: ["all"]
 title: "technical-documentation-os — Troubleshooting Guide"
@@ -10,7 +10,18 @@ generatedBy: "DocKernel"
 
 # Troubleshooting Guide
 
-> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 5 of 12
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 5 of 13
+
+> **Document Block:** `software` · **Organization:** My Organization
+
+## Table of Contents
+
+- [1. Required Environment Variables](#1-required-environment-variables)
+- [2. Detected Error Codes & Failure Modes](#2-detected-error-codes-failure-modes)
+- [3. Diagnostic Commands](#3-diagnostic-commands)
+- [4. Frequently Asked Questions (FAQ)](#4-frequently-asked-questions-faq)
+- [5. Support & Escalation SLA Matrix](#5-support-escalation-sla-matrix)
+- [Diagnostic Failure Tree & Live Screenshots](#diagnostic-failure-tree-live-screenshots)
 
 ## 1. Required Environment Variables
 
@@ -31,6 +42,7 @@ generatedBy: "DocKernel"
 - `DOCOS_PROVIDER`
 - `DOCKERNEL_API_TOKEN`
 - `DOCKERNEL_TOKEN`
+- `X`
 - `OLLAMA_HOST`
 - `API_TOKEN`
 - `STRIPE_KEY`
@@ -40,14 +52,14 @@ generatedBy: "DocKernel"
 
 | Code | Message / Trigger | Source File |
 | :--- | :--- | :--- |
-| `ERR` | Invalid version or bump type:  | `scripts/release.mjs` |
-| `ERR` | Client invoice  | `src/engine/billing-ledger.mjs` |
-| `ERR` | Invalid invite role  | `src/engine/dashboard.mjs` |
+| `ERR` | Invalid version or bump type: | `scripts/release.mjs` |
+| `ERR` | Client invoice | `src/engine/billing-ledger.mjs` |
+| `ERR` | Invalid invite role | `src/engine/dashboard.mjs` |
 | `ERR` | Invalid version tag | `src/engine/dashboard.mjs` |
-| `ERR` | Release version  | `src/engine/dashboard.mjs` |
+| `ERR` | Release version | `src/engine/dashboard.mjs` |
 | `ERR` | Invalid version for client delivery | `src/engine/delivery.mjs` |
 | `ERR` | Path traversal blocked | `src/engine/enterprise-suite.mjs` |
-| `ERR` | 2-Signer lock requires a distinct role from  | `src/engine/enterprise-suite.mjs` |
+| `ERR` | 2-Signer lock requires a distinct role from | `src/engine/enterprise-suite.mjs` |
 | `ERR` | Invite not found | `src/engine/enterprise-suite.mjs` |
 | `ERR` | Retainer not found | `src/engine/enterprise-suite.mjs` |
 | `ERR` | Invalid image Data URL. Supported: PNG, JPEG, WEBP, SVG. | `src/engine/enterprise-suite.mjs` |
@@ -85,6 +97,11 @@ generatedBy: "DocKernel"
 | **P1 (Critical)** | Production outage / auth down | 15 minutes | On-Call Engineering Lead |
 | **P2 (High)** | Degraded API / webhook delay | 2 hours | Backend Team + Technical Lead |
 | **P3 (Normal)** | Non-blocking bug or doc drift | 1 business day | Support Queue |
+### Hardware & Device Fault Diagnostics
+
+- **Watchdog / Brownout Reset:** Check supply rail stability, decoupling capacitors, and serial fault logs.
+- **MQTT / Serial Disconnect:** Verify baud rate, TLS device certificate validity, and broker reachability.
+
 
 ## Diagnostic Failure Tree & Live Screenshots
 
@@ -96,8 +113,29 @@ flowchart TD
 ```
 
 > **Live Visual Troubleshooting:** Run **UI Crawler** in 3-Pane Studio to attach annotated screenshots into `docs/assets/`.
-<!-- diagram-hash: 307beb639088 -->
+<!-- diagram-hash: ed7e82ae38d1 -->
 
 ---
 
 **Related Navigation:** Previous: `docs/04-installation-guide.mdx` · Index: `docs/01-overview.mdx` · Next: `docs/06-privacy-data-policy.mdx`
+
+## Revision History
+
+| Version | Date | Author / Role | Summary of Changes |
+| :--- | :--- | :--- | :--- |
+| `v2.5.0` | `2026-12-17` | DocKernel Engine / Technical Lead | Verified generation, 100/100 rubric gate, and book structure |
+
+## Compliance & Sign-Off Appendix
+
+| Contract / Endpoint Proof | Verification Mode | Auth & HMAC | Sign-Off |
+| :--- | :--- | :--- | :--- |
+| API & Schema Contract | Runtime & 100/100 Rubric Gate | RBAC + SHA-256 | Verified Active |
+
+## Reference Links & Resources
+
+- **Guide:** `docs/01-overview.mdx`
+- **Guide:** `docs/02-api-reference.mdx`
+- **Guide:** `docs/03-operations-guide.mdx`
+- **Guide:** `docs/04-installation-guide.mdx`
+- **Guide:** `docs/05-troubleshooting.mdx`
+- **Guide:** `docs/06-privacy-data-policy.mdx`

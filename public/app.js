@@ -1780,11 +1780,17 @@ function populateSettingsModalFromProfile(profile) {
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
   setVal('intGithubRepo', ints.source?.githubRepo);
   setVal('intGitlabRepo', ints.source?.gitlabRepo);
+  setVal('intBitbucketRepo', ints.source?.bitbucketRepo);
+  setVal('intPostmanCollectionId', ints.source?.postmanCollectionId);
+  setVal('intNotionPageId', ints.docs?.notionPageId);
+  setVal('intConfluenceBaseUrl', ints.docs?.confluenceBaseUrl);
   setVal('intJiraBaseUrl', ints.trackers?.jiraBaseUrl);
   setVal('intJiraEmail', ints.trackers?.jiraEmail);
   setVal('intJiraProjectKey', ints.trackers?.jiraProjectKey);
   setVal('intLinearTeamId', ints.trackers?.linearTeamId);
   setVal('intFigmaKey', ints.designCad?.figmaFileKey);
+  setVal('intOnshapeDocId', ints.designCad?.onshapeDocId);
+  setVal('intAltiumProjectId', ints.designCad?.altiumProjectId);
   setVal('intDiagramPath', ints.designCad?.diagramPath);
   setVal('intCadBomPath', ints.designCad?.cadBomPath);
   setVal('intApiBaseUrl', ints.runtime?.apiBaseUrl);
@@ -1854,6 +1860,12 @@ els.saveSettingsBtn.addEventListener('click', async () => {
       source: {
         githubRepo: getVal('intGithubRepo'),
         gitlabRepo: getVal('intGitlabRepo'),
+        bitbucketRepo: getVal('intBitbucketRepo'),
+        postmanCollectionId: getVal('intPostmanCollectionId'),
+      },
+      docs: {
+        notionPageId: getVal('intNotionPageId'),
+        confluenceBaseUrl: getVal('intConfluenceBaseUrl'),
       },
       trackers: {
         jiraBaseUrl: getVal('intJiraBaseUrl'),
@@ -1865,6 +1877,8 @@ els.saveSettingsBtn.addEventListener('click', async () => {
       },
       designCad: {
         figmaFileKey: getVal('intFigmaKey'),
+        onshapeDocId: getVal('intOnshapeDocId'),
+        altiumProjectId: getVal('intAltiumProjectId'),
         diagramPath: getVal('intDiagramPath'),
         cadBomPath: getVal('intCadBomPath'),
       },

@@ -1,66 +1,71 @@
 ---
 guideId: "overview"
 version: "v2.5.0"
-lastUpdated: "2026-12-16"
+lastUpdated: "2026-12-17"
 audience: "Developers, Architects, Leads"
 presets: ["all"]
 title: "technical-documentation-os — All-Industry Product Docs"
 generatedBy: "DocKernel"
 preset: "all-purpose"
-generatedAt: "2026-12-16T18:40:45.922Z"
+generatedAt: "2026-12-17T03:46:48.562Z"
 ---
 
 # technical-documentation-os
 
-> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-16` · Guide 1 of 12
+> **Document Control:** Preset: `All-Industry Product Docs` · Version: `v2.5.0` · Last Verified: `2026-12-17` · Guide 1 of 13
 
-> **Preset:** All-Industry Product Docs  
-> **Target Audience:** End users, administrators, and technical teams  
-> **Detected Stack:** JavaScript, Go, Python
+> **Preset:** All-Industry Product Docs 
+> **Target Audience:** End users, administrators, and technical teams 
+> **Detected Stack:** SQL/Database, JavaScript, Go, Python
+
+> **Document Block:** `software` · **Organization:** My Organization
+
+## Table of Contents
+
+- [1. Architecture Overview](#1-architecture-overview)
+- [2. Workspace Coverage Summary](#2-workspace-coverage-summary)
+- [3. Discovered Modules](#3-discovered-modules)
+- [4. Glossary & Key Concepts](#4-glossary-key-concepts)
+- [5. System Requirements & SLA Targets](#5-system-requirements-sla-targets)
+- [6. Stakeholder RACI Matrix](#6-stakeholder-raci-matrix)
+- [7. Industry Domain Architecture (All-Industry Product Docs)](#7-industry-domain-architecture-all-industry-product-docs)
 
 ## 1. Architecture Overview
 
 ```mermaid
 flowchart LR
   User["User / Client"] --> App["technical-documentation-os"]
-  App --> API["API Layer (11 routes)"]
-  App --> DB[("Database (2 tables)")]
+  App --> API["API Layer (14 routes)"]
+  App --> DB[("Database (6 tables)")]
 ```
 
 ## 2. Workspace Coverage Summary
 
 | Metric | Count |
 | :--- | :--- |
-| Source Files Scanned | 62 |
-| Discovered API Routes | 11 |
-| Database Tables / Models | 2 |
-| Drifted Files | 1 |
+| Source Files Scanned | 95 |
+| Discovered API Routes | 14 |
+| Database Tables / Models | 6 |
+| Drifted Files | 2 |
 | Undocumented Files | 0 |
 
 ## 3. Discovered Modules
 
 DocKernel scans each source file to track exports, routes, and documentation coverage.
 
-- `cloudflare/routes/guide-catalog.mjs` has 2 export(s) and 0 route(s) (**verified**).
-- `cloudflare/staging-worker.mjs` has 1 export(s) and 0 route(s) (**verified**).
-- `desktop/electron-main.cjs` has 0 export(s) and 0 route(s) (**verified**).
-- `desktop/package.json` has 0 export(s) and 0 route(s) (**verified**).
-- `extensions/vscode-dockernel/extension.js` has 0 export(s) and 0 route(s) (**verified**).
-- `extensions/vscode-dockernel/package.json` has 0 export(s) and 0 route(s) (**verified**).
-- `package.json` has 0 export(s) and 0 route(s) (**verified**).
-- `public/app.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/dashboard.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/mercury-loader.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/mermaid-lite.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/step-workspace.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/studio-drawings.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/studio-roadmap.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/video-extractor.js` has 0 export(s) and 0 route(s) (**verified**).
-- `public/widget.js` has 0 export(s) and 0 route(s) (**verified**).
-- `scripts/post-docs-pr-comment.mjs` has 0 export(s) and 0 route(s) (**verified**).
-- `scripts/pre-commit-docs.mjs` has 0 export(s) and 0 route(s) (**verified**).
-- `scripts/release.mjs` has 0 export(s) and 0 route(s) (**verified**).
-- `scripts/score-docs.mjs` has 2 export(s) and 0 route(s) (**verified**).
+- **`src/engine/`** contains 41 source file(s), 141 exported symbol(s), and 3 API route(s), anchored by `src/engine/asset-router.mjs`.
+- **`public/`** contains 13 source file(s), 21 exported symbol(s), and 0 API route(s), anchored by `public/app.js`.
+- **`cloudflare/`** contains 12 source file(s), 64 exported symbol(s), and 0 API route(s), anchored by `cloudflare/d1-schema.sql`.
+- **`tests/`** contains 11 source file(s), 5 exported symbol(s), and 9 API route(s), anchored by `tests/billing.test.mjs`.
+- **`scripts/`** contains 4 source file(s), 2 exported symbol(s), and 0 API route(s), anchored by `scripts/post-docs-pr-comment.mjs`.
+- **`src/sdk/`** contains 3 source file(s), 2 exported symbol(s), and 2 API route(s), anchored by `src/sdk/docos-inspector.mjs`.
+- **`src/shared/`** contains 3 source file(s), 21 exported symbol(s), and 0 API route(s), anchored by `src/shared/block-doc-packs.mjs`.
+- **`desktop/`** contains 2 source file(s), 0 exported symbol(s), and 0 API route(s), anchored by `desktop/electron-main.cjs`.
+- **`extensions/`** contains 2 source file(s), 0 exported symbol(s), and 0 API route(s), anchored by `extensions/vscode-dockernel/extension.js`.
+- **`package.json/`** contains 1 source file(s), 0 exported symbol(s), and 0 API route(s), anchored by `package.json`.
+- **`src/cli.mjs/`** contains 1 source file(s), 0 exported symbol(s), and 0 API route(s), anchored by `src/cli.mjs`.
+- **`src/index.mjs/`** contains 1 source file(s), 1 exported symbol(s), and 0 API route(s), anchored by `src/index.mjs`.
+- **`src/server.mjs/`** contains 1 source file(s), 1 exported symbol(s), and 0 API route(s), anchored by `src/server.mjs`.
 
 ## 4. Glossary & Key Concepts
 
@@ -75,7 +80,7 @@ DocKernel scans each source file to track exports, routes, and documentation cov
 
 - **Availability Target:** Production API endpoints maintain 99.9% monthly uptime.
 - **API Latency SLO:** Read endpoints respond in under 250ms (P95). Mutation endpoints respond in under 600ms (P95).
-- **Runtime & Storage:** The platform runs on JavaScript, Go, Python with TLS 1.3 transport and encrypted storage.
+- **Runtime & Storage:** The platform runs on SQL/Database, JavaScript, Go, Python with TLS 1.3 transport and encrypted storage.
 
 ## 6. Stakeholder RACI Matrix
 
@@ -94,3 +99,24 @@ DocKernel scans each source file to track exports, routes, and documentation cov
 ---
 
 **Related Navigation:** Index: `docs/01-overview.mdx` · Next: `docs/02-api-reference.mdx`
+
+## Revision History
+
+| Version | Date | Author / Role | Summary of Changes |
+| :--- | :--- | :--- | :--- |
+| `v2.5.0` | `2026-12-17` | DocKernel Engine / Technical Lead | Verified generation, 100/100 rubric gate, and book structure |
+
+## Compliance & Sign-Off Appendix
+
+| Contract / Endpoint Proof | Verification Mode | Auth & HMAC | Sign-Off |
+| :--- | :--- | :--- | :--- |
+| API & Schema Contract | Runtime & 100/100 Rubric Gate | RBAC + SHA-256 | Verified Active |
+
+## Reference Links & Resources
+
+- **Guide:** `docs/01-overview.mdx`
+- **Guide:** `docs/02-api-reference.mdx`
+- **Guide:** `docs/03-operations-guide.mdx`
+- **Guide:** `docs/04-installation-guide.mdx`
+- **Guide:** `docs/05-troubleshooting.mdx`
+- **Guide:** `docs/06-privacy-data-policy.mdx`

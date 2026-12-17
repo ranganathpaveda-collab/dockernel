@@ -247,9 +247,14 @@
         <button type="button" id="dkBtnGenBlockPack" class="btn btn-sm btn-emerald">Generate Pack</button>
         <select id="dkPullPlatformSelect" aria-label="Remote Platform" style="padding:4px 7px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11.5px;">
           <option value="github">GitHub Repo</option>
+          <option value="gitlab">GitLab Repo</option>
+          <option value="bitbucket">Bitbucket Repo</option>
+          <option value="postman">Postman Collection</option>
           <option value="figma">Figma File</option>
           <option value="notion">Notion Page</option>
           <option value="confluence">Confluence Page</option>
+          <option value="onshape">Onshape CAD</option>
+          <option value="altium">Altium 365 / Nexar</option>
         </select>
         <button type="button" id="dkBtnPullPlatform" class="btn btn-sm btn-primary">Pull Platform</button>
       </div>
@@ -646,6 +651,32 @@
               <button type="button" id="dkBtnOpenSelectDocsFromPlan" class="btn btn-sm">Customize Guides &amp; Images</button>
             </div>
           </div>
+          <div id="dkOutputDestinationMatrixCard" style="margin-top:10px;padding:10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(16,185,129,0.35);font-size:11.5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <strong style="color:#6ee7b7;">Output Formats &amp; Destination Matrix</strong>
+              <span class="pill" style="font-size:10px;">Portal · Codebase · DB · Domain</span>
+            </div>
+            <div id="dkOutputFormatsCheckboxes" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+              <select id="dkOutputTargetSelect" aria-label="Output Destination" style="padding:4px 7px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;">
+                <option value="client-portal">Client Workspace Portal (/portal)</option>
+                <option value="github">Own Codebase — GitHub Repo</option>
+                <option value="gitlab">Own Codebase — GitLab Repo</option>
+                <option value="bitbucket">Own Codebase — Bitbucket Repo</option>
+                <option value="notion">Notion Workspace</option>
+                <option value="confluence">Confluence Space</option>
+                <option value="custom-domain">Own Domain / Custom URL</option>
+                <option value="database-webhook">Own Database / RAG / Webhook</option>
+              </select>
+              <input id="dkOutputTargetDest" type="text" placeholder="owner/repo or https://docs.yourdomain.com" aria-label="Target Destination" style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:11px;" />
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#cbd5e1;"><input type="checkbox" id="dkOutputTargetEnabled" checked /> Enable Target</label>
+              <button type="button" id="dkBtnSaveOutputMatrix" class="btn btn-sm btn-primary">Save Output Matrix</button>
+              <button type="button" id="dkBtnDispatchOutputs" class="btn btn-sm btn-emerald">Dispatch Outputs</button>
+              <span id="dkOutputMatrixStatus" style="font-size:11px;color:#94a3b8;"></span>
+            </div>
+          </div>
           <div id="docPlanResultList" style="margin-top:8px;max-height:260px;overflow:auto;"></div>
         </div>
 
@@ -927,6 +958,10 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <label style="font-size:12px;">GitHub Repository<input id="intGithubRepo" type="text" placeholder="org/repo" /></label>
               <label style="font-size:12px;">GitLab Repository<input id="intGitlabRepo" type="text" placeholder="group/project" /></label>
+              <label style="font-size:12px;">Bitbucket Repository<input id="intBitbucketRepo" type="text" placeholder="workspace/repo" /></label>
+              <label style="font-size:12px;">Postman Collection ID<input id="intPostmanCollectionId" type="text" placeholder="col_123456" /></label>
+              <label style="font-size:12px;">Notion Page ID<input id="intNotionPageId" type="text" placeholder="page-uuid" /></label>
+              <label style="font-size:12px;">Confluence Base URL<input id="intConfluenceBaseUrl" type="url" placeholder="https://company.atlassian.net" /></label>
             </div>
           </div>
           <div class="dk-int-group">
@@ -952,6 +987,8 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <label style="font-size:12px;">Figma File Key<input id="intFigmaKey" type="text" placeholder="AbCdEf123456" /></label>
               <label style="font-size:12px;">Mermaid / Excalidraw / Draw.io Path<input id="intDiagramPath" type="text" placeholder="docs/diagrams" /></label>
+              <label style="font-size:12px;">Onshape Document ID<input id="intOnshapeDocId" type="text" placeholder="doc_123456" /></label>
+              <label style="font-size:12px;">Altium 365 / Nexar Project ID<input id="intAltiumProjectId" type="text" placeholder="proj_123456" /></label>
               <label style="font-size:12px;grid-column:1 / -1;">KiCad / BOM / Gerber Path<input id="intCadBomPath" type="text" placeholder="hardware/bom.csv" /></label>
             </div>
           </div>
@@ -1424,6 +1461,26 @@
         const key = window.prompt('Figma File Key (or leave blank to use workspace Settings):', '');
         if (key === null) return;
         if (key.trim()) payload.figmaFileKey = key.trim();
+      } else if (provider === 'gitlab') {
+        const proj = window.prompt('GitLab project path (group/repo, or leave blank to use workspace Settings):', '');
+        if (proj === null) return;
+        if (proj.trim()) payload.gitlabProject = proj.trim();
+      } else if (provider === 'bitbucket') {
+        const repo = window.prompt('Bitbucket repository (workspace/repo, or leave blank to use workspace Settings):', '');
+        if (repo === null) return;
+        if (repo.trim()) payload.bitbucketRepo = repo.trim();
+      } else if (provider === 'postman') {
+        const colId = window.prompt('Postman Collection ID:', '');
+        if (!colId || !colId.trim()) return;
+        payload.collectionId = colId.trim();
+      } else if (provider === 'onshape') {
+        const docId = window.prompt('Onshape Document ID:', '');
+        if (!docId || !docId.trim()) return;
+        payload.documentId = docId.trim();
+      } else if (provider === 'altium') {
+        const projId = window.prompt('Altium 365 / Nexar Project ID:', '');
+        if (!projId || !projId.trim()) return;
+        payload.projectId = projId.trim();
       } else if (provider === 'notion' || provider === 'confluence') {
         const pageId = window.prompt(`${provider.toUpperCase()} Page ID:`, '');
         if (!pageId || !pageId.trim()) return;
@@ -1457,9 +1514,11 @@
       if (packSel) {
         packSel.innerHTML = packs.map((p) => `<option value="${p.id}">${p.title}</option>`).join('');
       }
-      const platforms = getBlockPlatforms(activeBlock);
+      const rawPlatforms = getBlockPlatforms(activeBlock);
+      const platforms = Array.from(new Map(rawPlatforms.map((pl) => [pl.id, pl])).values());
       if (pullSel) {
-        pullSel.innerHTML = platforms.map((pl) => `<option value="${pl.id}">${pl.label}</option>`).join('');
+        const pullOnly = platforms.filter((pl) => pl.action === 'pull');
+        pullSel.innerHTML = (pullOnly.length ? pullOnly : platforms).map((pl) => `<option value="${pl.id}">${pl.label}</option>`).join('');
       }
       const tag = document.getElementById('dkRightBlockTag');
       if (tag) tag.textContent = activeBlock;
@@ -1475,6 +1534,83 @@
       }
     }
     syncPackOptions();
+
+    (function wireOutputDestinationMatrix() {
+      const box = document.getElementById('dkOutputFormatsCheckboxes');
+      const sel = document.getElementById('dkOutputTargetSelect');
+      const destInput = document.getElementById('dkOutputTargetDest');
+      const enabledCb = document.getElementById('dkOutputTargetEnabled');
+      const statusEl = document.getElementById('dkOutputMatrixStatus');
+      const wsSlug = new URLSearchParams(location.search).get('ws') || 'default';
+      let cachedMatrix = null;
+
+      async function loadMatrix() {
+        try {
+          const r = await fetch(`/api/workspace/output-targets?ws=${encodeURIComponent(wsSlug)}`);
+          const data = await r.json().catch(() => ({}));
+          if (!data?.ok) return;
+          cachedMatrix = data;
+          if (box) {
+            const enabledSet = new Set(data.enabledFormats || []);
+            box.innerHTML = '';
+            (data.formatsCatalog || []).forEach((fmt) => {
+              const lbl = document.createElement('label');
+              lbl.style.cssText = 'display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:#e2e8f0;background:#0f172a;padding:2px 6px;border-radius:6px;border:1px solid #334155;';
+              const cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.className = 'dk-out-fmt-cb';
+              cb.value = fmt.id;
+              cb.checked = enabledSet.has(fmt.id);
+              lbl.appendChild(cb);
+              lbl.appendChild(document.createTextNode(fmt.id));
+              box.appendChild(lbl);
+            });
+          }
+          syncTargetFields();
+        } catch {}
+      }
+
+      function syncTargetFields() {
+        if (!cachedMatrix || !sel) return;
+        const t = cachedMatrix.targets?.[sel.value] || {};
+        if (destInput) destInput.value = t.destination || (sel.value === 'custom-domain' ? (cachedMatrix.customDomainUrl || '') : '');
+        if (enabledCb) enabledCb.checked = sel.value === 'client-portal' ? t.enabled !== false : Boolean(t.enabled);
+      }
+
+      sel?.addEventListener('change', syncTargetFields);
+
+      document.getElementById('dkBtnSaveOutputMatrix')?.addEventListener('click', async () => {
+        const enabledFormats = Array.from(document.querySelectorAll('.dk-out-fmt-cb:checked')).map((c) => c.value);
+        const tid = sel?.value || 'client-portal';
+        const dest = (destInput?.value || '').trim();
+        const body = {
+          wsSlug,
+          enabledFormats,
+          ...(tid === 'custom-domain' && dest ? { customDomainUrl: dest } : {}),
+          targets: { [tid]: { enabled: Boolean(enabledCb?.checked), destination: dest, formats: enabledFormats } },
+        };
+        const r = await fetch('/api/workspace/output-targets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': document.getElementById('dkStudioRoleSelect')?.value || 'Technical Writer' },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (statusEl) statusEl.textContent = r.ok && data?.ok ? `Saved ${tid} & ${enabledFormats.length} formats` : (data?.error || 'Save failed');
+        if (r.ok && data?.ok) cachedMatrix = { ...cachedMatrix, ...data };
+      });
+
+      document.getElementById('dkBtnDispatchOutputs')?.addEventListener('click', async () => {
+        const r = await fetch('/api/workspace/output-targets/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-dockernel-role': document.getElementById('dkStudioRoleSelect')?.value || 'Technical Writer' },
+          body: JSON.stringify({ wsSlug }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (statusEl) statusEl.textContent = r.ok && data?.ok ? `Dispatched to ${data.dispatched} enabled target(s)` : (data?.error || 'Dispatch failed');
+      });
+
+      loadMatrix();
+    })();
     blockSel?.addEventListener('change', syncPackOptions);
 
     document.getElementById('dkBtnGenRecommendedPlan')?.addEventListener('click', () => {

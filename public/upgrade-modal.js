@@ -57,15 +57,31 @@
                 <option value="INR">INR (₹) + 18% GST — Razorpay UPI / Card</option>
               </select>
             </label>
+            <label class="dk-upgrade-field">
+              <span>Billing Country (Tax Jurisdiction)</span>
+              <select id="dkUpCountry">
+                <option value="US">United States (+8.25% Sales Tax)</option>
+                <option value="IN">India (+18% GST · SAC 998314)</option>
+                <option value="GB">United Kingdom (+20% UK VAT)</option>
+                <option value="DE">Germany (+19% EU VAT)</option>
+                <option value="FR">France (+20% EU VAT)</option>
+                <option value="NL">Netherlands (+21% EU VAT)</option>
+                <option value="SG">Singapore (+9% GST)</option>
+                <option value="AU">Australia (+10% GST)</option>
+                <option value="AE">UAE (+5% VAT)</option>
+                <option value="CA">Canada (+13% HST)</option>
+                <option value="ROW">Rest of World / B2B Reverse Charge (0%)</option>
+              </select>
+            </label>
           </div>
           <label class="dk-upgrade-field" id="dkUpGstinWrap">
-            <span>GSTIN (Optional for 18% ITC, SAC 998314)</span>
-            <input id="dkUpGstin" type="text" maxlength="20" placeholder="e.g. 29ABCDE1234F1Z5" />
+            <span>Tax ID / GSTIN / VAT ID (Optional for Tax Invoice)</span>
+            <input id="dkUpGstin" type="text" maxlength="20" placeholder="e.g. 29ABCDE1234F1Z5 or EU VAT ID" />
           </label>
           <div class="dk-upgrade-summary" id="dkUpSummary">
-            <div class="dk-up-row"><span>Subtotal</span><strong id="dkUpSubtotal">$297.00</strong></div>
-            <div class="dk-up-row" id="dkUpGstRow"><span>GST (18% · SAC 998314)</span><strong id="dkUpGst">$0.00</strong></div>
-            <div class="dk-up-row dk-up-total"><span>Total Due</span><strong id="dkUpTotal">$297.00</strong></div>
+            <div class="dk-up-row"><span>Base Subtotal</span><strong id="dkUpSubtotal">$297.00</strong></div>
+            <div class="dk-up-row" id="dkUpGstRow"><span id="dkUpTaxLabel">Tax (0%)</span><strong id="dkUpGst">$0.00</strong></div>
+            <div class="dk-up-row dk-up-total"><span>Final Net Pay</span><strong id="dkUpTotal">$297.00</strong></div>
           </div>
           <div id="dkUpStatus" class="dk-up-status" aria-live="polite"></div>
         </div>
@@ -88,7 +104,7 @@
       const inp = document.getElementById('dkUpSeats');
       if (inp) { inp.value = String(Math.max(1, Number(inp.value || 1) + 1)); recalcSummary(); }
     });
-    for (const id of ['dkUpPlan', 'dkUpSeats', 'dkUpCycle', 'dkUpCurrency']) {
+    for (const id of ['dkUpPlan', 'dkUpSeats', 'dkUpCycle', 'dkUpCurrency', 'dkUpCountry']) {
       document.getElementById(id)?.addEventListener('change', recalcSummary);
       document.getElementById(id)?.addEventListener('input', recalcSummary);
     }
@@ -96,28 +112,48 @@
     recalcSummary();
   }
 
+  const COUNTRY_RATES = {
+    IN: { rate: 0.18, label: 'India GST (18% · SAC 998314)' },
+    GB: { rate: 0.20, label: 'UK VAT (20%)' },
+    DE: { rate: 0.19, label: 'EU VAT (19%)' },
+    FR: { rate: 0.20, label: 'EU VAT (20%)' },
+    NL: { rate: 0.21, label: 'EU VAT (21%)' },
+    SG: { rate: 0.09, label: 'Singapore GST (9%)' },
+    AU: { rate: 0.10, label: 'Australia GST (10%)' },
+    AE: { rate: 0.05, label: 'UAE VAT (5%)' },
+    CA: { rate: 0.13, label: 'Canada HST (13%)' },
+    US: { rate: 0.0825, label: 'US Sales Tax (8.25%)' },
+    ROW: { rate: 0, label: 'Export / Reverse Charge (0%)' },
+  };
+
   function recalcSummary() {
     const plan = document.getElementById('dkUpPlan')?.value || 'pro';
     const seats = Math.max(1, Math.floor(Number(document.getElementById('dkUpSeats')?.value || 1)));
     const cycle = document.getElementById('dkUpCycle')?.value === 'annual' ? 'annual' : 'monthly';
     const currency = document.getElementById('dkUpCurrency')?.value === 'INR' ? 'INR' : 'USD';
+    const countryEl = document.getElementById('dkUpCountry');
+    const cc = String(countryEl?.value || (currency === 'INR' ? 'IN' : 'US')).toUpperCase();
+    const taxCfg = COUNTRY_RATES[cc] || COUNTRY_RATES.ROW;
     const rate = PLAN_RATES[plan] || PLAN_RATES.pro;
     const unit = currency === 'INR' ? rate.inr : rate.usd;
     const months = cycle === 'annual' ? 12 : 1;
     const raw = unit * seats * months;
     const subtotal = cycle === 'annual' ? raw - Math.round(raw * 0.2) : raw;
-    const gst = currency === 'INR' ? Math.round(subtotal * 0.18) : 0;
-    const total = subtotal + gst;
+    const taxRate = currency === 'INR' && cc === 'IN' ? 0.18 : taxCfg.rate;
+    const tax = currency === 'INR' ? Math.round(subtotal * taxRate) : Math.round(subtotal * taxRate * 100) / 100;
+    const total = Math.round((subtotal + tax) * 100) / 100;
     const sym = currency === 'INR' ? '₹' : '$';
-    const fmt = (n) => currency === 'INR' ? `${sym}${n.toLocaleString('en-IN')}` : `${sym}${n.toLocaleString('en-US')}.00`;
+    const fmt = (n) => currency === 'INR' ? `${sym}${Math.round(n).toLocaleString('en-IN')}` : `${sym}${Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const subEl = document.getElementById('dkUpSubtotal');
     const gstEl = document.getElementById('dkUpGst');
+    const taxLbl = document.getElementById('dkUpTaxLabel');
     const totEl = document.getElementById('dkUpTotal');
     const gstRow = document.getElementById('dkUpGstRow');
     if (subEl) subEl.textContent = fmt(subtotal);
-    if (gstEl) gstEl.textContent = fmt(gst);
+    if (gstEl) gstEl.textContent = fmt(tax);
+    if (taxLbl) taxLbl.textContent = taxCfg.label;
     if (totEl) totEl.textContent = fmt(total);
-    if (gstRow) gstRow.style.display = currency === 'INR' ? 'flex' : 'none';
+    if (gstRow) gstRow.style.display = 'flex';
   }
 
   async function runCheckout() {
@@ -129,6 +165,7 @@
     const seats = Math.max(1, Math.floor(Number(document.getElementById('dkUpSeats')?.value || 1)));
     const billingCycle = document.getElementById('dkUpCycle')?.value || 'monthly';
     const currency = document.getElementById('dkUpCurrency')?.value || 'USD';
+    const countryCode = document.getElementById('dkUpCountry')?.value || (currency === 'INR' ? 'IN' : 'US');
     const gstin = document.getElementById('dkUpGstin')?.value || '';
     if (btn) btn.disabled = true;
     if (statusEl) statusEl.textContent = 'Creating secure checkout session...';
@@ -136,7 +173,7 @@
       const res = await fetch('/api/billing/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ wsSlug, plan, seats, billingCycle, currency, gstin }),
+        body: JSON.stringify({ wsSlug, plan, seats, billingCycle, currency, countryCode, gstin }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {

@@ -368,7 +368,8 @@ input:focus, select:focus, textarea:focus {
   font-size: 12px;
   color: var(--text);
   cursor: pointer;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: break-word;
   border: 1px solid transparent;
 }
 .item-list li:hover { background: var(--panel-alt); }

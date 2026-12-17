@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { loadDocosIndex, saveDocosIndex } from './scanner.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
 import { getRegionalComplianceProfile } from './regional-compliance.mjs';
-import { CANONICAL_GUIDE_CATALOG } from '../shared/editorial-rubric.mjs';
+import { CANONICAL_GUIDE_CATALOG, autoFormatAndFixDoc } from '../shared/editorial-rubric.mjs';
 import { applyStyleMemory } from '../shared/learning-loop.mjs';
 import { classifyAssetIntent, renderAssetMarkerBlock } from './asset-router.mjs';
 
@@ -1243,6 +1243,11 @@ Include a Mermaid flowchart diagram and clear setup/usage guidance.`;
     if (!f.content.includes('**Related Navigation:**')) {
       f.content = f.content.trimEnd() + navFooter;
     }
+    f.content = autoFormatAndFixDoc(f.content, {
+      docBlock: options.productType || (scan.hardwareSignals?.isHardware ? 'hardware' : 'software'),
+      clientName: policy.orgName || projectName,
+      siblingLinks: generatedFiles.map((g) => g.relPath),
+    });
   }
 
   let diskStyleRules = [];

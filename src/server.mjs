@@ -25,6 +25,9 @@ import { probeInspector } from './sdk/docos-inspector.mjs';
 import { redactSensitiveData } from './engine/redactor.mjs';
 import { validateHttpsBaseUrl } from '../cloudflare/routes/tickets.mjs';
 import { pullPlatformContent } from '../cloudflare/routes/pull.mjs';
+import { getWorkspaceOutputTargets, saveWorkspaceOutputTargets, dispatchWorkspaceOutputs } from '../cloudflare/routes/output-integrations.mjs';
+import { autoFormatAndFixDoc, auditDocumentHygiene, evaluateEditorialRubric } from './shared/editorial-rubric.mjs';
+import { translateGuideContent } from '../cloudflare/routes/translate.mjs';
 import { sanitizeGatewayForResponse, saveOrgPaymentGateway, createOrgClientCheckout } from '../cloudflare/routes/client-billing-byok.mjs';
 import { verifyDocClaims, detectCrossGuideContradictions, buildSurgicalDiffPreview } from './engine/claim-verifier.mjs';
 import { buildOpenApi31Spec, buildJsonSchemaBundle, buildRetrievalChunksJsonl, buildFrameworkConfig } from './engine/spec-exporter.mjs';
@@ -977,6 +980,68 @@ export function createStudioServer(rootOrOpts = process.cwd()) {
       if (pathname === '/api/integrations/pull' && req.method === 'POST') {
         const body = await readJsonBody(req);
         const out = await pullPlatformContent({ provider: body.provider, body });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/workspace/output-targets' && req.method === 'GET') {
+        const wsSlug = String(reqUrl.searchParams.get('ws') || 'default');
+        const memStore = (globalThis.__dkLocalOutputTargets ||= new Map());
+        const out = await getWorkspaceOutputTargets({
+          wsSlug,
+          kvGetJson: async (_e, k, d) => memStore.get(k) ?? d,
+          clientView: reqUrl.searchParams.get('clientView') === '1',
+        });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/workspace/output-targets' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const wsSlug = String(body.wsSlug || reqUrl.searchParams.get('ws') || 'default');
+        const memStore = (globalThis.__dkLocalOutputTargets ||= new Map());
+        const out = await saveWorkspaceOutputTargets({
+          wsSlug,
+          body,
+          kvGetJson: async (_e, k, d) => memStore.get(k) ?? d,
+          kvPutJson: async (_e, k, v) => { memStore.set(k, v); },
+        });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/workspace/output-targets/dispatch' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const wsSlug = String(body.wsSlug || reqUrl.searchParams.get('ws') || 'default');
+        const memStore = (globalThis.__dkLocalOutputTargets ||= new Map());
+        const out = await dispatchWorkspaceOutputs({
+          wsSlug,
+          body,
+          kvGetJson: async (_e, k, d) => memStore.get(k) ?? d,
+          kvPutJson: async (_e, k, v) => { memStore.set(k, v); },
+        });
+        return sendJson(res, out.status, out.payload);
+      }
+
+      if (pathname === '/api/workspace/auto-qa' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const file = String(body.file || 'docs/01-overview.mdx');
+        const fixedMdx = autoFormatAndFixDoc(String(body.content || ''), {
+          docBlock: body.docBlock || 'software',
+          clientName: body.clientName || '',
+          liveUrl: body.liveUrl || '',
+        });
+        const hygiene = auditDocumentHygiene(fixedMdx);
+        const rubric = evaluateEditorialRubric(file, fixedMdx);
+        return sendJson(res, 200, {
+          ok: true,
+          file,
+          fixedMdx,
+          hygiene,
+          rubric: { totalScore: rubric.totalScore, status: rubric.status, missingSections: rubric.missingSections, fkGrade: rubric.fkGrade },
+        });
+      }
+
+      if (pathname === '/api/workspace/translate' && req.method === 'POST') {
+        const body = await readJsonBody(req);
+        const out = await translateGuideContent({ content: body.content || '', targetLang: body.targetLang || 'en' });
         return sendJson(res, out.status, out.payload);
       }
 

@@ -53,11 +53,26 @@ export function getPlanConfig(planId = 'trial') {
   return PLAN_MATRIX[key] || PLAN_MATRIX.trial;
 }
 
+export const COUNTRY_TAX_MATRIX = {
+  IN: { label: 'India (18% GST)', rate: 0.18, taxName: 'GST (18% · SAC 998314)' },
+  GB: { label: 'United Kingdom (20% VAT)', rate: 0.20, taxName: 'UK VAT (20%)' },
+  DE: { label: 'Germany (19% VAT)', rate: 0.19, taxName: 'EU VAT (19%)' },
+  FR: { label: 'France (20% VAT)', rate: 0.20, taxName: 'EU VAT (20%)' },
+  NL: { label: 'Netherlands (21% VAT)', rate: 0.21, taxName: 'EU VAT (21%)' },
+  SG: { label: 'Singapore (9% GST)', rate: 0.09, taxName: 'SG GST (9%)' },
+  AU: { label: 'Australia (10% GST)', rate: 0.10, taxName: 'AU GST (10%)' },
+  AE: { label: 'UAE (5% VAT)', rate: 0.05, taxName: 'UAE VAT (5%)' },
+  CA: { label: 'Canada (13% HST)', rate: 0.13, taxName: 'CA HST (13%)' },
+  US: { label: 'United States (8.25% Sales Tax)', rate: 0.0825, taxName: 'US Sales Tax (8.25%)' },
+  ROW: { label: 'Rest of World / B2B Reverse Charge (0%)', rate: 0, taxName: 'Export / Reverse Charge (0%)' },
+};
+
 export function calculatePricingBreakdown({
   plan = 'starter',
   seats = 1,
   billingCycle = 'monthly',
   currency = 'USD',
+  countryCode = '',
   gstin = '',
   intraState = false,
 } = {}) {
@@ -76,11 +91,15 @@ export function calculatePricingBreakdown({
   const discountAmount = Math.round(rawSubtotal * discountRate);
   const subtotal = rawSubtotal - discountAmount;
 
+  const cc = String(countryCode || (cur === 'INR' ? 'IN' : 'ROW')).toUpperCase();
+  const taxCfg = COUNTRY_TAX_MATRIX[cc] || COUNTRY_TAX_MATRIX.ROW;
+
   if (cur === 'INR') {
-    const gstAmount = Math.round(subtotal * 0.18);
-    const cgst = intraState ? Math.round(gstAmount / 2) : 0;
-    const sgst = intraState ? gstAmount - cgst : 0;
-    const igst = intraState ? 0 : gstAmount;
+    const rate = cc === 'IN' ? 0.18 : taxCfg.rate;
+    const gstAmount = Math.round(subtotal * rate);
+    const cgst = intraState && cc === 'IN' ? Math.round(gstAmount / 2) : 0;
+    const sgst = intraState && cc === 'IN' ? gstAmount - cgst : 0;
+    const igst = intraState && cc === 'IN' ? 0 : gstAmount;
     const totalAmount = subtotal + gstAmount;
     return {
       ok: true,
@@ -89,8 +108,10 @@ export function calculatePricingBreakdown({
       seats: seatCount,
       billingCycle: cycle,
       currency: 'INR',
+      countryCode: cc,
+      taxLabel: cc === 'IN' ? 'GST (18% · SAC 998314)' : taxCfg.taxName,
       sacCode: '998314',
-      gstRate: 0.18,
+      gstRate: rate,
       gstin: String(gstin || '').trim().toUpperCase().slice(0, 20),
       unitMonthly,
       months,
@@ -106,6 +127,8 @@ export function calculatePricingBreakdown({
     };
   }
 
+  const taxAmount = Math.round(subtotal * taxCfg.rate * 100) / 100;
+  const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
   return {
     ok: true,
     plan: cleanPlan,
@@ -113,20 +136,22 @@ export function calculatePricingBreakdown({
     seats: seatCount,
     billingCycle: cycle,
     currency: 'USD',
+    countryCode: cc,
+    taxLabel: taxCfg.taxName,
     sacCode: '998314',
-    gstRate: 0,
+    gstRate: taxCfg.rate,
     gstin: String(gstin || '').trim().toUpperCase().slice(0, 20),
     unitMonthly,
     months,
     discountRate,
     discountAmount,
     subtotal,
-    gstAmount: 0,
+    gstAmount: taxAmount,
     cgst: 0,
     sgst: 0,
     igst: 0,
-    totalAmount: subtotal,
-    amountMinor: Math.round(subtotal * 100),
+    totalAmount,
+    amountMinor: Math.round(totalAmount * 100),
   };
 }
 
@@ -195,6 +220,7 @@ export async function createCheckoutSession({ body = {}, env = {}, kvGetJson, kv
     seats: body.seats || 1,
     billingCycle: body.billingCycle || 'monthly',
     currency: body.currency || 'USD',
+    countryCode: body.countryCode || '',
     gstin: body.gstin || '',
     intraState: Boolean(body.intraState),
   });

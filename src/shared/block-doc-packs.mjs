@@ -3,6 +3,7 @@
  * Modes: "sync" (code/URL), "upload" (CSV/JSON/MD/notes), "scratch" (custom spec)
  */
 import { applyStyleMemory } from './learning-loop.mjs';
+import { autoFormatAndFixDoc } from './editorial-rubric.mjs';
 
 export const BLOCK_DOC_PACKS = {
   software: [
@@ -197,7 +198,8 @@ export function buildBlockPackMdx({
   }
 
   const rawMdx = `---\ntitle: "${title.replace(/"/g, '\\"')}"\nguideId: "${pack.guideId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "${cleanClient.replace(/"/g, '\\"')} (${industry})"\npresets: ["${industry}"]\ndocBlock: "${docBlock}"\npackId: "${pack.id}"\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document | ${escCell(title)} |\n| Client / Org | ${escCell(cleanClient)} |\n| Doc Block | ${escCell(docBlock)} |\n| Industry | ${escCell(industry)} |\n| Input Mode | ${escCell(mode)} |\n\n${bodySection}\n## Related Navigation\n\n- [Architecture Overview](./01-overview.mdx)\n- [Security & Compliance](./07-security-auth-compliance.mdx)\n`;
-  const mdx = applyStyleMemory(rawMdx, styleRules, { blockType: docBlock });
+  const styled = applyStyleMemory(rawMdx, styleRules, { blockType: docBlock });
+  const mdx = autoFormatAndFixDoc(styled, { docBlock, clientName: cleanClient, liveUrl: productUrl });
 
   return {
     ok: true,
@@ -214,6 +216,9 @@ export function buildBlockPackMdx({
 export const BLOCK_PLATFORM_MATRIX = {
   software: [
     { id: 'github', label: 'GitHub Repo (Code & Routes)', action: 'pull', recommendedGuides: ['overview', 'api-reference', 'installation', 'changelog'] },
+    { id: 'gitlab', label: 'GitLab Repo (Code & Routes)', action: 'pull', recommendedGuides: ['overview', 'api-reference', 'installation', 'changelog'] },
+    { id: 'bitbucket', label: 'Bitbucket Repo (Code & Routes)', action: 'pull', recommendedGuides: ['overview', 'api-reference', 'installation', 'changelog'] },
+    { id: 'postman', label: 'Postman Cloud Collection', action: 'pull', recommendedGuides: ['api-reference', 'quickstart'] },
     { id: 'upload-spec', label: 'OpenAPI / SQL / Mermaid Upload', action: 'upload', recommendedGuides: ['api-reference', 'architecture-rfc', 'privacy'] },
     { id: 'figma', label: 'Figma Design & Frames', action: 'pull', recommendedGuides: ['product-guide', 'architecture-rfc'] },
     { id: 'notion', label: 'Notion Workspace Page', action: 'pull', recommendedGuides: ['overview', 'troubleshooting'] },
@@ -221,7 +226,10 @@ export const BLOCK_PLATFORM_MATRIX = {
   ],
   hardware: [
     { id: 'upload-cad', label: 'KiCad / BOM / OpenSCAD Upload', action: 'upload', recommendedGuides: ['hardware-safety', 'installation', 'operations'] },
+    { id: 'onshape', label: 'Onshape Cloud CAD & BOM', action: 'pull', recommendedGuides: ['hardware-safety', 'installation', 'operations'] },
+    { id: 'altium', label: 'Altium 365 / Nexar ECAD', action: 'pull', recommendedGuides: ['hardware-safety', 'operations', 'troubleshooting'] },
     { id: 'github', label: 'GitHub Firmware Repo', action: 'pull', recommendedGuides: ['operations', 'troubleshooting', 'hardware-safety'] },
+    { id: 'gitlab', label: 'GitLab Firmware Repo', action: 'pull', recommendedGuides: ['operations', 'troubleshooting', 'hardware-safety'] },
     { id: 'figma', label: 'Figma HMI / Device Screens', action: 'pull', recommendedGuides: ['product-guide', 'hardware-safety'] },
   ],
   'catalog-policies': [

@@ -168,8 +168,16 @@ function renderStaticMarkdownToHtml(md) {
       out.push(`<h1>${fmt(line.slice(2))}</h1>`);
     } else if (line.startsWith('> ')) {
       flushList();
-      const cls = /VERIFIED/.test(line) ? ' class="verified"' : '';
-      out.push(`<blockquote${cls}>${fmt(line.slice(2))}</blockquote>`);
+      const body = line.slice(2);
+      const adm = body.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+      if (adm) {
+        const kind = adm[1].toLowerCase();
+        const rest = adm[2] ? fmt(adm[2]) : '';
+        out.push(`<blockquote class="admonition adm-${kind}"><strong>${adm[1].toUpperCase()}:</strong> ${rest}</blockquote>`);
+      } else {
+        const cls = /VERIFIED/.test(line) ? ' class="verified"' : '';
+        out.push(`<blockquote${cls}>${fmt(body)}</blockquote>`);
+      }
     } else if (line.startsWith('- ')) {
       if (!inList) {
         out.push('<ul>');
@@ -465,16 +473,23 @@ export async function buildPdfManualHtml({ docsDir, mdFiles, projectName, orgDis
     h3 { font-size: 11pt; color: #334155; margin: 12px 0 6px; page-break-after: avoid; }
     p, li { color: #1e293b; }
     ul { margin: 6px 0 10px 18px; padding: 0; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.5pt; page-break-inside: avoid; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; }
-    th { background: #f1f5f9; color: #0f172a; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 9.5pt; page-break-inside: avoid; break-inside: avoid; }
+    tr { page-break-inside: avoid; break-inside: avoid; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+    th { background: #eef2ff; color: #0f172a; font-weight: 700; }
+    tbody tr:nth-child(even) td { background: #f8fafc; }
+    img, svg, figure { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
+    img { border: 1px solid #cbd5e1; }
     code { background: #f1f5f9; color: #1e293b; padding: 1px 5px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 9pt; }
     .code-wrap { border: 1px solid #cbd5e1; border-radius: 7px; margin: 10px 0; overflow: hidden; page-break-inside: avoid; }
     .code-wrap .code-lang { background: #e2e8f0; color: #334155; font-size: 7.5pt; font-weight: 700; padding: 3px 9px; letter-spacing: 0.05em; }
     .code-wrap pre { margin: 0; padding: 10px 12px; background: #f8fafc; color: #0f172a; font-size: 8.5pt; white-space: pre-wrap; word-break: break-word; }
     .code-wrap pre code { background: transparent; padding: 0; }
-    blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3.5px solid #4f46e5; background: #eef2ff; border-radius: 0 6px 6px 0; }
-    blockquote.verified { border-left-color: #059669; background: #ecfdf5; }
+    blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3.5px solid #4f46e5; background: #eef2ff; border-radius: 0 6px 6px 0; page-break-inside: avoid; break-inside: avoid; }
+    blockquote.verified, blockquote.adm-tip { border-left-color: #059669; background: #ecfdf5; }
+    blockquote.adm-warning, blockquote.adm-caution { border-left-color: #dc2626; background: #fef2f2; color: #7f1d1d; }
+    blockquote.adm-important { border-left-color: #d97706; background: #fffbeb; color: #78350f; }
+    blockquote.adm-note { border-left-color: #2563eb; background: #eff6ff; color: #1e3a8a; }
     .appendix-page { page-break-before: auto; }
     .back-toc { font-size: 8.5pt; display: inline-block; margin-top: 8px; color: #4f46e5; }
   </style>

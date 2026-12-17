@@ -136,6 +136,38 @@ test('pullPlatformContent pulls GitHub/Figma and enforces SSRF + RBAC without le
     if (u.includes('api.figma.com/v1/files/')) {
       return new Response(JSON.stringify({ name: 'Acme UI', document: { children: [{ name: 'Home', children: [{ name: 'Hero', type: 'FRAME' }] }] } }), { status: 200 });
     }
+    if (u.includes('gitlab.com/api/v4/projects/')) {
+      if (u.includes('/repository/tree')) {
+        return new Response(JSON.stringify([{ name: 'src' }, { name: 'gitlab-ci.yml' }]), { status: 200 });
+      }
+      return new Response('# GitLab Service', { status: 200 });
+    }
+    if (u.includes('api.bitbucket.org/2.0/repositories/')) {
+      if (u.endsWith('/src')) {
+        return new Response(JSON.stringify({ values: [{ path: 'bitbucket-pipelines.yml' }, { path: 'app.ts' }] }), { status: 200 });
+      }
+      return new Response('# Bitbucket Service', { status: 200 });
+    }
+    if (u.includes('api.getpostman.com/collections/')) {
+      return new Response(JSON.stringify({
+        collection: {
+          info: { name: 'Payments API' },
+          item: [{ name: 'Create Charge', request: { method: 'POST', url: { raw: 'https://api.acme.com/v1/charges' } } }],
+        },
+      }), { status: 200 });
+    }
+    if (u.includes('cad.onshape.com/api/v6/documents/')) {
+      if (u.includes('/elements')) {
+        return new Response(JSON.stringify([{ id: 'el1', name: 'Chassis Part', elementType: 'PARTSTUDIO' }]), { status: 200 });
+      }
+      return new Response(JSON.stringify({ name: 'Rover Frame', defaultWorkspace: { id: 'ws1' } }), { status: 200 });
+    }
+    if (u.includes('api.nexar.com/graphql')) {
+      return new Response(JSON.stringify({ data: { desProjectById: { id: 'proj1', name: 'Motor Controller PCB', description: '4-layer BLDC driver' } } }), { status: 200 });
+    }
+    if (u.includes('cloudflare-dns.com/dns-query')) {
+      return new Response(JSON.stringify({ Answer: [{ type: 1, data: '104.18.10.10' }] }), { status: 200 });
+    }
     return new Response('{}', { status: 404 });
   };
   try {
@@ -149,8 +181,38 @@ test('pullPlatformContent pulls GitHub/Figma and enforces SSRF + RBAC without le
     assert.ok(fg.payload.extractedContent.includes('Hero'));
     assert.equal(JSON.stringify(fg.payload).includes('figd_secret_456'), false);
 
+    const gl = await pullPlatformContent({ provider: 'gitlab', body: { gitlabProject: 'acme/core-api', token: 'glpat_secret_1' } });
+    assert.equal(gl.status, 200);
+    assert.ok(gl.payload.extractedContent.includes('gitlab-ci.yml'));
+    assert.equal(JSON.stringify(gl.payload).includes('glpat_secret_1'), false);
+
+    const bb = await pullPlatformContent({ provider: 'bitbucket', body: { bitbucketRepo: 'acme/billing', token: 'bb_secret_2' } });
+    assert.equal(bb.status, 200);
+    assert.ok(bb.payload.extractedContent.includes('bitbucket-pipelines.yml'));
+    assert.equal(JSON.stringify(bb.payload).includes('bb_secret_2'), false);
+
+    const pm = await pullPlatformContent({ provider: 'postman', body: { collectionId: 'col_12345', token: 'PMAK-secret-3' } });
+    assert.equal(pm.status, 200);
+    assert.ok(pm.payload.extractedContent.includes('POST https://api.acme.com/v1/charges'));
+    assert.equal(pm.payload.scanSignals.routes.length, 1);
+    assert.equal(JSON.stringify(pm.payload).includes('PMAK-secret-3'), false);
+
+    const osRes = await pullPlatformContent({ provider: 'onshape', body: { documentId: 'doc_123456', token: 'on_secret_4' } });
+    assert.equal(osRes.status, 200);
+    assert.ok(osRes.payload.extractedContent.includes('Chassis Part'));
+    assert.equal(JSON.stringify(osRes.payload).includes('on_secret_4'), false);
+
+    const alt = await pullPlatformContent({ provider: 'altium', body: { projectId: 'proj1', token: 'alt_secret_5' } });
+    assert.equal(alt.status, 200);
+    assert.ok(alt.payload.extractedContent.includes('Motor Controller PCB'));
+    assert.equal(JSON.stringify(alt.payload).includes('alt_secret_5'), false);
+
     const badConf = await pullPlatformContent({ provider: 'confluence', body: { baseUrl: 'http://127.0.0.1', pageId: '123', token: 'tok' } });
     assert.equal(badConf.status, 400);
+    const badGl = await pullPlatformContent({ provider: 'gitlab', body: { gitlabProject: 'acme/app', baseUrl: 'http://127.0.0.1', token: 'tok' } });
+    assert.equal(badGl.status, 400);
+    const badAlt = await pullPlatformContent({ provider: 'altium', body: { projectId: 'proj1', baseUrl: 'https://169.254.169.254', token: 'tok' } });
+    assert.equal(badAlt.status, 400);
 
     const scaleState = { plan: 'scale', rbac: { roles: { 'client@acme.com': 'Client' } } };
     const rbacRes = evaluateWorkspaceRbac({
@@ -167,6 +229,25 @@ test('pullPlatformContent pulls GitHub/Figma and enforces SSRF + RBAC without le
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('translateGuideContent localizes headings while preserving USER_CONTENT and fenced code', async () => {
+  const { translateGuideContent } = await import('../cloudflare/routes/translate.mjs');
+  const src = [
+    '# Guide',
+    '## Architecture Overview',
+    '<!-- USER_CONTENT_START -->',
+    'Keep Architecture Overview untouched here.',
+    '<!-- USER_CONTENT_END -->',
+    '```js',
+    'const s = "Table of Contents";',
+    '```',
+  ].join('\n');
+  const res = await translateGuideContent({ content: src, targetLang: 'es' });
+  assert.equal(res.status, 200);
+  assert.match(res.payload.translatedMdx, /## Resumen de Arquitectura/);
+  assert.match(res.payload.translatedMdx, /Keep Architecture Overview untouched here\./);
+  assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
 });
 
 test('Phase 2: verifyDocClaims, detectCrossGuideContradictions, and buildSurgicalDiffPreview', () => {
@@ -231,6 +312,25 @@ test('Phase 3: Signed HMAC-SHA256 webhooks & GitHub PR comment sync', async () =
   }
 });
 
+test('translateGuideContent localizes headings while preserving USER_CONTENT and fenced code', async () => {
+  const { translateGuideContent } = await import('../cloudflare/routes/translate.mjs');
+  const src = [
+    '# Guide',
+    '## Architecture Overview',
+    '<!-- USER_CONTENT_START -->',
+    'Keep Architecture Overview untouched here.',
+    '<!-- USER_CONTENT_END -->',
+    '```js',
+    'const s = "Table of Contents";',
+    '```',
+  ].join('\n');
+  const res = await translateGuideContent({ content: src, targetLang: 'es' });
+  assert.equal(res.status, 200);
+  assert.match(res.payload.translatedMdx, /## Resumen de Arquitectura/);
+  assert.match(res.payload.translatedMdx, /Keep Architecture Overview untouched here\./);
+  assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
+});
+
 test('Phase 4: OpenAPI 3.1, JSON Schema, retrieval-chunks.jsonl, framework configs, and ticket clustering', () => {
   const scan = { projectName: 'AcmeAPI', routes: [{ method: 'GET', path: '/api/users/:id' }], tables: ['users', 'invoices'] };
   const oas = buildOpenApi31Spec(scan);
@@ -265,4 +365,120 @@ test('getBlockPlatforms returns block-specific platforms and recommendedGuides a
   assert.ok(hw.some((p) => p.id === 'upload-cad' && p.recommendedGuides.includes('hardware-safety')));
   assert.ok(cat.some((p) => p.id === 'url-scan' && p.recommendedGuides.includes('privacy')));
   assert.ok(cus.some((p) => p.id === 'faq-cluster' && p.recommendedGuides.includes('troubleshooting')));
+});
+
+test('Output Destination Matrix saves, masks secrets, blocks SSRF, enforces RBAC, and dispatches all formats', async () => {
+  const {
+    OUTPUT_FORMAT_CATALOG,
+    saveWorkspaceOutputTargets,
+    getWorkspaceOutputTargets,
+    dispatchWorkspaceOutputs,
+  } = await import('../cloudflare/routes/output-integrations.mjs');
+  assert.equal(OUTPUT_FORMAT_CATALOG.length, 14);
+
+  const memKv = new Map();
+  const kvGetJson = async (_e, k, d = null) => (memKv.has(k) ? memKv.get(k) : d);
+  const kvPutJson = async (_e, k, v) => { memKv.set(k, v); };
+
+  const origFetch = globalThis.fetch;
+  let capturedSig = '';
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('cloudflare-dns.com/dns-query')) {
+      return new Response(JSON.stringify({ Answer: [{ type: 1, data: '104.18.10.10' }] }), { status: 200 });
+    }
+    if (u.includes('db.acme.example/ingest')) {
+      capturedSig = init?.headers?.['X-DocKernel-Signature'] || '';
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    if (u.includes('api.github.com/repos/acme/docs-repo/contents')) {
+      return new Response(JSON.stringify({ content: { path: 'docs/01-overview.mdx' } }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    // Reject SSRF custom domain & database webhook
+    const badDom = await saveWorkspaceOutputTargets({
+      wsSlug: 'acme',
+      body: { customDomainUrl: 'http://127.0.0.1:8080' },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(badDom.status, 400);
+
+    // Save valid matrix with GitHub, Custom Domain, and Database Webhook
+    const saved = await saveWorkspaceOutputTargets({
+      wsSlug: 'acme',
+      body: {
+        enabledFormats: ['pdf', 'docx', 'llms-txt', 'openapi', 'retrieval-chunks'],
+        customDomainUrl: 'https://docs.acme.example',
+        targets: {
+          github: { enabled: true, destination: 'acme/docs-repo', token: 'ghp_secret_out_99' },
+          'custom-domain': { enabled: true, destination: 'https://docs.acme.example' },
+          'database-webhook': { enabled: true, destination: 'https://db.acme.example/ingest', token: 'whsec_db_123' },
+        },
+      },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(saved.status, 200);
+    assert.equal(JSON.stringify(saved.payload).includes('ghp_secret_out_99'), false);
+    assert.equal(JSON.stringify(saved.payload).includes('whsec_db_123'), false);
+
+    // Client view exposes enabledFormats & customDomainUrl only (never internal targets/tokens)
+    const clientRes = await getWorkspaceOutputTargets({ wsSlug: 'acme', kvGetJson, clientView: true });
+    assert.equal(clientRes.status, 200);
+    assert.equal(clientRes.payload.customDomainUrl, 'https://docs.acme.example');
+    assert.equal(clientRes.payload.targets, undefined);
+
+    // Dispatch outputs
+    const disp = await dispatchWorkspaceOutputs({
+      wsSlug: 'acme',
+      body: { bundle: { files: ['01-overview.mdx'] } },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(disp.status, 200);
+    assert.ok(disp.payload.results.some((r) => r.targetId === 'client-portal' && r.status === 'synced'));
+    assert.ok(disp.payload.results.some((r) => r.targetId === 'github' && r.status === 'pushed_to_github'));
+    assert.ok(disp.payload.results.some((r) => r.targetId === 'custom-domain' && r.status === 'bound'));
+    assert.ok(disp.payload.results.some((r) => r.targetId === 'database-webhook' && r.status === 'delivered'));
+    assert.ok(capturedSig.startsWith('sha256='));
+
+    // RBAC blocks Client from mutating output-targets while allowing GET
+    const clientPost = evaluateWorkspaceRbac({
+      pathname: '/api/workspace/output-targets',
+      method: 'POST',
+      request: new Request('https://techwrittech.com/api/workspace/output-targets', {
+        method: 'POST',
+        headers: { 'x-dockernel-role': 'Client', 'x-dockernel-user': 'client@acme.com' },
+      }),
+      state: { plan: 'scale', tier: 'scale' },
+      members: [{ email: 'client@acme.com', role: 'Client' }],
+    });
+    assert.equal(clientPost.allowed, false);
+    assert.equal(clientPost.status, 403);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('translateGuideContent localizes headings while preserving USER_CONTENT and fenced code', async () => {
+  const { translateGuideContent } = await import('../cloudflare/routes/translate.mjs');
+  const src = [
+    '# Guide',
+    '## Architecture Overview',
+    '<!-- USER_CONTENT_START -->',
+    'Keep Architecture Overview untouched here.',
+    '<!-- USER_CONTENT_END -->',
+    '```js',
+    'const s = "Table of Contents";',
+    '```',
+  ].join('\n');
+  const res = await translateGuideContent({ content: src, targetLang: 'es' });
+  assert.equal(res.status, 200);
+  assert.match(res.payload.translatedMdx, /## Resumen de Arquitectura/);
+  assert.match(res.payload.translatedMdx, /Keep Architecture Overview untouched here\./);
+  assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
 });

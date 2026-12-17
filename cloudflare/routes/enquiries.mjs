@@ -5,6 +5,7 @@
 import { validateHttpsBaseUrl, verifyPublicDnsResolution } from './tickets.mjs';
 import { normalizeStrictWsSlug } from './rbac.mjs';
 import { redactSensitiveData } from '../../src/engine/redactor.mjs';
+import { autoFormatAndFixDoc } from '../../src/shared/editorial-rubric.mjs';
 
 function stripCrlf(val) {
   return String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
@@ -672,10 +673,10 @@ export async function inspectProductUrlForPolicies({
       screenshotsCaptured: 0,
       screenshotMode: `run npx dockernel crawl ${safeUrl} locally for PNGs`,
       drafts: {
-        'docs/06-privacy-data-policy.mdx': privacyMdx,
-        'docs/07-security-auth-compliance.mdx': securityMdx,
-        'docs/08-product-user-guide.mdx': catalogMdx,
-        'docs/14-terms-dpa-aup.mdx': termsDpaMdx,
+        'docs/06-privacy-data-policy.mdx': autoFormatAndFixDoc(privacyMdx, { docBlock: 'catalog-policies', clientName: brand, liveUrl: safeUrl }),
+        'docs/07-security-auth-compliance.mdx': autoFormatAndFixDoc(securityMdx, { docBlock: 'catalog-policies', clientName: brand, liveUrl: safeUrl }),
+        'docs/08-product-user-guide.mdx': autoFormatAndFixDoc(catalogMdx, { docBlock: 'catalog-policies', clientName: brand, liveUrl: safeUrl }),
+        'docs/14-terms-dpa-aup.mdx': autoFormatAndFixDoc(termsDpaMdx, { docBlock: 'catalog-policies', clientName: brand, liveUrl: safeUrl }),
       },
     },
   };

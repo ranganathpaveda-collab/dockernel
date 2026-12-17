@@ -164,11 +164,34 @@ export async function exportDocxManual(rootDir, options = {}) {
     xmlParts.push(pXml(`CHAPTER ${ch.num}  •  docs/${ch.fileName}`, { bold: true, size: 18, color: '4F46E5', spaceAfter: 80, bookmarkId: ch.bmId, bookmarkName: ch.anchor }));
     const stripped = ch.content.replace(/^---\s*\r?\n[\s\S]*?\r?\n---\s*\r?\n/, '');
     const fileDiagrams = Array.isArray(diagramsByFile[ch.fileName]) ? diagramsByFile[ch.fileName] : [];
+    const buildDocxTable = (rows) => {
+      if (!rows.length) return '';
+      const trs = rows.map((cells, rIdx) => {
+        const isHead = rIdx === 0;
+        const shd = isHead ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF2FF"/>' : (rIdx % 2 === 0 ? '<w:shd w:val="clear" w:color="auto" w:fill="F8FAFC"/>' : '');
+        const tcs = cells.map((cell) =>
+          `<w:tc><w:tcPr>${shd}<w:tcMar><w:top w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar></w:tcPr>${pXml(cell, { bold: isHead, size: 19, color: '0F172A', spaceAfter: 20 })}</w:tc>`
+        ).join('');
+        return `<w:tr>${tcs}</w:tr>`;
+      }).join('');
+      return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:left w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:right w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/></w:tblBorders></w:tblPr>${trs}</w:tbl>`;
+    };
+
     let diagCursor = 0;
     let inMermaid = false;
+    let inCodeBlock = false;
+    let tableBuffer = [];
+    const flushTable = () => {
+      if (tableBuffer.length > 0) {
+        xmlParts.push(buildDocxTable(tableBuffer));
+        tableBuffer = [];
+      }
+    };
+
     for (const line of stripped.split(/\r?\n/)) {
       if (/^\s*<!--[\s\S]*?-->\s*$/.test(line)) continue;
       if (line.trim().startsWith('```mermaid')) {
+        flushTable();
         inMermaid = true;
         continue;
       }
@@ -187,20 +210,43 @@ export async function exportDocxManual(rootDir, options = {}) {
         }
         continue;
       }
+      if (line.trim().startsWith('```')) {
+        flushTable();
+        inCodeBlock = !inCodeBlock;
+        continue;
+      }
+      if (inCodeBlock) {
+        xmlParts.push(`<w:p><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/><w:spacing w:before="20" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="18"/><w:color w:val="0F172A"/></w:rPr><w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>`);
+        continue;
+      }
+      if (/^\s*\|.+\|\s*$/.test(line)) {
+        if (/^\s*\|[\s:-]+\|\s*$/.test(line)) continue;
+        const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim().replace(/\\\|/g, '|'));
+        tableBuffer.push(cells);
+        continue;
+      }
+      flushTable();
       if (line.startsWith('# ')) {
         xmlParts.push(pXml(line.slice(2), { bold: true, size: 32, color: '0F172A', spaceBefore: 120, spaceAfter: 140 }));
       } else if (line.startsWith('## ')) {
         xmlParts.push(pXml(line.slice(3), { bold: true, size: 25, color: '1E293B', spaceBefore: 180, spaceAfter: 100 }));
       } else if (line.startsWith('### ')) {
         xmlParts.push(pXml(line.slice(4), { bold: true, size: 22, color: '334155', spaceBefore: 120, spaceAfter: 80 }));
+      } else if (line.startsWith('> ')) {
+        const body = line.slice(2);
+        const adm = body.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
+        const kind = adm ? adm[1].toUpperCase() : '';
+        const fill = (kind === 'WARNING' || kind === 'CAUTION') ? 'FEF2F2' : (kind === 'TIP' ? 'ECFDF5' : (kind === 'IMPORTANT' ? 'FFFBEB' : 'EEF2FF'));
+        const border = (kind === 'WARNING' || kind === 'CAUTION') ? 'DC2626' : (kind === 'TIP' ? '059669' : (kind === 'IMPORTANT' ? 'D97706' : '4F46E5'));
+        const textOut = adm ? `${kind}: ${adm[2] || ''}` : body;
+        xmlParts.push(`<w:p><w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="${border}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${fill}"/><w:spacing w:before="80" w:after="80"/></w:pPr><w:r><w:rPr>${kind ? '<w:b/>' : ''}<w:sz w:val="20"/><w:color w:val="0F172A"/></w:rPr><w:t xml:space="preserve">${escapeXml(textOut)}</w:t></w:r></w:p>`);
       } else if (line.trim() === '') {
         xmlParts.push(pXml('', { spaceAfter: 60 }));
-      } else if (line.trim().startsWith('```')) {
-        continue;
       } else {
         xmlParts.push(pXml(line, { size: 21, color: '1E293B', spaceAfter: 70 }));
       }
     }
+    flushTable();
     xmlParts.push(linkPXml('↑ Back to Clickable Index', 'toc_index'));
     xmlParts.push(pXml('', { pageBreak: true }));
   }

@@ -226,3 +226,40 @@ test('All 36 BLOCK_DOC_PACKS score 100/100 and auditDocumentHygiene detects form
   assert.match(synced.mdx, /POST \/v1\/webhooks\/dispatch/);
   assert.equal(evaluateEditorialRubric(`${synced.guideId}.mdx`, synced.mdx).totalScore, 100);
 });
+
+test('autoFormatAndFixDoc fixes spelling, duplicate words, HTML entities, and adds Cover + TOC + References', async () => {
+  const { autoFormatAndFixDoc, auditDocumentHygiene } = await import('../src/shared/editorial-rubric.mjs');
+  const dirty = [
+    '---',
+    'title: "QA Guide"',
+    'guideId: "overview"',
+    'version: "v2.5.0"',
+    'lastUpdated: "2026-12-16"',
+    '---',
+    '',
+    '# QA Guide',
+    '',
+    '## Overview',
+    '',
+    'Use teh and the the recieve enviroment &amp; a endpoint with [broken]() link.',
+  ].join('\n');
+
+  const bad = auditDocumentHygiene(dirty);
+  const badRules = new Set(bad.warnings.map((w) => w.rule));
+  assert.ok(badRules.has('spelling-typo'));
+  assert.ok(badRules.has('repeated-word'));
+  assert.ok(badRules.has('empty-link'));
+
+  const fixed = autoFormatAndFixDoc(dirty.replace('[broken]()', '[Portal](https://techwrittech.com/portal)'), {
+    docBlock: 'software',
+    clientName: 'Acme Corp',
+    liveUrl: 'https://techwrittech.com/portal',
+  });
+  assert.match(fixed, /Use the and the receive environment & an endpoint/);
+  assert.match(fixed, /## Table of Contents/);
+  assert.match(fixed, /- \[Overview\]\(#overview\)/);
+  assert.match(fixed, /## Revision History/);
+  assert.match(fixed, /## Compliance & Sign-Off Appendix/);
+  assert.match(fixed, /## Reference Links & Resources/);
+  assert.equal(auditDocumentHygiene(fixed).passed, true);
+});

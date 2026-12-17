@@ -63,6 +63,69 @@
       padding: 2px 8px;
       border-radius: 999px;
       border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    #portalDocRendered table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0 18px;
+      font-size: 13px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #portalDocRendered th,
+    #portalDocRendered td {
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 8px 12px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: break-word;
+    }
+    #portalDocRendered th {
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe;
+      font-weight: 700;
+    }
+    #portalDocRendered tr:nth-child(even) td {
+      background: rgba(15, 23, 42, 0.45);
+    }
+    #portalDocRendered img,
+    #portalDocRendered svg {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 16px auto;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.45);
+    }
+    #portalDocRendered pre {
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 12px 0;
+    }
+    #portalDocRendered blockquote {
+      margin: 12px 0;
+      padding: 10px 14px;
+      border-left: 4px solid #6366f1;
+      background: rgba(99, 102, 241, 0.12);
+      border-radius: 0 10px 10px 0;
+    }
+    #portalDocRendered blockquote.adm-warning,
+    #portalDocRendered blockquote.adm-caution {
+      border-left-color: #ef4444;
+      background: rgba(239, 68, 68, 0.12);
+    }
+    #portalDocRendered blockquote.adm-tip,
+    #portalDocRendered blockquote.verified {
+      border-left-color: #10b981;
+      background: rgba(16, 185, 129, 0.12);
+    }
       background: rgba(15, 23, 42, 0.85);
       color: #7dd3fc;
       cursor: pointer;
@@ -364,6 +427,18 @@
           <button type="button" id="btnPortalPrintPdf" class="dk-btn-ghost-sm">A4 Print / PDF</button>
         </div>
         <div id="portalActionOut" class="hidden dk-no-print" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#040711;border:1px solid #334155;font-size:11.5px;color:#6ee7b7;font-family:ui-monospace,monospace;"></div>
+        <div id="dkPortalOutputFormatsBar" class="dk-no-print" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <strong style="font-size:11.5px;color:#a5f3fc;margin-right:4px;">Output Formats:</strong>
+          <span id="dkPortalOutputFormatsList" style="display:inline-flex;flex-wrap:wrap;gap:6px;"></span>
+          <select id="dkPortalLangSelect" aria-label="Portal Language" style="padding:3px 7px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;">
+            <option value="en">EN (English)</option>
+            <option value="ta">TA (தமிழ்)</option>
+            <option value="hi">HI (हिन्दी)</option>
+            <option value="es">ES (Español)</option>
+            <option value="de">DE (Deutsch)</option>
+          </select>
+          <a id="dkPortalCustomDomainLink" href="#" target="_blank" rel="noopener noreferrer" class="dk-btn-accent-sm hidden" style="margin-left:auto;text-decoration:none;">Open Custom Domain &#8599;</a>
+        </div>
 
         <!-- Floating Selection Popover for Highlight & Suggest Change -->
         <div id="portalSelectionPopover" class="hidden dk-no-print" style="position:fixed;z-index:60;display:flex;gap:6px;padding:6px 8px;border-radius:10px;background:#0f172a;border:1px solid rgba(56,189,248,0.6);box-shadow:0 10px 28px rgba(2,6,23,0.8);">
@@ -828,7 +903,70 @@
                         body: JSON.stringify({ wsSlug: currentWsSlug, invoiceId, ...resp }),
                       });
                       toast(`Invoice ${invoiceId} paid & verified!`);
-                      init();
+                      async function loadPortalOutputFormats() {
+        const listEl = $('dkPortalOutputFormatsList');
+        const domLink = $('dkPortalCustomDomainLink');
+        if (!listEl) return;
+        try {
+          const r = await fetch(`/api/workspace/output-targets?ws=${encodeURIComponent(currentWsSlug)}&clientView=1`);
+          const data = await r.json().catch(() => ({}));
+          const catalog = Array.isArray(data.formatsCatalog) ? data.formatsCatalog : [];
+          const enabled = new Set(Array.isArray(data.enabledFormats) ? data.enabledFormats : catalog.map((f) => f.id));
+          listEl.innerHTML = '';
+          catalog.filter((f) => enabled.has(f.id)).forEach((fmt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'dk-btn-ghost-sm';
+            btn.textContent = fmt.label;
+            btn.dataset.formatId = fmt.id;
+            btn.addEventListener('click', () => {
+              if (fmt.id === 'pdf') return $('btnPortalPrintPdf')?.click();
+              if (fmt.id === 'docx') return $('btnPortalDownloadDocx')?.click();
+              const slug = (activeRel || '01-overview.mdx').replace(/^docs\//, '').replace(/\.mdx?$/i, '');
+              const content = (stateFiles && stateFiles[activeRel]) || `# ${slug}\n\nExported in ${fmt.label} format.`;
+              const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fmt.ext.startsWith('.') ? `${slug}${fmt.ext}` : fmt.ext;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast(`Downloaded ${fmt.label}`);
+            });
+            listEl.appendChild(btn);
+          });
+          if (domLink && data.customDomainUrl) {
+            domLink.href = data.customDomainUrl;
+            domLink.textContent = `${data.customDomainUrl.replace(/^https?:\/\//, '')} ↗`;
+            domLink.classList.remove('hidden');
+          }
+        } catch {}
+      }
+
+      $('dkPortalLangSelect')?.addEventListener('change', async (e) => {
+        const targetLang = e.target.value || 'en';
+        const raw = (stateFiles && stateFiles[activeRel]) || '';
+        if (!raw) return;
+        if (targetLang === 'en') {
+          if (typeof renderActiveGuide === 'function') renderActiveGuide(activeRel);
+          return;
+        }
+        try {
+          const r = await fetch('/api/workspace/translate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-dockernel-role': 'Client' },
+            body: JSON.stringify({ wsSlug: currentWsSlug, content: raw, targetLang }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && data?.translatedMdx && $('portalDocRendered')) {
+            $('portalDocRendered').innerHTML = `<pre style="white-space:pre-wrap;">${data.translatedMdx.replace(/</g, '&lt;')}</pre>`;
+            toast(`Translated to ${data.languageName || targetLang}`);
+          }
+        } catch {}
+      });
+
+      loadPortalOutputFormats();
+      init();
                     },
                   });
                   rzp.open();
@@ -1302,6 +1440,69 @@
         toast('Attached visual annotation note');
       });
 
+      async function loadPortalOutputFormats() {
+        const listEl = $('dkPortalOutputFormatsList');
+        const domLink = $('dkPortalCustomDomainLink');
+        if (!listEl) return;
+        try {
+          const r = await fetch(`/api/workspace/output-targets?ws=${encodeURIComponent(currentWsSlug)}&clientView=1`);
+          const data = await r.json().catch(() => ({}));
+          const catalog = Array.isArray(data.formatsCatalog) ? data.formatsCatalog : [];
+          const enabled = new Set(Array.isArray(data.enabledFormats) ? data.enabledFormats : catalog.map((f) => f.id));
+          listEl.innerHTML = '';
+          catalog.filter((f) => enabled.has(f.id)).forEach((fmt) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'dk-btn-ghost-sm';
+            btn.textContent = fmt.label;
+            btn.dataset.formatId = fmt.id;
+            btn.addEventListener('click', () => {
+              if (fmt.id === 'pdf') return $('btnPortalPrintPdf')?.click();
+              if (fmt.id === 'docx') return $('btnPortalDownloadDocx')?.click();
+              const slug = (activeRel || '01-overview.mdx').replace(/^docs\//, '').replace(/\.mdx?$/i, '');
+              const content = (stateFiles && stateFiles[activeRel]) || `# ${slug}\n\nExported in ${fmt.label} format.`;
+              const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fmt.ext.startsWith('.') ? `${slug}${fmt.ext}` : fmt.ext;
+              a.click();
+              URL.revokeObjectURL(url);
+              toast(`Downloaded ${fmt.label}`);
+            });
+            listEl.appendChild(btn);
+          });
+          if (domLink && data.customDomainUrl) {
+            domLink.href = data.customDomainUrl;
+            domLink.textContent = `${data.customDomainUrl.replace(/^https?:\/\//, '')} ↗`;
+            domLink.classList.remove('hidden');
+          }
+        } catch {}
+      }
+
+      $('dkPortalLangSelect')?.addEventListener('change', async (e) => {
+        const targetLang = e.target.value || 'en';
+        const raw = (stateFiles && stateFiles[activeRel]) || '';
+        if (!raw) return;
+        if (targetLang === 'en') {
+          if (typeof renderActiveGuide === 'function') renderActiveGuide(activeRel);
+          return;
+        }
+        try {
+          const r = await fetch('/api/workspace/translate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-dockernel-role': 'Client' },
+            body: JSON.stringify({ wsSlug: currentWsSlug, content: raw, targetLang }),
+          });
+          const data = await r.json().catch(() => ({}));
+          if (r.ok && data?.translatedMdx && $('portalDocRendered')) {
+            $('portalDocRendered').innerHTML = `<pre style="white-space:pre-wrap;">${data.translatedMdx.replace(/</g, '&lt;')}</pre>`;
+            toast(`Translated to ${data.languageName || targetLang}`);
+          }
+        } catch {}
+      });
+
+      loadPortalOutputFormats();
       init();
     })();
   </script>
