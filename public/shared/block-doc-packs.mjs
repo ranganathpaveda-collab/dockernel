@@ -356,12 +356,17 @@ export function buildBlockPackMdx({
     ? buildBatchPlanGuides({ docBlock, documentPlan: planText, industry, clientName, productUrl, styleRules })
     : [];
 
+  const sharedSlotCount = blockList.filter((p) => p.guideId === pack.guideId).length;
+  const slotPrefix = (pack.guideId.match(/^(\d{2})-/)?.[1]) || '08';
+  const recommendedFileName = sharedSlotCount > 1 ? `${slotPrefix}-${pack.id}.mdx` : `${pack.guideId}.mdx`;
+
   return {
     ok: true,
     docBlock,
     packId: pack.id,
     title,
     guideId: pack.guideId,
+    fileName: recommendedFileName,
     mode,
     industry,
     needsInput: inputCheck.needsInput,

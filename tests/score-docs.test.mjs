@@ -356,3 +356,14 @@ test('12 vertical packs support scratch, upload, sync modes and escape pipe char
   }
   assert.equal(count, 12);
 });
+
+test('Every pack within each doc block produces a collision-free serial fileName', () => {
+  for (const [docBlock, packs] of Object.entries(BLOCK_DOC_PACKS)) {
+    const names = packs.map((p) => buildBlockPackMdx({ docBlock, packId: p.id, industry: p.industry }).fileName);
+    const unique = new Set(names);
+    assert.equal(unique.size, packs.length, `Expected unique fileNames in ${docBlock}, got: ${names.join(', ')}`);
+    for (const n of names) {
+      assert.match(n, /^\d{2}-[a-z0-9-]+\.mdx$/);
+    }
+  }
+});
