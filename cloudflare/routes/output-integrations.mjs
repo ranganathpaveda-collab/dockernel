@@ -258,29 +258,120 @@ export async function dispatchWorkspaceOutputs({
       continue;
     }
     if (id === 'github' && cfg.token && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(cfg.destination)) {
-      const targetPath = `${(cfg.pathPrefix || 'docs').replace(/^\/+|\/+$/g, '')}/01-overview.mdx`;
-      const contentStr = String(bundle?.overviewMdx || '# DocKernel Sync\n\nAutomated documentation sync.\n');
-      const ghRes = await fetch(`https://api.github.com/repos/${cfg.destination}/contents/${targetPath}`, {
-        method: 'PUT',
-        redirect: 'manual',
-        headers: {
-          Authorization: `Bearer ${cfg.token}`,
-          'User-Agent': 'DocKernel-Output-Sync/1.0',
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          message: `docs: sync ${targetPath} via DocKernel`,
-          branch: cfg.branch || 'main',
-          content: btoa(unescape(encodeURIComponent(contentStr))),
-        }),
-      }).catch(() => null);
+      const baseBranch = cfg.branch || 'main';
+      const prefix = (cfg.pathPrefix || 'docs').replace(/^\/+|\/+$/g, '');
+      const ghHeaders = {
+        Authorization: `Bearer ${cfg.token}`,
+        'User-Agent': 'DocKernel-Output-Sync/1.0',
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+      };
+      const filesToPush = [];
+      if (bundle?.files && typeof bundle.files === 'object') {
+        for (const [rel, content] of Object.entries(bundle.files)) {
+          if (typeof content === 'string' && content.trim()) {
+            const cleanRel = String(rel).replace(/^\/+/, '');
+            filesToPush.push({ path: cleanRel.startsWith(`${prefix}/`) ? cleanRel : `${prefix}/${cleanRel}`, content });
+          }
+        }
+      }
+      if (!filesToPush.length) {
+        filesToPush.push({
+          path: `${prefix}/01-overview.mdx`,
+          content: String(bundle?.overviewMdx || '# DocKernel Sync\n\nAutomated documentation sync.\n'),
+        });
+      }
+
+      // 1. Resolve base branch SHA & create a PR branch
+      let syncBranch = baseBranch;
+      let createdBranch = false;
+      try {
+        const refRes = await fetch(`https://api.github.com/repos/${cfg.destination}/git/ref/heads/${encodeURIComponent(baseBranch)}`, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: ghHeaders,
+        }).catch(() => null);
+        const refJson = refRes?.ok ? await refRes.json().catch(() => null) : null;
+        const baseSha = refJson?.object?.sha;
+        if (baseSha) {
+          const candidateBranch = `dockernel/docs-sync-${Date.now().toString(36)}`;
+          const createRefRes = await fetch(`https://api.github.com/repos/${cfg.destination}/git/refs`, {
+            method: 'POST',
+            redirect: 'manual',
+            headers: ghHeaders,
+            body: JSON.stringify({ ref: `refs/heads/${candidateBranch}`, sha: baseSha }),
+          }).catch(() => null);
+          if (createRefRes?.ok) {
+            syncBranch = candidateBranch;
+            createdBranch = true;
+          }
+        }
+      } catch {}
+
+      // 2. Push each file, fetching existing file SHA first so updates never 422
+      const pushedFiles = [];
+      let lastHttpStatus = 0;
+      for (const f of filesToPush.slice(0, 20)) {
+        let existingSha = null;
+        try {
+          const getRes = await fetch(
+            `https://api.github.com/repos/${cfg.destination}/contents/${f.path}?ref=${encodeURIComponent(syncBranch)}`,
+            { method: 'GET', redirect: 'manual', headers: ghHeaders },
+          ).catch(() => null);
+          if (getRes?.ok) {
+            const getJson = await getRes.json().catch(() => null);
+            if (getJson?.sha) existingSha = getJson.sha;
+          }
+        } catch {}
+
+        const putBody = {
+          message: `docs: sync ${f.path} via DocKernel`,
+          branch: syncBranch,
+          content: btoa(unescape(encodeURIComponent(f.content))),
+          ...(existingSha ? { sha: existingSha } : {}),
+        };
+        const putRes = await fetch(`https://api.github.com/repos/${cfg.destination}/contents/${f.path}`, {
+          method: 'PUT',
+          redirect: 'manual',
+          headers: ghHeaders,
+          body: JSON.stringify(putBody),
+        }).catch(() => null);
+        if (putRes) lastHttpStatus = putRes.status;
+        if (putRes?.ok) pushedFiles.push(f.path);
+      }
+
+      // 3. Open Pull Request when a sync branch was created and files were pushed
+      let prUrl = null;
+      let prNumber = null;
+      if (createdBranch && pushedFiles.length > 0) {
+        const prRes = await fetch(`https://api.github.com/repos/${cfg.destination}/pulls`, {
+          method: 'POST',
+          redirect: 'manual',
+          headers: ghHeaders,
+          body: JSON.stringify({
+            title: `docs: sync ${pushedFiles.length} DocKernel guide(s)`,
+            head: syncBranch,
+            base: baseBranch,
+            body: `Automated DocKernel documentation sync.\n\nSynced files:\n${pushedFiles.map((p) => `- \`${p}\``).join('\n')}`,
+          }),
+        }).catch(() => null);
+        if (prRes?.ok) {
+          const prJson = await prRes.json().catch(() => null);
+          prUrl = prJson?.html_url || null;
+          prNumber = prJson?.number || null;
+        }
+      }
+
       results.push({
         targetId: id,
-        status: ghRes?.ok ? 'pushed_to_github' : (ghRes ? `github_http_${ghRes.status}` : 'queued_sync'),
+        status: prUrl ? 'pr_opened' : pushedFiles.length > 0 ? 'pushed_to_github' : (lastHttpStatus ? `github_http_${lastHttpStatus}` : 'queued_sync'),
         destination: cfg.destination,
-        branch: cfg.branch || 'main',
-        pathPrefix: cfg.pathPrefix || 'docs',
+        baseBranch,
+        branch: syncBranch,
+        pathPrefix: prefix,
+        filesPushed: pushedFiles,
+        prUrl,
+        prNumber,
         formats: cfg.formats || stored.enabledFormats,
       });
       continue;

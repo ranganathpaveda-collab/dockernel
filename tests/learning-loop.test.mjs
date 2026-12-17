@@ -250,6 +250,78 @@ test('translateGuideContent localizes headings while preserving USER_CONTENT and
   assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
 });
 
+test('GitHub Output Dispatch fetches existing SHA, creates PR branch, pushes multi-file bundle, and opens Pull Request', async () => {
+  const { saveWorkspaceOutputTargets, dispatchWorkspaceOutputs } = await import('../cloudflare/routes/output-integrations.mjs');
+  const store = new Map();
+  const kvGetJson = async (_env, k, fb = null) => (store.has(k) ? JSON.parse(store.get(k)) : fb);
+  const kvPutJson = async (_env, k, v) => { store.set(k, JSON.stringify(v)); };
+
+  await saveWorkspaceOutputTargets({
+    wsSlug: 'acme-pr',
+    body: {
+      enabledFormats: ['mdx', 'llms-txt'],
+      targets: { github: { enabled: true, destination: 'acme/docs-repo', token: 'ghp_secret_pr', branch: 'main', pathPrefix: 'docs' } },
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+
+  const origFetch = globalThis.fetch;
+  let sawExistingSha = false;
+  let createdBranchName = '';
+  let pushedCount = 0;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    const m = (init?.method || 'GET').toUpperCase();
+    if (u.includes('/git/ref/heads/main')) {
+      return new Response(JSON.stringify({ object: { sha: 'base_commit_sha_001' } }), { status: 200 });
+    }
+    if (u.includes('/git/refs') && m === 'POST') {
+      const b = JSON.parse(init.body);
+      createdBranchName = b.ref;
+      return new Response(JSON.stringify({ ref: b.ref }), { status: 201 });
+    }
+    if (u.includes('/contents/') && m === 'GET') {
+      return new Response(JSON.stringify({ sha: 'existing_sha_123' }), { status: 200 });
+    }
+    if (u.includes('/contents/') && m === 'PUT') {
+      const b = JSON.parse(init.body);
+      if (b.sha === 'existing_sha_123') sawExistingSha = true;
+      pushedCount += 1;
+      return new Response(JSON.stringify({ content: { path: u } }), { status: 200 });
+    }
+    if (u.includes('/pulls') && m === 'POST') {
+      return new Response(JSON.stringify({ number: 42, html_url: 'https://github.com/acme/docs-repo/pull/42' }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const disp = await dispatchWorkspaceOutputs({
+      wsSlug: 'acme-pr',
+      body: {
+        bundle: {
+          files: {
+            '01-overview.mdx': '# Overview\nUpdated',
+            'llms.txt': '# llms.txt\nIndex',
+          },
+        },
+      },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(disp.status, 200);
+    const gh = disp.payload.results.find((r) => r.targetId === 'github');
+    assert.equal(gh.status, 'pr_opened');
+    assert.equal(gh.prNumber, 42);
+    assert.equal(gh.prUrl, 'https://github.com/acme/docs-repo/pull/42');
+    assert.ok(createdBranchName.startsWith('refs/heads/dockernel/docs-sync-'));
+    assert.equal(sawExistingSha, true);
+    assert.equal(pushedCount, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
 test('Phase 2: verifyDocClaims, detectCrossGuideContradictions, and buildSurgicalDiffPreview', () => {
   const docs = {
     'docs/02-api-reference.mdx': 'Call `/api/live` and `/api/stale` using `PORT` and `MISSING_KEY`. Enforce 60 requests per minute.',
@@ -329,6 +401,78 @@ test('translateGuideContent localizes headings while preserving USER_CONTENT and
   assert.match(res.payload.translatedMdx, /## Resumen de Arquitectura/);
   assert.match(res.payload.translatedMdx, /Keep Architecture Overview untouched here\./);
   assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
+});
+
+test('GitHub Output Dispatch fetches existing SHA, creates PR branch, pushes multi-file bundle, and opens Pull Request', async () => {
+  const { saveWorkspaceOutputTargets, dispatchWorkspaceOutputs } = await import('../cloudflare/routes/output-integrations.mjs');
+  const store = new Map();
+  const kvGetJson = async (_env, k, fb = null) => (store.has(k) ? JSON.parse(store.get(k)) : fb);
+  const kvPutJson = async (_env, k, v) => { store.set(k, JSON.stringify(v)); };
+
+  await saveWorkspaceOutputTargets({
+    wsSlug: 'acme-pr',
+    body: {
+      enabledFormats: ['mdx', 'llms-txt'],
+      targets: { github: { enabled: true, destination: 'acme/docs-repo', token: 'ghp_secret_pr', branch: 'main', pathPrefix: 'docs' } },
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+
+  const origFetch = globalThis.fetch;
+  let sawExistingSha = false;
+  let createdBranchName = '';
+  let pushedCount = 0;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    const m = (init?.method || 'GET').toUpperCase();
+    if (u.includes('/git/ref/heads/main')) {
+      return new Response(JSON.stringify({ object: { sha: 'base_commit_sha_001' } }), { status: 200 });
+    }
+    if (u.includes('/git/refs') && m === 'POST') {
+      const b = JSON.parse(init.body);
+      createdBranchName = b.ref;
+      return new Response(JSON.stringify({ ref: b.ref }), { status: 201 });
+    }
+    if (u.includes('/contents/') && m === 'GET') {
+      return new Response(JSON.stringify({ sha: 'existing_sha_123' }), { status: 200 });
+    }
+    if (u.includes('/contents/') && m === 'PUT') {
+      const b = JSON.parse(init.body);
+      if (b.sha === 'existing_sha_123') sawExistingSha = true;
+      pushedCount += 1;
+      return new Response(JSON.stringify({ content: { path: u } }), { status: 200 });
+    }
+    if (u.includes('/pulls') && m === 'POST') {
+      return new Response(JSON.stringify({ number: 42, html_url: 'https://github.com/acme/docs-repo/pull/42' }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const disp = await dispatchWorkspaceOutputs({
+      wsSlug: 'acme-pr',
+      body: {
+        bundle: {
+          files: {
+            '01-overview.mdx': '# Overview\nUpdated',
+            'llms.txt': '# llms.txt\nIndex',
+          },
+        },
+      },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(disp.status, 200);
+    const gh = disp.payload.results.find((r) => r.targetId === 'github');
+    assert.equal(gh.status, 'pr_opened');
+    assert.equal(gh.prNumber, 42);
+    assert.equal(gh.prUrl, 'https://github.com/acme/docs-repo/pull/42');
+    assert.ok(createdBranchName.startsWith('refs/heads/dockernel/docs-sync-'));
+    assert.equal(sawExistingSha, true);
+    assert.equal(pushedCount, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 test('Phase 4: OpenAPI 3.1, JSON Schema, retrieval-chunks.jsonl, framework configs, and ticket clustering', () => {
@@ -481,4 +625,76 @@ test('translateGuideContent localizes headings while preserving USER_CONTENT and
   assert.match(res.payload.translatedMdx, /## Resumen de Arquitectura/);
   assert.match(res.payload.translatedMdx, /Keep Architecture Overview untouched here\./);
   assert.match(res.payload.translatedMdx, /const s = "Table of Contents";/);
+});
+
+test('GitHub Output Dispatch fetches existing SHA, creates PR branch, pushes multi-file bundle, and opens Pull Request', async () => {
+  const { saveWorkspaceOutputTargets, dispatchWorkspaceOutputs } = await import('../cloudflare/routes/output-integrations.mjs');
+  const store = new Map();
+  const kvGetJson = async (_env, k, fb = null) => (store.has(k) ? JSON.parse(store.get(k)) : fb);
+  const kvPutJson = async (_env, k, v) => { store.set(k, JSON.stringify(v)); };
+
+  await saveWorkspaceOutputTargets({
+    wsSlug: 'acme-pr',
+    body: {
+      enabledFormats: ['mdx', 'llms-txt'],
+      targets: { github: { enabled: true, destination: 'acme/docs-repo', token: 'ghp_secret_pr', branch: 'main', pathPrefix: 'docs' } },
+    },
+    kvGetJson,
+    kvPutJson,
+  });
+
+  const origFetch = globalThis.fetch;
+  let sawExistingSha = false;
+  let createdBranchName = '';
+  let pushedCount = 0;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    const m = (init?.method || 'GET').toUpperCase();
+    if (u.includes('/git/ref/heads/main')) {
+      return new Response(JSON.stringify({ object: { sha: 'base_commit_sha_001' } }), { status: 200 });
+    }
+    if (u.includes('/git/refs') && m === 'POST') {
+      const b = JSON.parse(init.body);
+      createdBranchName = b.ref;
+      return new Response(JSON.stringify({ ref: b.ref }), { status: 201 });
+    }
+    if (u.includes('/contents/') && m === 'GET') {
+      return new Response(JSON.stringify({ sha: 'existing_sha_123' }), { status: 200 });
+    }
+    if (u.includes('/contents/') && m === 'PUT') {
+      const b = JSON.parse(init.body);
+      if (b.sha === 'existing_sha_123') sawExistingSha = true;
+      pushedCount += 1;
+      return new Response(JSON.stringify({ content: { path: u } }), { status: 200 });
+    }
+    if (u.includes('/pulls') && m === 'POST') {
+      return new Response(JSON.stringify({ number: 42, html_url: 'https://github.com/acme/docs-repo/pull/42' }), { status: 201 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const disp = await dispatchWorkspaceOutputs({
+      wsSlug: 'acme-pr',
+      body: {
+        bundle: {
+          files: {
+            '01-overview.mdx': '# Overview\nUpdated',
+            'llms.txt': '# llms.txt\nIndex',
+          },
+        },
+      },
+      kvGetJson,
+      kvPutJson,
+    });
+    assert.equal(disp.status, 200);
+    const gh = disp.payload.results.find((r) => r.targetId === 'github');
+    assert.equal(gh.status, 'pr_opened');
+    assert.equal(gh.prNumber, 42);
+    assert.equal(gh.prUrl, 'https://github.com/acme/docs-repo/pull/42');
+    assert.ok(createdBranchName.startsWith('refs/heads/dockernel/docs-sync-'));
+    assert.equal(sawExistingSha, true);
+    assert.equal(pushedCount, 2);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
