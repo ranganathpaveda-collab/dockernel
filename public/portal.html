@@ -427,17 +427,24 @@
           <button type="button" id="btnPortalPrintPdf" class="dk-btn-ghost-sm">A4 Print / PDF</button>
         </div>
         <div id="portalActionOut" class="hidden dk-no-print" style="margin-bottom:10px;padding:8px 12px;border-radius:10px;background:#040711;border:1px solid #334155;font-size:11.5px;color:#6ee7b7;font-family:ui-monospace,monospace;"></div>
-        <div id="dkPortalOutputFormatsBar" class="dk-no-print" style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <strong style="font-size:11.5px;color:#a5f3fc;margin-right:4px;">Output Formats:</strong>
-          <span id="dkPortalOutputFormatsList" style="display:inline-flex;flex-wrap:wrap;gap:6px;"></span>
-          <select id="dkPortalLangSelect" aria-label="Portal Language" style="padding:3px 7px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;">
+        <div id="dkPortalOutputFormatsBar" class="dk-no-print" style="position:relative;margin-bottom:12px;padding:8px 12px;border-radius:12px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.28);display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <strong style="font-size:11.5px;color:#a5f3fc;margin-right:2px;">Output Formats:</strong>
+          <button type="button" id="btnPortalQuickPdf" class="dk-btn-ghost-sm">A4 Print / PDF</button>
+          <button type="button" id="btnPortalQuickDocx" class="dk-btn-ghost-sm">Word (.docx)</button>
+          <div style="position:relative;display:inline-block;">
+            <button type="button" id="btnPortalAllFormatsMenu" aria-expanded="false" aria-haspopup="true" class="dk-btn-ghost-sm" style="border-color:rgba(56,189,248,0.55);color:#e0f2fe;background:rgba(14,165,233,0.14);">All Formats (<span id="dkPortalFormatsCount">14</span>) &#9662;</button>
+            <div id="dkPortalFormatsPopover" class="hidden" role="menu" aria-label="All Output Formats" style="position:absolute;top:calc(100% + 8px);left:0;z-index:80;width:min(680px,92vw);padding:14px;border-radius:14px;background:#0f172a;border:1px solid rgba(56,189,248,0.42);box-shadow:0 18px 44px rgba(2,6,23,0.88);">
+              <div id="dkPortalOutputFormatsList" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;"></div>
+            </div>
+          </div>
+          <select id="dkPortalLangSelect" aria-label="Portal Language" style="margin-left:auto;padding:4px 8px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:11px;">
             <option value="en">EN (English)</option>
             <option value="ta">TA (தமிழ்)</option>
             <option value="hi">HI (हिन्दी)</option>
             <option value="es">ES (Español)</option>
             <option value="de">DE (Deutsch)</option>
           </select>
-          <a id="dkPortalCustomDomainLink" href="/portal" target="_blank" rel="noopener noreferrer" class="dk-btn-accent-sm hidden" style="margin-left:auto;text-decoration:none;">Open Custom Domain &#8599;</a>
+          <a id="dkPortalCustomDomainLink" href="/portal" target="_blank" rel="noopener noreferrer" class="dk-btn-accent-sm hidden" style="text-decoration:none;">Open Custom Domain &#8599;</a>
         </div>
 
         <!-- Floating Selection Popover for Highlight & Suggest Change -->
@@ -905,70 +912,7 @@
                         body: JSON.stringify({ wsSlug: currentWsSlug, invoiceId, ...resp }),
                       });
                       toast(`Invoice ${invoiceId} paid & verified!`);
-                      async function loadPortalOutputFormats() {
-        const listEl = $('dkPortalOutputFormatsList');
-        const domLink = $('dkPortalCustomDomainLink');
-        if (!listEl) return;
-        try {
-          const r = await fetch(`/api/workspace/output-targets?ws=${encodeURIComponent(currentWsSlug)}&clientView=1`);
-          const data = await r.json().catch(() => ({}));
-          const catalog = Array.isArray(data.formatsCatalog) ? data.formatsCatalog : [];
-          const enabled = new Set(Array.isArray(data.enabledFormats) ? data.enabledFormats : catalog.map((f) => f.id));
-          listEl.innerHTML = '';
-          catalog.filter((f) => enabled.has(f.id)).forEach((fmt) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'dk-btn-ghost-sm';
-            btn.textContent = fmt.label;
-            btn.dataset.formatId = fmt.id;
-            btn.addEventListener('click', () => {
-              if (fmt.id === 'pdf') return $('btnPortalPrintPdf')?.click();
-              if (fmt.id === 'docx') return $('btnPortalDownloadDocx')?.click();
-              const slug = (activeRel || '01-overview.mdx').replace(/^docs\//, '').replace(/\.mdx?$/i, '');
-              const content = (stateFiles && stateFiles[activeRel]) || `# ${slug}\n\nExported in ${fmt.label} format.`;
-              const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = fmt.ext.startsWith('.') ? `${slug}${fmt.ext}` : fmt.ext;
-              a.click();
-              URL.revokeObjectURL(url);
-              toast(`Downloaded ${fmt.label}`);
-            });
-            listEl.appendChild(btn);
-          });
-          if (domLink && data.customDomainUrl) {
-            domLink.href = data.customDomainUrl;
-            domLink.textContent = `${data.customDomainUrl.replace(/^https?:\/\//, '')} ↗`;
-            domLink.classList.remove('hidden');
-          }
-        } catch {}
-      }
-
-      $('dkPortalLangSelect')?.addEventListener('change', async (e) => {
-        const targetLang = e.target.value || 'en';
-        const raw = (stateFiles && stateFiles[activeRel]) || '';
-        if (!raw) return;
-        if (targetLang === 'en') {
-          if (typeof renderActiveGuide === 'function') renderActiveGuide(activeRel);
-          return;
-        }
-        try {
-          const r = await fetch('/api/workspace/translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-dockernel-role': 'Client' },
-            body: JSON.stringify({ wsSlug: currentWsSlug, content: raw, targetLang }),
-          });
-          const data = await r.json().catch(() => ({}));
-          if (r.ok && data?.translatedMdx && $('portalDocRendered')) {
-            $('portalDocRendered').innerHTML = `<pre style="white-space:pre-wrap;">${data.translatedMdx.replace(/</g, '&lt;')}</pre>`;
-            toast(`Translated to ${data.languageName || targetLang}`);
-          }
-        } catch {}
-      });
-
-      loadPortalOutputFormats();
-      init();
+                      loadClientInvoices();
                     },
                   });
                   rzp.open();
@@ -1442,8 +1386,34 @@
         toast('Attached visual annotation note');
       });
 
+      $('btnPortalQuickPdf')?.addEventListener('click', () => $('btnPortalPrintPdf')?.click());
+      $('btnPortalQuickDocx')?.addEventListener('click', () => $('btnPortalDownloadDocx')?.click());
+      $('btnPortalAllFormatsMenu')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const pop = $('dkPortalFormatsPopover');
+        const btn = $('btnPortalAllFormatsMenu');
+        if (!pop || !btn) return;
+        const open = pop.classList.toggle('hidden') === false;
+        btn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener('click', (e) => {
+        const pop = $('dkPortalFormatsPopover');
+        const btn = $('btnPortalAllFormatsMenu');
+        if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && e.target !== btn && !btn?.contains(e.target)) {
+          pop.classList.add('hidden');
+          btn?.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          $('dkPortalFormatsPopover')?.classList.add('hidden');
+          $('btnPortalAllFormatsMenu')?.setAttribute('aria-expanded', 'false');
+        }
+      });
+
       async function loadPortalOutputFormats() {
         const listEl = $('dkPortalOutputFormatsList');
+        const countEl = $('dkPortalFormatsCount');
         const domLink = $('dkPortalCustomDomainLink');
         if (!listEl) return;
         try {
@@ -1451,28 +1421,57 @@
           const data = await r.json().catch(() => ({}));
           const catalog = Array.isArray(data.formatsCatalog) ? data.formatsCatalog : [];
           const enabled = new Set(Array.isArray(data.enabledFormats) ? data.enabledFormats : catalog.map((f) => f.id));
+          const activeFormats = catalog.filter((f) => enabled.has(f.id));
+          if (countEl) countEl.textContent = String(activeFormats.length || 0);
           listEl.innerHTML = '';
-          catalog.filter((f) => enabled.has(f.id)).forEach((fmt) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'dk-btn-ghost-sm';
-            btn.textContent = fmt.label;
-            btn.dataset.formatId = fmt.id;
-            btn.addEventListener('click', () => {
-              if (fmt.id === 'pdf') return $('btnPortalPrintPdf')?.click();
-              if (fmt.id === 'docx') return $('btnPortalDownloadDocx')?.click();
-              const slug = (activeRel || '01-overview.mdx').replace(/^docs\//, '').replace(/\.mdx?$/i, '');
-              const content = (stateFiles && stateFiles[activeRel]) || `# ${slug}\n\nExported in ${fmt.label} format.`;
-              const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = fmt.ext.startsWith('.') ? `${slug}${fmt.ext}` : fmt.ext;
-              a.click();
-              URL.revokeObjectURL(url);
-              toast(`Downloaded ${fmt.label}`);
+
+          const groups = [
+            { title: 'DOCS & PRINT', ids: new Set(['mdx', 'html', 'pdf', 'docx']) },
+            { title: 'AI & AGENTS', ids: new Set(['llms-txt', 'llms-full', 'mcp', 'rag']) },
+            { title: 'SPECS & PORTALS', ids: new Set(['attestation', 'openapi', 'json-schema', 'docusaurus', 'mintlify', 'mkdocs']) },
+          ];
+          const assigned = new Set();
+          groups.forEach((g) => {
+            const items = activeFormats.filter((f) => {
+              if (g.ids.has(f.id)) { assigned.add(f.id); return true; }
+              return false;
             });
-            listEl.appendChild(btn);
+            if (g.title === 'SPECS & PORTALS') {
+              activeFormats.filter((f) => !assigned.has(f.id)).forEach((f) => items.push(f));
+            }
+            const col = document.createElement('div');
+            col.style.cssText = 'display:flex;flex-direction:column;gap:4px;min-width:0;';
+            const hdr = document.createElement('div');
+            hdr.textContent = g.title;
+            hdr.style.cssText = 'font-size:10px;font-weight:700;letter-spacing:0.06em;color:#38bdf8;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid rgba(51,65,85,0.65);';
+            col.appendChild(hdr);
+            items.forEach((fmt) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.role = 'menuitem';
+              btn.className = 'dk-btn-ghost-sm';
+              btn.style.cssText = 'width:100%;justify-content:flex-start;text-align:left;padding:6px 8px;font-size:11.5px;border-color:transparent;background:rgba(15,23,42,0.5);';
+              btn.textContent = fmt.label;
+              btn.dataset.formatId = fmt.id;
+              btn.addEventListener('click', () => {
+                $('dkPortalFormatsPopover')?.classList.add('hidden');
+                $('btnPortalAllFormatsMenu')?.setAttribute('aria-expanded', 'false');
+                if (fmt.id === 'pdf') return $('btnPortalPrintPdf')?.click();
+                if (fmt.id === 'docx') return $('btnPortalDownloadDocx')?.click();
+                const slug = (activeRel || '01-overview.mdx').replace(/^docs\//, '').replace(/\.mdx?$/i, '');
+                const content = (stateFiles && stateFiles[activeRel]) || `# ${slug}\n\nExported in ${fmt.label} format.`;
+                const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fmt.ext.startsWith('.') ? `${slug}${fmt.ext}` : fmt.ext;
+                a.click();
+                URL.revokeObjectURL(url);
+                toast(`Downloaded ${fmt.label}`);
+              });
+              col.appendChild(btn);
+            });
+            listEl.appendChild(col);
           });
           if (domLink && data.customDomainUrl) {
             domLink.href = data.customDomainUrl;
