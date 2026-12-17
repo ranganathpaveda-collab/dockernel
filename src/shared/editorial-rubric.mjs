@@ -196,3 +196,85 @@ export function evaluateEditorialRubric(filePathOrSlug, rawContent, options = {}
     avgSentenceLen: Number(avgSentenceLen.toFixed(1)),
   };
 }
+
+/**
+ * Non-breaking formatting, grammar, fence, table, link, and USER_CONTENT hygiene audit.
+ */
+export function auditDocumentHygiene(mdxContent = '') {
+  const raw = String(mdxContent || '');
+  const warnings = [];
+  const lines = raw.split(/\r?\n/);
+
+  // 1. Code fence balance
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) inFence = !inFence;
+  }
+  if (inFence) {
+    warnings.push({ rule: 'unclosed-code-fence', message: 'Unclosed ``` code fence detected.' });
+  }
+
+  // 2. USER_CONTENT marker balance
+  const startCount = (raw.match(/<!--\s*USER_CONTENT_START\s*-->/g) || []).length;
+  const endCount = (raw.match(/<!--\s*USER_CONTENT_END\s*-->/g) || []).length;
+  if (startCount !== endCount) {
+    warnings.push({
+      rule: 'unclosed-user-content',
+      message: `Mismatched USER_CONTENT markers (${startCount} START vs ${endCount} END).`,
+    });
+  }
+
+  // 3. Markdown table column consistency & prose checks (outside fenced code blocks)
+  const strippedFences = raw.replace(/```[\s\S]*?```/g, '');
+  const proseLines = strippedFences.split(/\r?\n/);
+  let expectedTableCols = 0;
+  let tableMismatch = false;
+  for (const line of proseLines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const cols = trimmed.replace(/\\\|/g, '_').split('|').length - 2;
+      if (expectedTableCols === 0) expectedTableCols = cols;
+      else if (cols !== expectedTableCols) tableMismatch = true;
+    } else {
+      expectedTableCols = 0;
+    }
+  }
+  if (tableMismatch) {
+    warnings.push({ rule: 'table-column-mismatch', message: 'Markdown table has inconsistent column counts.' });
+  }
+
+  // 4. Double spaces in prose (ignore table padding and Markdown hard line-breaks at EOL)
+  const hasDoubleSpaces = proseLines.some((l) => {
+    const t = l.trim();
+    if (!t || t.startsWith('|')) return false;
+    const withoutIndent = l.replace(/^\s+/, '').replace(/\s+$/, '');
+    return /[^ \s]  +[^ \s]/.test(withoutIndent.replace(/`[^`]*`/g, 'CODE'));
+  });
+  if (hasDoubleSpaces) {
+    warnings.push({ rule: 'double-spaces', message: 'Double spaces found in prose.' });
+  }
+
+  // 5. Stray HTML entities outside code spans
+  const noInlineCode = strippedFences.replace(/`[^`]*`/g, '');
+  if (/&(amp|quot|#39|lt|gt);/i.test(noInlineCode)) {
+    warnings.push({ rule: 'stray-html-entity', message: 'Stray HTML entity (&amp;, &quot;, &#39;, etc.) found in prose.' });
+  }
+
+  // 6. Placeholder tokens
+  if (/\b(?:TODO|FIXME|TBD|coming soon|lorem ipsum)\b/i.test(noInlineCode)) {
+    warnings.push({ rule: 'placeholder-token', message: 'Placeholder token (TODO/FIXME/TBD) found in guide.' });
+  }
+
+  // 7. Insecure http:// links (excluding localhost / 127.0.0.1)
+  for (const m of noInlineCode.matchAll(/http:\/\/([^\s)>\]]+)/gi)) {
+    if (!/^(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|[.,;:)]|$)/i.test(m[1])) {
+      warnings.push({ rule: 'insecure-http-link', message: `Use https:// instead of http://${m[1].slice(0, 40)}` });
+      break;
+    }
+  }
+
+  return {
+    passed: warnings.length === 0,
+    warnings,
+  };
+}

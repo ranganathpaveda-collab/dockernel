@@ -20,7 +20,13 @@ export async function deliverClientRelease(opts) {
   const bundleDir = path.join(resolvedRoot, 'docs', 'client-release', opts.version);
 
   await fs.access(bundleDir);
-  const bundleFiles = await fs.readdir(bundleDir);
+  const allBundleFiles = await fs.readdir(bundleDir);
+  const selectedSet = Array.isArray(opts.selectedDocs) && opts.selectedDocs.length
+    ? new Set(opts.selectedDocs.map((d) => path.basename(String(d))))
+    : null;
+  const bundleFiles = selectedSet
+    ? allBundleFiles.filter((f) => selectedSet.has(f))
+    : allBundleFiles;
 
   let webhookDelivered = false;
   let webhookStatus = null;
@@ -58,6 +64,7 @@ export async function deliverClientRelease(opts) {
   const receipt = {
     version: opts.version,
     orgName: policy.orgName,
+    selectedDocs: selectedSet ? Array.from(selectedSet) : null,
     schedule,
     bundleFiles,
     webhookUrl: webhookUrl || null,

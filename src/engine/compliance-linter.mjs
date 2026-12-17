@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { verifyCodeReferences } from './snippet-verifier.mjs';
 import { loadOrgPolicy } from './policy-engine.mjs';
+import { auditDocumentHygiene } from '../shared/editorial-rubric.mjs';
 
 const PLACEHOLDER_RE = /\b(TODO|TBD|FIXME|LOREM IPSUM)\b|\[insert\s+[^\]]+\]/gi;
 
@@ -125,6 +126,17 @@ export async function lintDocumentation(rootDir, preset = 'all-purpose', options
           message: `Broken local link or missing asset: "${m[1]}"`,
         });
       }
+    }
+
+    // Rule 8: Formatting, Grammar, Fence, Table & USER_CONTENT Hygiene
+    const hygiene = auditDocumentHygiene(content);
+    for (const w of hygiene.warnings) {
+      issues.push({
+        file: relPath,
+        severity: 'warning',
+        rule: w.rule,
+        message: w.message,
+      });
     }
   }
 

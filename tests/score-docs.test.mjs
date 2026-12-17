@@ -6,7 +6,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scoreMarkdownDoc } from '../scripts/score-docs.mjs';
 import { GUIDE_CATALOG, buildDeterministicHardwareSafetyMdx, buildDeterministicArchitectureRfcMdx, buildRoutedSectionsForScan } from '../src/engine/generator.mjs';
-import { evaluateEditorialRubric, auditEmbeddedAssets } from '../src/shared/editorial-rubric.mjs';
+import { evaluateEditorialRubric, auditEmbeddedAssets, auditDocumentHygiene } from '../src/shared/editorial-rubric.mjs';
+import { BLOCK_DOC_PACKS, buildBlockPackMdx } from '../src/shared/block-doc-packs.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -155,4 +156,70 @@ test('Shared isomorphic modules match byte-for-byte (CRLF-normalized) between sr
     const pub = norm(fs.readFileSync(path.join(process.cwd(), 'public/shared', file), 'utf8'));
     assert.equal(src, pub, `Expected src/shared/${file} and public/shared/${file} to match`);
   }
+});
+
+test('All 24 BLOCK_DOC_PACKS score 100/100 and auditDocumentHygiene detects formatting/grammar/fence/USER_CONTENT defects', () => {
+  let totalPacks = 0;
+  for (const [docBlock, packs] of Object.entries(BLOCK_DOC_PACKS)) {
+    for (const pack of packs) {
+      totalPacks += 1;
+      const draft = buildBlockPackMdx({ docBlock, packId: pack.id, industry: pack.industry, clientName: 'Acme Corp' });
+      const score = evaluateEditorialRubric(`${draft.guideId}.mdx`, draft.mdx);
+      assert.equal(
+        score.totalScore,
+        100,
+        `Expected 100/100 for ${docBlock}/${pack.id}, got ${score.totalScore} (missing: ${score.missingSections.join(', ')})`
+      );
+      const hygiene = auditDocumentHygiene(draft.mdx);
+      assert.equal(hygiene.passed, true, `Expected clean hygiene for ${docBlock}/${pack.id}: ${JSON.stringify(hygiene.warnings)}`);
+    }
+  }
+  assert.equal(totalPacks, 24);
+
+  const defective = [
+    '# Heading',
+    '<!-- USER_CONTENT_START -->',
+    'This prose has  double spaces, TODO, and &amp; plus http://insecure.example.com/docs.',
+    '| Col1 | Col2 |',
+    '| :--- | :--- |',
+    '| OnlyOneCell |',
+    '```js',
+    'const unclosed = true;',
+  ].join('\n');
+  const bad = auditDocumentHygiene(defective);
+  assert.equal(bad.passed, false);
+  const rules = new Set(bad.warnings.map((w) => w.rule));
+  for (const expected of [
+    'unclosed-code-fence',
+    'unclosed-user-content',
+    'table-column-mismatch',
+    'double-spaces',
+    'stray-html-entity',
+    'placeholder-token',
+    'insecure-http-link',
+  ]) {
+    assert.ok(rules.has(expected), `Expected hygiene rule "${expected}" to trigger`);
+  }
+
+  const localDev = auditDocumentHygiene('Verify locally via http://127.0.0.1:4890/api/health and http://localhost:3000.');
+  assert.equal(localDev.passed, true);
+
+  // Sync mode with scanSignals injects code/URL signals while keeping 100/100 score
+  const synced = buildBlockPackMdx({
+    docBlock: 'software',
+    packId: 'api-sla-runbook',
+    mode: 'sync',
+    industry: 'saas-api',
+    clientName: 'Acme Corp',
+    productUrl: 'https://acme.example.com',
+    scanSignals: {
+      routes: [{ method: 'POST', path: '/v1/webhooks/dispatch' }],
+      tables: ['webhooks', 'audit_logs'],
+      piiFields: ['email'],
+      outboundDomains: ['api.resend.com'],
+    },
+  });
+  assert.match(synced.mdx, /Synced Code & Telemetry Summary/);
+  assert.match(synced.mdx, /POST \/v1\/webhooks\/dispatch/);
+  assert.equal(evaluateEditorialRubric(`${synced.guideId}.mdx`, synced.mdx).totalScore, 100);
 });

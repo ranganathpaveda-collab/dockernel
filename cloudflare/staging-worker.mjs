@@ -652,7 +652,12 @@ export default {
           await kvPutJson(env, `ws_snapshots:${wsSlug}`, { snapshots: snaps, workflowLogs: logs.slice(0, 30) });
         }
         const scratchDocs = {};
+        const selectedSet = Array.isArray(body.selectedGuides) && body.selectedGuides.length
+          ? new Set(body.selectedGuides.map((g) => String(g).replace(/^docs\//, '').replace(/\.mdx?$/, '')))
+          : null;
         for (const g of scanRes?.recommendation?.guides || []) {
+          const base = String(g.fileName || '').replace(/^docs\//, '').replace(/\.mdx?$/, '');
+          if (selectedSet && !selectedSet.has(base) && !selectedSet.has(g.id)) continue;
           scratchDocs[g.fileName] = `---\ntitle: "${g.title}"\npreset: "${preset}"\ncreationMode: "scratch"\n---\n\n# ${g.title}\n\n> **Creation Mode:** Start from Scratch (${preset})\n\n<!-- USER_CONTENT_START -->\n## Overview & Scope\n\nWrite your organization's ${g.title.toLowerCase()} details here.\n\n## Key Requirements\n\n- Requirement 1\n- Requirement 2\n<!-- USER_CONTENT_END -->\n`;
         }
         await kvPutJson(env, `ws_state:${wsSlug}`, { ...prev, creationMode: 'scratch', docs: scratchDocs });
@@ -1219,7 +1224,16 @@ export default {
         }
       }
       const activeVersion = requestedVer || kvReleases[0]?.version || 'v2.4.0';
-      const activeDocs = (versionSnap && versionSnap.docs) ? versionSnap.docs : (state.docs || DEMO_FILES);
+      const rawActiveDocs = (versionSnap && versionSnap.docs) ? versionSnap.docs : (state.docs || DEMO_FILES);
+      const selectedPublishList = Array.isArray(versionSnap?.selectedDocs) && versionSnap.selectedDocs.length
+        ? versionSnap.selectedDocs
+        : (Array.isArray(state.selectedDocs) && state.selectedDocs.length ? state.selectedDocs : null);
+      const selectedPublishSet = selectedPublishList
+        ? new Set(selectedPublishList.map((d) => String(d).replace(/^docs\//, '')))
+        : null;
+      const activeDocs = selectedPublishSet
+        ? Object.fromEntries(Object.entries(rawActiveDocs).filter(([k]) => selectedPublishSet.has(k.replace(/^docs\//, ''))))
+        : rawActiveDocs;
       const docEntries = Object.keys(activeDocs).map((relPath) => ({
         relPath,
         title: relPath.replace(/^docs\/\d+-/, '').replace(/\.mdx?$/, '').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -1707,8 +1721,13 @@ export default {
           return it;
         });
         await kvPutJson(env, `ws:${wsSlug}:portal_requests`, updated);
+        if (Array.isArray(body.selectedDocs)) {
+          const st = (await kvGetJson(env, `ws_state:${wsSlug}`, { docs: DEMO_FILES })) || { docs: DEMO_FILES };
+          st.selectedDocs = body.selectedDocs;
+          await kvPutJson(env, `ws_state:${wsSlug}`, st);
+        }
         await saveReleaseSnapshot(env, wsSlug, nextVer, 'published', body.notes || `Republished ${nextVer}`);
-        const rec = { status: 'republished', version: nextVer, republishedAt: new Date().toISOString() };
+        const rec = { status: 'republished', version: nextVer, selectedDocs: Array.isArray(body.selectedDocs) ? body.selectedDocs : null, republishedAt: new Date().toISOString() };
         await kvPutJson(env, `ws:${wsSlug}:accepted`, rec);
         return jsonRes({ ok: true, valid: true, ...rec, resolvedCount, requests: updated });
       }

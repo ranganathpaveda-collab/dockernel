@@ -10,22 +10,31 @@ export const BLOCK_DOC_PACKS = {
     { id: 'soc2-evidence', title: 'SOC2 Type II & SSO Setup Guide', industry: 'enterprise-it', guideId: '07-security-auth-compliance' },
     { id: 'pci-dss', title: 'FinTech PCI-DSS & Idempotency Spec', industry: 'fintech', guideId: '02-api-reference' },
     { id: 'hipaa-safeguards', title: 'HealthTech HIPAA & PHI Safeguards', industry: 'healthtech', guideId: '06-privacy-data-policy' },
+    { id: 'api-sla-runbook', title: 'API SLA, Rate Limits & Webhook HMAC Runbook', industry: 'saas-api', guideId: '02-api-reference' },
+    { id: 'data-retention-migration', title: 'Data Retention & Schema Migration Playbook', industry: 'enterprise-it', guideId: '10-changelog-migration' },
+    { id: 'release-readiness-checklist', title: 'Production Release Readiness & Rollback Checklist', industry: 'saas-api', guideId: '03-operations-guide' },
   ],
   hardware: [
     { id: 'fat-sat', title: 'Factory & Site Acceptance Test (FAT/SAT)', industry: 'manufacturing-iot', guideId: '13-hardware-safety-sop' },
     { id: 'maintenance-calibration', title: 'Preventive Maintenance & Calibration Log', industry: 'manufacturing-iot', guideId: '03-operations-guide' },
     { id: 'ce-fcc-dossier', title: 'CE / FCC / UL Regulatory Dossier', industry: 'regulated-sop', guideId: '13-hardware-safety-sop' },
     { id: 'ota-rollback', title: 'Firmware OTA Rollback & RMA Catalog', industry: 'manufacturing-iot', guideId: '05-troubleshooting' },
+    { id: 'bom-supply-compliance', title: 'BOM Traceability & RoHS/REACH Compliance', industry: 'regulated-sop', guideId: '13-hardware-safety-sop' },
+    { id: 'field-commissioning-sop', title: 'Field Commissioning & QR Quick-Start Guide', industry: 'manufacturing-iot', guideId: '08-product-user-guide' },
   ],
   'catalog-policies': [
     { id: 'full-legal-suite', title: 'Full Legal & Trust Suite (Privacy, Terms, Cookie, DPA, AUP, Refund, SLA, WCAG)', industry: 'ecommerce', guideId: '06-privacy-data-policy' },
     { id: 'sku-catalog', title: 'Multi-SKU Product Catalog & Pricing Matrix', industry: 'ecommerce', guideId: '08-product-user-guide' },
+    { id: 'refund-shipping-warranty', title: 'Refund, Shipping, Warranty & Dispute Policy', industry: 'ecommerce', guideId: '14-terms-dpa-aup' },
+    { id: 'cookie-consent-matrix', title: 'Cookie Consent & Tracker Retention Matrix', industry: 'ecommerce', guideId: '06-privacy-data-policy' },
   ],
   custom: [
     { id: 'incident-rca', title: 'Incident Post-Mortem (RCA) Report', industry: 'enterprise-it', guideId: '05-troubleshooting' },
     { id: 'vendor-questionnaire', title: 'Vendor Security Questionnaire (SIG / VSAQ)', industry: 'regulated-sop', guideId: '07-security-auth-compliance' },
     { id: 'onboarding-playbook', title: 'Engineering & Team Onboarding Playbook', industry: 'all-purpose', guideId: '08-product-user-guide' },
     { id: 'rfp-appendix', title: 'RFP Technical Appendix & Training Manual', industry: 'all-purpose', guideId: '01-overview' },
+    { id: 'sop-standard-procedure', title: 'Standard Operating Procedure (Role-Based SOP)', industry: 'regulated-sop', guideId: '03-operations-guide' },
+    { id: 'dpa-subprocessor-register', title: 'DPA & Sub-Processor Register', industry: 'enterprise-it', guideId: '14-terms-dpa-aup' },
   ],
 };
 
@@ -89,6 +98,7 @@ export function buildBlockPackMdx({
   productUrl = '',
   uploadedContent = '',
   customTitle = '',
+  scanSignals = null,
 } = {}) {
   const blockList = BLOCK_DOC_PACKS[docBlock] || BLOCK_DOC_PACKS.custom;
   const pack = blockList.find((p) => p.id === packId) || blockList[0];
@@ -124,8 +134,34 @@ export function buildBlockPackMdx({
       'vendor-questionnaire': `## Authentication\n\n${cleanClient} enforces SSO, MFA, and scoped API tokens.\n\n## Access Control\n\n| Control Domain | Status | Evidence |\n| :--- | :--- | :--- |\n| Transport TLS | Active | TLS 1.2+ enforced |\n| RBAC Policy | Active | Role-scoped writes |\n\n## Compliance\n\n1. Keep source code local with zero cloud custody.\n2. Export signed \`attestation.json\` for vendor review.\n`,
       'onboarding-playbook': `## Getting Started\n\nSign in to your **${cleanClient}** workspace through SSO and verify your assigned role.\n\n## Capabilities\n\nSelect \`Software\`, \`Hardware\`, \`Catalog\`, or \`Custom\` mode to tailor **${cleanClient}** documentation.\n\n## Workflows\n\n1. Run a codebase scan or inspect your live product URL.\n2. Resolve any missing required headings until your guide reaches a \`100/100\` score.\n3. Publish the verified documentation bundle directly to the Client Portal.\n\n## Limits\n\nOnly Admin and Technical Lead seats can approve and publish live releases.\n`,
       'rfp-appendix': `## Architecture Overview\n\n${cleanClient} delivers runtime-verified technical and user documentation across standardized guides and 4K visual blueprints.\n\n## System Requirements\n\n- Node.js LTS, modern Chromium/Firefox/Safari browsers, and optional Wrangler CLI.\n\n## Glossary\n\n- **Doc Block:** Domain-aware template pack tailored to ${cleanClient} workflows.\n\n## RACI\n\n| Milestone | Responsible | Accountable |\n| :--- | :--- | :--- |\n| Week 1: Baseline Scan | Tech Writer | Tech Lead |\n| Week 2: Portal Launch | Tech Lead | Manager |\n`,
+      'api-sla-runbook': `## Authentication\n\n${cleanClient} signs every outbound webhook payload with HMAC-SHA256 and enforces bearer token authentication.\n\n## Endpoint\n\n- \`POST /v1/webhooks/dispatch\` delivers signed event payloads with automatic exponential backoff retries.\n\n## Error Code\n\n1. Return \`401\` for missing or invalid HMAC signatures.\n2. Return \`429\` with a \`Retry-After\` header when clients exceed workspace quotas.\n\n## Rate Limit\n\nWorkspaces maintain 99.9% monthly SLA uptime with 120 requests per minute per API key.\n`,
+      'data-retention-migration': `## Release\n\n${cleanClient} ships backward-compatible schema migrations with deterministic backfill verification.\n\n## Breaking Changes\n\n- Deprecated legacy tokens expire 30 days after the target migration release.\n- Exported archives enforce 90-day retention windows for inactive logs.\n\n## Checklist\n\n1. Snapshot production database tables before running migration scripts.\n2. Verify row counts and run automated rollback drills in staging.\n`,
+      'release-readiness-checklist': `## Standard Operating\n\nComplete every pre-deploy gate for ${cleanClient} before promoting a release to production.\n\n## Backup\n\nCreate a point-in-time database snapshot and export current workspace configuration state.\n\n## Monitoring\n\nWatch canary error rates, P95 latency, and Worker startup duration for 15 minutes.\n\n## On-Call\n\nTrigger an immediate rollback and page the release lead if error rates exceed 1.0%.\n`,
+      'bom-supply-compliance': `## Safety Hazard\n\nVerify voltage ratings and thermal isolation across all ${cleanClient} bill-of-materials revisions.\n\n## PPE\n\nAssembly and inspection staff wear ESD wrist straps and safety glasses on the bench.\n\n## Calibration\n\n1. Confirm RoHS, REACH, and BIS certificates match the active BOM revision.\n2. Log spare-part serial numbers and torque calibration tolerances.\n\n## Firmware Recovery\n\n1. Store the signed factory recovery image alongside each approved hardware revision.\n`,
+      'field-commissioning-sop': `## Getting Started\n\nScan the device QR badge and power on your ${cleanClient} unit in a safe workspace.\n\n## Capabilities\n\nProvision local network credentials, verify sensor telemetry, and run automated self-checks.\n\n## Workflows\n\n1. Connect to the commissioning console and run the baseline calibration check.\n2. Record technician sign-off before handing the unit to operations.\n\n## Limits\n\nDo not exceed rated input voltage or bypass emergency shutdown interlocks.\n`,
+      'refund-shipping-warranty': `## Terms\n\n${cleanClient} fulfills digital deliverables immediately and ships hardware units within 3 business days.\n\n## Acceptable Use\n\nCustomers must use licensed deliverables within seat limits and must not redistribute keys.\n\n## Data Processing\n\nWe retain order and RMA records strictly for warranty support, tax compliance, and dispute resolution.\n\n## Accessibility\n\nAll digital order portals and support forms target WCAG 2.1 AA accessibility.\n`,
+      'cookie-consent-matrix': `## Data\n\n${cleanClient} separates essential session cookies from optional analytics and payment cookies.\n\n## Retention\n\n| Cookie Category | Purpose | Retention Window |\n| :--- | :--- | :--- |\n| Essential | Auth & CSRF guard | Session |\n| Analytics | Aggregate usage stats | 90 days |\n\n## Compliance\n\nUsers can withdraw consent anytime under GDPR, India DPDP, and CCPA rules.\n`,
+      'sop-standard-procedure': `## Standard Operating\n\nThis procedure defines purpose, scope, roles, and step-by-step execution for ${cleanClient} operators.\n\n## Backup\n\nArchive configuration state and operational logs before running any maintenance procedure.\n\n## Monitoring\n\nReview execution logs and exception alerts at the end of every shift.\n\n## On-Call\n\nEscalate unresolved exceptions to the duty supervisor within 15 minutes and update the revision log.\n`,
+      'dpa-subprocessor-register': `## Terms\n\n${cleanClient} acts as a data processor under documented customer instructions and standard contractual clauses.\n\n## Acceptable Use\n\nSub-processors must implement encryption in transit and notify ${cleanClient} within 24 hours of any incident.\n\n## Data Processing\n\n| Vendor | Purpose | Region | Safeguards |\n| :--- | :--- | :--- | :--- |\n| Cloudflare Workers | Edge runtime & KV/D1 | Global | TLS 1.3 & SOC2 |\n| Stripe / Razorpay | Payment processing | Global / IN | PCI-DSS Level 1 |\n\n## Accessibility\n\nPrivacy notices and data-subject request forms target WCAG 2.1 AA accessibility.\n`,
     };
     bodySection = packTemplates[pack.id] || packTemplates['onboarding-playbook'];
+    if (mode === 'sync' && scanSignals && typeof scanSignals === 'object') {
+      const routes = Array.isArray(scanSignals.routes) ? scanSignals.routes.slice(0, 8) : [];
+      const tables = Array.isArray(scanSignals.tables) ? scanSignals.tables.slice(0, 8) : [];
+      const pii = Array.isArray(scanSignals.piiFields) ? scanSignals.piiFields.slice(0, 8) : [];
+      const hosts = Array.isArray(scanSignals.outboundDomains) ? scanSignals.outboundDomains.slice(0, 8) : [];
+      const cad = Array.isArray(scanSignals.cadAssets) ? scanSignals.cadAssets.slice(0, 6) : [];
+      const syncBullets = [];
+      if (routes.length) syncBullets.push(`- **Synced Routes (${routes.length}):** ${routes.map((r) => `\`${escCell(typeof r === 'string' ? r : `${r.method || 'GET'} ${r.path || '/'}`)}\``).join(', ')}`);
+      if (tables.length) syncBullets.push(`- **Synced Data Models (${tables.length}):** ${tables.map((t) => `\`${escCell(t)}\``).join(', ')}`);
+      if (pii.length) syncBullets.push(`- **Detected PII Fields (${pii.length}):** ${pii.map((p) => `\`${escCell(p)}\``).join(', ')}`);
+      if (hosts.length) syncBullets.push(`- **External Subprocessors (${hosts.length}):** ${hosts.map((h) => `\`${escCell(h)}\``).join(', ')}`);
+      if (cad.length) syncBullets.push(`- **Hardware CAD/BOM Assets (${cad.length}):** ${cad.map((c) => `\`${escCell(c.path || c)}\``).join(', ')}`);
+      if (productUrl) syncBullets.push(`- **Synced Live URL:** ${escCell(productUrl)}`);
+      if (syncBullets.length > 0) {
+        bodySection += `\n## Synced Code & Telemetry Summary\n\n${syncBullets.join('\n')}\n`;
+      }
+    }
   }
 
   const mdx = `---\ntitle: "${title.replace(/"/g, '\\"')}"\nguideId: "${pack.guideId}"\nversion: "v2.5.0"\nlastUpdated: "${today}"\naudience: "${cleanClient.replace(/"/g, '\\"')} (${industry})"\npresets: ["${industry}"]\ndocBlock: "${docBlock}"\npackId: "${pack.id}"\n---\n\n## Document Control\n\n| Field | Value |\n| :--- | :--- |\n| Document | ${escCell(title)} |\n| Client / Org | ${escCell(cleanClient)} |\n| Doc Block | ${escCell(docBlock)} |\n| Industry | ${escCell(industry)} |\n| Input Mode | ${escCell(mode)} |\n\n${bodySection}\n## Related Navigation\n\n- [Architecture Overview](./01-overview.mdx)\n- [Security & Compliance](./07-security-auth-compliance.mdx)\n`;
