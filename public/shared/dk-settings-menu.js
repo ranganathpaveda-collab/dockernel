@@ -58,7 +58,21 @@
     } catch {}
   }
 
+  function canSwitchRole(session) {
+    const h = window.location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1') return true;
+    if (!session) return false;
+    const email = String(session.email || '').trim().toLowerCase();
+    const role = String(session.role || '').trim();
+    return role === 'Admin' || email === 'ranganathpaveda@gmail.com';
+  }
+
   function getActiveRole() {
+    const session = getSession();
+    if (!canSwitchRole(session)) {
+      if (session?.role && ROLES.includes(session.role)) return session.role;
+      return window.location.pathname.includes('/portal') ? 'Client' : 'Technical Writer';
+    }
     const studioSel = document.getElementById('dkStudioRoleSelect');
     const previewSel = document.getElementById('rolePreviewSelect');
     const stored = localStorage.getItem('dk_active_role');
@@ -67,6 +81,7 @@
 
   function setActiveRole(role) {
     if (!ROLES.includes(role)) return;
+    if (!canSwitchRole(getSession())) return;
     localStorage.setItem('dk_active_role', role);
     const studioSel = document.getElementById('dkStudioRoleSelect');
     if (studioSel && studioSel.value !== role) {
@@ -164,7 +179,24 @@
     if (chip) chip.textContent = role;
 
     const roleSel = popEl.querySelector('#dkMenuRoleSelect');
-    if (roleSel) roleSel.value = role;
+    const roleLabel = popEl.querySelector('#dkMenuRoleLabel');
+    const allowSwitch = canSwitchRole(session);
+    if (roleSel) {
+      roleSel.value = role;
+      roleSel.disabled = !allowSwitch;
+      roleSel.style.opacity = allowSwitch ? '1' : '0.65';
+      roleSel.style.cursor = allowSwitch ? 'pointer' : 'not-allowed';
+      roleSel.title = allowSwitch ? 'Switch active role preview' : 'Role switching is restricted to Workspace Admins';
+    }
+    if (roleLabel) {
+      roleLabel.textContent = allowSwitch ? 'Active Role View' : '🔒 Assigned Role (Admin-Gated)';
+    }
+    const studioRoleSel = document.getElementById('dkStudioRoleSelect');
+    if (studioRoleSel && !allowSwitch) {
+      studioRoleSel.value = role;
+      studioRoleSel.disabled = true;
+      studioRoleSel.title = 'Role switching is restricted to Workspace Admins';
+    }
 
     const capEl = popEl.querySelector('#dkMenuRoleCap');
     if (capEl) capEl.textContent = ROLE_CAPABILITIES[role] || '';
@@ -251,7 +283,7 @@
         <div class="dk-settings-col">
           <div class="dk-settings-hdr">Account &amp; Role</div>
           <div id="dkMenuAccountStatus" class="dk-settings-meta"></div>
-          <label for="dkMenuRoleSelect" style="font-size:11px;color:#94a3b8;margin-top:2px;">Active Role View</label>
+          <label id="dkMenuRoleLabel" for="dkMenuRoleSelect" style="font-size:11px;color:#94a3b8;margin-top:2px;">Active Role View</label>
           <select id="dkMenuRoleSelect" class="dk-settings-select">
             ${ROLES.map((r) => `<option value="${r}">${r}</option>`).join('')}
           </select>
