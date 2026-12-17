@@ -708,6 +708,8 @@ function activatePipelineStep(stepNum) {
     btn.classList.toggle('active', s === activePipelineStep);
     btn.classList.toggle('done', s < activePipelineStep);
   });
+  const fillEl = document.getElementById('dkPipelineProgressFill');
+  if (fillEl) fillEl.style.width = `${Math.round((activePipelineStep / 10) * 100)}%`;
   const wsSlug = getStudioWsSlug();
   const cyclePanel = document.getElementById('clientCyclePanel');
   if (activePipelineStep === 1) {

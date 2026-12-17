@@ -30,6 +30,82 @@
     })();
   </script>
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    /* Top-center toast so it never overlaps bottom-right Ask Docs FAB */
+    .toast {
+      top: 16px !important;
+      left: 50% !important;
+      right: auto !important;
+      bottom: auto !important;
+      transform: translateX(-50%) !important;
+      z-index: 9999 !important;
+    }
+    /* Animated colorful 5D Crystal 10-step progress bar */
+    .dk-pipe-progress-track {
+      height: 5px;
+      width: 100%;
+      background: rgba(30, 41, 59, 0.75);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .dk-pipe-progress-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981, #38bdf8, #6366f1, #a855f7);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.65);
+      transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .p-step-btn.done {
+      border-color: rgba(16, 185, 129, 0.65) !important;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.22);
+    }
+    .p-step-btn.done::after {
+      content: ' ✓';
+      color: #34d399;
+      font-weight: 800;
+      margin-left: 3px;
+    }
+    .p-step-btn.active {
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+      animation: dkStepPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes dkStepPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.6); }
+    }
+    /* White Theme menu text contrast guarantee */
+    [data-theme="light"] .topbar,
+    [data-theme="light"] .topbar-row-brand,
+    [data-theme="light"] .topbar-row-tools,
+    [data-theme="light"] .pipeline-stepper {
+      background: #f8fafc !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    [data-theme="light"] .topbar .btn,
+    [data-theme="light"] .topbar select,
+    [data-theme="light"] .topbar input,
+    [data-theme="light"] .p-step-btn,
+    [data-theme="light"] .dk-settings-trigger {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #cbd5e1 !important;
+    }
+    [data-theme="light"] .dk-settings-popover,
+    [data-theme="light"] #dkStudioConfigPopover {
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border-color: #94a3b8 !important;
+    }
+    [data-theme="light"] .dk-settings-item,
+    [data-theme="light"] .dk-settings-meta,
+    [data-theme="light"] .dk-settings-select {
+      background: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -43,40 +119,37 @@
         <span class="badge-local">100% LOCAL</span>
       </div>
 
-      <nav class="mercury-nav" aria-label="Studio Navigation">
-        <a href="/" class="mercury-link">Home</a>
-        <a href="/dashboard" class="mercury-link">Dashboard</a>
-        <a href="/portal" id="navClientPortalLink" class="mercury-link">Client Portal</a>
-        <a href="/guide" class="mercury-link">User Guide</a>
-        <button id="policyBtn" type="button" class="mercury-link" title="Organization Policy &amp; Product Rules">Policy &amp; Rules</button>
-        <button id="settingsBtn" type="button" class="btn btn-sm dk-nav-settings-btn" title="Client Settings &amp; Integrations Hub">&#9881;&#65039; Settings</button>
-        <button id="profileBtn" type="button" class="mercury-link" title="Organization Profile, Logo &amp; Tier">Profile</button>
-        <button id="studioEnquiriesBtn" type="button" class="mercury-link" title="Avana Nanban Admin — Enquiries, Replies &amp; Follow-Ups">Enquiries <span id="dk-admin-unread-badge" class="pill hidden" style="margin-left:4px;font-size:10px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0</span></button>
-      </nav>
-
-      <div class="top-actions">
-        <span id="studioRolePill" class="role-crystal-pill" title="Active Role Workspace">
-          <img id="studioRoleIcon" src="/assets/crystal-org.jpg" alt="Role" />
-          <span id="studioRoleLabel">Role: Lead</span>
-        </span>
-        <a id="studioPricingBtn" href="/pricing" target="_blank" rel="noopener noreferrer" class="btn" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;text-decoration:none;" title="Open Pricing Plans &amp; Razorpay Checkout in New Tab">&#128179; Pricing &amp; Plans &#8599;</a>
-        <button id="studioTierBadge" type="button" class="tier-pill" title="Active Subscription Tier">TIER: SCALE</button>
-        <button id="themeBtn" type="button" class="btn" title="Switch Dark / White Theme">&#9728;&#65039; White</button>
-        <span id="studioUserBadge" class="pill hidden"></span>
-        <button id="studioAuthBtn" type="button" class="btn">Sign In</button>
-        <button id="studioLogoutBtn" type="button" class="btn hidden">Logout</button>
-        <button id="releaseBtn" type="button" class="btn btn-emerald" title="Snapshot Versioned Release &amp; Client Bundle">Release</button>
-      </div>
-    </div>
-
-    <div class="topbar-row-tools">
-      <div class="controls">
+      <div class="controls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <select id="studioClientWsSelect" aria-label="Client Workspace" title="Active Client Workspace" style="max-width:170px;">
           <option value="default">WS: Primary Org</option>
         </select>
         <button id="studioNewClientWsBtn" type="button" class="btn btn-sm" title="Create New Client Workspace">+ Client WS</button>
         <span id="dkClientContextPill" class="pill dk-context-pill" title="Active Client Product Type &amp; Platform">Software &bull; web-api</span>
-        <input id="rootDirInput" type="text" placeholder="Local workspace path..." aria-label="Workspace Path" />
+      </div>
+
+      <div class="top-actions" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button id="settingsBtn" type="button" class="btn btn-sm dk-nav-settings-btn" title="Client Settings &amp; Integrations Hub">Integrations</button>
+        <button id="studioEnquiriesBtn" type="button" class="btn btn-sm" title="Enquiries &amp; Follow-Ups">Enquiries <span id="dk-admin-unread-badge" class="pill hidden" style="margin-left:4px;font-size:10px;background:rgba(239,68,68,0.2);border-color:rgba(239,68,68,0.5);color:#fca5a5;">0</span></button>
+        <a id="studioPricingBtn" href="/pricing" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;text-decoration:none;" title="Open Pricing Plans &amp; Razorpay Checkout in New Tab">&#128179; Pricing &amp; Plans &#8599;</a>
+        <button id="themeBtn" type="button" class="btn btn-sm" title="Switch Dark / White Theme">&#9728;&#65039; White</button>
+        <button id="releaseBtn" type="button" class="btn btn-sm btn-emerald" title="Snapshot Versioned Release &amp; Client Bundle">Release</button>
+        <span id="dkGlobalSettingsMount"></span>
+        <span class="hidden" aria-hidden="true">
+          <a href="/" class="mercury-link">Home</a>
+          <a href="/dashboard" class="mercury-link">Dashboard</a>
+          <a href="/portal" id="navClientPortalLink" class="mercury-link">Client Portal</a>
+          <a href="/guide" class="mercury-link">User Guide</a>
+          <span id="studioRolePill" class="role-crystal-pill"><img id="studioRoleIcon" src="/assets/crystal-org.jpg" alt="" /><span id="studioRoleLabel">Role: Lead</span></span>
+          <button id="studioTierBadge" type="button" class="tier-pill">TIER: SCALE</button>
+          <span id="studioUserBadge" class="pill hidden"></span>
+          <button id="studioAuthBtn" type="button" class="btn">Sign In</button>
+          <button id="studioLogoutBtn" type="button" class="btn hidden">Logout</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="topbar-row-tools">
+      <div class="controls" style="position:relative;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <select id="presetSelect" aria-label="Industry Preset">
           <option value="all-purpose">All-Industry (General)</option>
           <option value="saas-api">SaaS &amp; Developer APIs</option>
@@ -86,20 +159,6 @@
           <option value="ecommerce">E-Commerce &amp; Retail</option>
           <option value="enterprise-it">Enterprise IT &amp; Internal</option>
           <option value="regulated-sop">Regulated / ISO / SOC2 SOP</option>
-        </select>
-        <select id="providerSelect" aria-label="AI Provider">
-          <option value="deterministic">Offline Analyzer (Zero LLM)</option>
-          <option value="managed-cloud">DocKernel Managed Cloud AI (Included)</option>
-          <option value="ollama">Local Ollama (Offline AI)</option>
-          <option value="byok-openai">BYOK OpenAI</option>
-          <option value="byok-anthropic">BYOK Anthropic (Claude)</option>
-          <option value="byok-gemini">BYOK Google Gemini</option>
-        </select>
-        <select id="writingStyleSelect" aria-label="Writing Style" title="Change Presentation Writing Style (Preserves All Your Content)">
-          <option value="developer-first">Style: Developer-First</option>
-          <option value="executive-brief">Style: Executive Brief</option>
-          <option value="step-by-step">Style: Step-by-Step Guide</option>
-          <option value="regulated-audit">Style: Regulated Audit</option>
         </select>
         <select id="studioLangSelect" aria-label="Translate Language" title="Translate Guide (Zero-Cost Deterministic + BYOK)">
           <option value="en">Lang: English</option>
@@ -111,19 +170,47 @@
           <option value="ja">Lang: Japanese (日本語)</option>
           <option value="ur">Lang: Urdu RTL (اردو)</option>
         </select>
+        <div style="position:relative;display:inline-block;">
+          <button type="button" id="dkStudioConfigMenuBtn" aria-expanded="false" class="btn btn-sm" style="border-color:rgba(56,189,248,0.45);">&#9881; Studio Config &#9662;</button>
+          <div id="dkStudioConfigPopover" class="hidden" style="position:absolute;top:calc(100% + 8px);left:0;z-index:90;width:min(420px,92vw);padding:12px;border-radius:12px;background:#0f172a;border:1px solid rgba(56,189,248,0.45);box-shadow:0 18px 42px rgba(2,6,23,0.9);display:flex;flex-direction:column;gap:8px;">
+            <strong style="font-size:11px;color:#38bdf8;letter-spacing:0.05em;">WORKSPACE &amp; ANALYZER CONFIG</strong>
+            <input id="rootDirInput" type="text" placeholder="Local workspace path..." aria-label="Workspace Path" />
+            <select id="providerSelect" aria-label="AI Provider">
+              <option value="deterministic">Offline Analyzer (Zero LLM)</option>
+              <option value="managed-cloud">DocKernel Managed Cloud AI (Included)</option>
+              <option value="ollama">Local Ollama (Offline AI)</option>
+              <option value="byok-openai">BYOK OpenAI</option>
+              <option value="byok-anthropic">BYOK Anthropic (Claude)</option>
+              <option value="byok-gemini">BYOK Google Gemini</option>
+            </select>
+            <select id="writingStyleSelect" aria-label="Writing Style" title="Change Presentation Writing Style (Preserves All Your Content)">
+              <option value="developer-first">Style: Developer-First</option>
+              <option value="executive-brief">Style: Executive Brief</option>
+              <option value="step-by-step">Style: Step-by-Step Guide</option>
+              <option value="regulated-audit">Style: Regulated Audit</option>
+            </select>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(51,65,85,0.6);">
+              <button id="historyBtn" type="button" class="btn btn-sm">History &amp; Logs</button>
+              <button id="policyBtn" type="button" class="btn btn-sm">Policy &amp; Rules</button>
+              <button id="profileBtn" type="button" class="btn btn-sm">Org Profile</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="top-actions">
-        <button id="scanBtn" type="button" class="btn">Scan</button>
-        <button id="generateBtn" type="button" class="btn btn-primary">Generate Docs</button>
-        <button id="lintBtn" type="button" class="btn">Lint</button>
-        <button id="historyBtn" type="button" class="btn" title="Version History &amp; Workflow Logs (Zero Raw Code Stored)">History &amp; Logs</button>
-        <button id="exportBtn" type="button" class="btn">Export</button>
+        <button id="scanBtn" type="button" class="btn btn-sm">Scan</button>
+        <button id="generateBtn" type="button" class="btn btn-sm btn-primary">Generate Docs</button>
+        <button id="lintBtn" type="button" class="btn btn-sm">Lint</button>
+        <button id="exportBtn" type="button" class="btn btn-sm">Export</button>
       </div>
     </div>
   </header>
 
   <!-- 10-Step Documentation Lifecycle Pipeline Stepper -->
   <section id="studioPipelineStepper" class="pipeline-stepper" aria-label="10-Step Documentation Pipeline">
+    <div class="dk-pipe-progress-track" aria-hidden="true">
+      <div id="dkPipelineProgressFill" class="dk-pipe-progress-fill"></div>
+    </div>
     <div class="pipeline-stepper-row">
       <div class="pipeline-steps-track">
         <button type="button" class="p-step-btn active" data-pstep="1" title="Step 1: Sync or Import Code, Docs &amp; Postman">
@@ -2000,6 +2087,19 @@
     (() => {
       const btn = document.getElementById('dkStudioFormatsMenuBtn');
       const pop = document.getElementById('dkStudioFormatsPopover');
+      const cfgBtn = document.getElementById('dkStudioConfigMenuBtn');
+      const cfgPop = document.getElementById('dkStudioConfigPopover');
+      cfgBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = cfgPop?.classList.toggle('hidden') === false;
+        cfgBtn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener('click', (e) => {
+        if (cfgPop && !cfgPop.classList.contains('hidden') && !cfgPop.contains(e.target) && e.target !== cfgBtn && !cfgBtn?.contains(e.target)) {
+          cfgPop.classList.add('hidden');
+          cfgBtn?.setAttribute('aria-expanded', 'false');
+        }
+      });
       const box = document.getElementById('dkOutputFormatsCheckboxes');
       const cnt = document.getElementById('dkStudioFormatsCount');
       btn?.addEventListener('click', (e) => {
