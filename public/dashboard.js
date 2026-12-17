@@ -83,6 +83,10 @@
   function switchTab(tabId) {
     document.querySelectorAll('.dk-nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('.dk-tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${tabId}`));
+    const showOverviewOnly = tabId === 'overview';
+    document.querySelector('.dk-kpi-grid')?.classList.toggle('hidden', !showOverviewOnly);
+    document.querySelector('.dk-crystal-hub')?.classList.toggle('hidden', !showOverviewOnly);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function applyRoleWorkspace(role) {
