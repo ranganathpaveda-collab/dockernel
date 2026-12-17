@@ -433,30 +433,66 @@ export default {
       };
       if (!Array.isArray(store.usages)) store.usages = [];
       if (!Array.isArray(store.purchases)) store.purchases = [];
-      const refHdr = (request.headers.get('Referer') || '').toLowerCase();
+      const refHdr = (request.headers.get('Referer') || body.referrer || '').toLowerCase();
+      let referrerHost = '';
+      try { if (refHdr) referrerHost = new URL(refHdr).hostname.replace(/^www\./, ''); } catch {}
+      const ipAddr = request.headers.get('CF-Connecting-IP') || '0.0.0.0';
+      const visitPath = body.path || '/';
+      const isBotUa = /bot|crawl|spider|slurp|headless|playwright|puppeteer|uptime|pingdom|statuscake|datadog|curl|wget|python|node-fetch|undici|cloudflare-healthcheck/i.test(uaHdr);
+      const isCfProbe = ipAddr.startsWith('104.28.') && visitPath === '/' && !referrerHost && !body.email;
+      const isBot = Boolean(isBotUa || isCfProbe);
+      const trafficClass = isBot ? 'bot_or_monitor' : 'human';
+      const uaSummary = isBot ? 'Bot / Monitor'
+        : /edg\//i.test(uaHdr) ? 'Edge'
+        : /chrome|crios/i.test(uaHdr) ? 'Chrome'
+        : /firefox|fxios/i.test(uaHdr) ? 'Firefox'
+        : /safari/i.test(uaHdr) ? 'Safari'
+        : 'Browser';
+
+      let sessionEmail = body.email || null;
+      let sessionRole = body.role || null;
+      if (!sessionEmail) {
+        const cookieHdr = request.headers.get('cookie') || '';
+        const m = cookieHdr.match(/(?:^|;\s*)dk_session=([^;]+)/);
+        if (m) {
+          try {
+            const p = atob(m[1].split('.')[0]).split('|')[0];
+            if (p && p.includes('@')) {
+              sessionEmail = p;
+              sessionRole = sessionRole || 'Signed-In User';
+            }
+          } catch {}
+        }
+      }
+
       const inferredMkt = body.marketplace || body.source || body.utm_source
         || (refHdr.includes('npmjs.com') || uaHdr.includes('dockernel-cli') ? 'npm-cli'
           : refHdr.includes('github.com') ? 'github-marketplace'
           : refHdr.includes('visualstudio.com') || refHdr.includes('open-vsx') ? 'vscode-marketplace'
           : refHdr.includes('chatgpt.com') || refHdr.includes('openai.com') ? 'openai-gpt'
+          : referrerHost && !referrerHost.endsWith('techwrittech.com') ? referrerHost
           : 'direct-web');
       const entry = {
         id: 'EVT-' + Math.random().toString(16).slice(2, 8).toUpperCase(),
         type: body.type || 'page_visit',
         marketplace: String(inferredMkt).slice(0, 40),
+        referrerHost: referrerHost || null,
+        trafficClass,
+        isBot,
+        uaSummary,
         action: body.action || body.feature || null,
         amount: body.amount ? Number(body.amount) : 0,
         currency: body.currency || 'USD',
-        path: body.path || '/',
+        path: visitPath,
         domain: url.hostname,
-        ip: request.headers.get('CF-Connecting-IP') || '0.0.0.0',
+        ip: ipAddr,
         country: request.headers.get('CF-IPCountry') || request.cf?.country || 'US',
         city: request.cf?.city || 'Unknown',
         region: request.cf?.region || '',
-        email: body.email || null,
+        email: sessionEmail,
         name: body.name || null,
         org: body.org || null,
-        role: body.role || null,
+        role: sessionRole,
         errorMessage: body.errorMessage || null,
         timestamp: new Date().toISOString(),
       };
@@ -541,15 +577,30 @@ export default {
         bucket.purchases++;
         bucket.revenue += Number(p.amount || 0);
       }
+      const visitsList = store.pageVisits || [];
+      const humanVisits = visitsList.filter((v) => !v.isBot && !String(v.ip || '').startsWith('104.28.')).length;
+      const botVisits = visitsList.length - humanVisits;
+      const authenticatedVisits = visitsList.filter((v) => Boolean(v.email)).length;
+      const funnel = {
+        home: visitsList.filter((v) => v.path === '/' || v.path === '/home').length,
+        pricing: visitsList.filter((v) => String(v.path || '').includes('pricing')).length,
+        studio: visitsList.filter((v) => String(v.path || '').includes('studio')).length,
+        dashboard: visitsList.filter((v) => String(v.path || '').includes('dashboard')).length,
+        purchases: (store.purchases || []).length,
+      };
       return jsonRes({
         ok: true,
         summary: {
-          totalVisits: (store.pageVisits || []).length,
+          totalVisits: visitsList.length,
+          humanVisits,
+          botVisits,
+          authenticatedVisits,
           totalAccounts: (store.accountsCreated || []).length,
           totalUsages: (store.usages || []).length,
           totalPurchases: (store.purchases || []).length,
           openErrors: (store.errors || []).filter((e) => e.status !== 'fixed').length,
           totalFixes: (store.fixes || []).length,
+          funnel,
         },
         geoCounts,
         availableDates,
